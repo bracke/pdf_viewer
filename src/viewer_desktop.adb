@@ -201,7 +201,8 @@ package body Viewer_Desktop is
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Copy_Region,
-      Split_View, Draw_Ink, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow, Adjust_Drawings,
+      Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
+      Adjust_Drawings,
       Pen_Color, Pen_Width,
       Undo_Mark, Redo_Mark, Quit);
    type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);

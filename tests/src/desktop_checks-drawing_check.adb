@@ -1,3 +1,4 @@
+with Ada.Strings.Fixed;
 with Pdflib.Annotations;
 with Pdflib.Diagnostics;
 with Pdflib.Documents;
@@ -146,9 +147,39 @@ procedure Drawing_Check is
             Stage := 37;
          when others =>
             Assert (Shows (Text ("undone")), "removal undone");
-            Run ("export_pdf", Send, 20);
+            Run ("browse_marks", Send, 40);
       end case;
    end Adjust_Steps;
+   function Rows return Natural is
+     ([for N of Tree => (if N.Role = Guikit.Draw.Role_List_Item then 1 else 0)]'Reduce ("+", 0));
+   --  Find the text box in the marks list, then draw with the highlighter pen.
+   procedure Find_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 40 =>
+            Assert (Shows (Text ("edit_hint")) and then Rows = 2, "both drawings listed" & Rows'Image);
+            Send := (Key => K.F, Primary => True, others => <>);
+            Stage := 41;
+         when 41 => Type_In ("HI", Send, 42);
+         when 42 =>
+            Assert (Shows (Text ("find_marks")) and then Rows = 1 and then Shows ("Hi"), "only the text box found");
+            Send.Key := K.Escape;
+            Stage := 43;
+         when 43 =>
+            Assert (Rows = 2, "Esc leaves the find" & Rows'Image);
+            Send.Key := K.Escape;
+            Stage := 44;
+         when 44 => Run ("draw_highlighter", Send, 45);
+         when 45 =>
+            Assert (Shows (Text ("draw_hint_highlighter")), "highlighter chosen");
+            Point (Viewer_Desktop.Down, -80, 120, Send);
+         when 46 => Point (Viewer_Desktop.Move, 0, 120, Send);
+         when 47 => Point (Viewer_Desktop.Up, 80, 120, Send);
+         when others =>
+            Assert (Shows (Text ("mark_added")), "highlighter stroke kept");
+            Run ("export_pdf", Send, 20);
+      end case;
+   end Find_Steps;
    procedure Inspect_Drawn
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -177,6 +208,7 @@ procedure Drawing_Check is
             Send.Stop := True;
             Stage := 23;
          when 30 .. 37 => Adjust_Steps (Send);
+         when 40 .. 48 => Find_Steps (Send);
          when others => null;
       end case;
    end Inspect_Drawn;
@@ -211,9 +243,12 @@ begin
                                     Pdflib.Limits.Default_Profile, Result, Repair => False);
       Assert (Pdflib."=" (Result, Pdflib.Success), "copy opens " & Result'Image);
       Pdflib.Annotations.Get_Annotations (Doc, 1, List, Messages, Result);
-      Assert (List.Length = 2 and then List.Element (1).Kind = Pdflib.Annotations.Square
-              and then List.Element (2).Kind = Pdflib.Annotations.Free_Text,
-              "a square and a free text in the copy, the arrow undone" & List.Length'Image);
+      Assert (List.Length = 3 and then List.Element (1).Kind = Pdflib.Annotations.Square
+              and then List.Element (2).Kind = Pdflib.Annotations.Free_Text
+              and then List.Element (3).Kind = Pdflib.Annotations.Ink,
+              "a square, a free text and a highlighter stroke in the copy, the arrow undone" & List.Length'Image);
+      Assert (Ada.Strings.Fixed.Index (Data, "/CA 0.5") > 0 and then Ada.Strings.Fixed.Index (Data, "/BS<</W 12") > 0,
+              "the stroke is a wide marker");
       Assert (List.Element (1).Rect.Upper_Right.X - List.Element (1).Rect.Lower_Left.X > 20.0,
               "the rectangle's width");
       --  Drawn from 60 pixels left of the page's centre, then moved 60 pixels right.

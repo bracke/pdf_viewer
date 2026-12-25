@@ -208,24 +208,27 @@ Ctrl+D bookmarks the current position. Ctrl+N adds a note. With text
 selected, Ctrl+H highlights it. Ctrl+B opens local annotations. Use
 Up and Down to choose a mark, Enter to visit it, E to edit its note,
 C to cycle amber, green, blue, pink, red and black, or
-Delete to request removal. F1 includes recent files, JSON and Markdown
+Delete to request removal. Ctrl+F in the list finds marks by the text of
+their note, page label or quoted excerpt, ignoring case; Enter or Down
+returns to the found marks, and Esc leaves the find. F1 includes recent files, JSON and Markdown
 export, and separate commands to clear recent paths, reset marks or delete
 reading state. Deleting reading state does not remove a PDF or export.
 Ctrl+U undoes the last change to the marks (adding, editing, recolouring,
 removing or resetting them, and drawing) and Ctrl+Y makes it again, up to
 32 changes per document while it is open. Ctrl+Z stays the zoom field.
 
-F1 also has six drawing tools: Draw freehand, Draw a rectangle, Draw an
-ellipse, Add a text box, Draw a line and Draw an arrow. With one chosen,
-drag on any page in view, in continuous layouts too: ink follows the
-pointer, a shape or line spans from where the button went down to where it
+F1 also has seven drawing tools: Draw freehand, Highlighter pen, Draw a
+rectangle, Draw an ellipse, Add a text box, Draw a line and Draw an arrow.
+With one chosen, drag on any page in view, in continuous layouts too: ink
+follows the pointer, the highlighter pen draws a wide 12-point stroke that
+the text shows through, a shape or line spans from where the button went down to where it
 came up (an arrow points to the latter), and a text box then asks for its
 text, which wraps inside the box. Choosing the tool again or Esc puts it
 down. Change the pen colour cycles amber, green, blue, pink, red and black,
 and Change the pen width cycles 1, 2, 4 and 8 points; new drawings take
 both, and the pen is remembered with the preferences.
 
-Move or resize drawings is a seventh tool. With it, drag a drawing to move
+Move or resize drawings is one more tool. With it, drag a drawing to move
 it or one of its corners to resize it from the opposite corner; the held
 drawing shows four corner handles, and Delete removes it. Ctrl+U undoes a
 move, resize or removal like any other change.

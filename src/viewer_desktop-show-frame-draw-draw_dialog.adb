@@ -25,20 +25,24 @@ procedure Draw_Dialog is
    end Key_List;
 
    procedure Mark_Rows is
+      Filter : constant String := UTF.Encode (Wide.To_Wide_Wide_String (Field));
    begin
       Label (X, 92, CW, Text ("browse_marks"));
-      Label (X, 122, CW, Text ("edit_hint"));
+      Label (X, 122, CW, (if Finding then Text ("find_marks") & "  " & Display_Field (Field, CW - 160)
+                          elsif Wide.Length (Field) > 0 then Text ("find_marks") & "  " & Filter
+                          else Text ("edit_hint")));
       if Has_State then
          declare
             V : Local.Snapshot renames States (Tab.Slot).Data;
+            Count : constant Natural := Local.Listed_Count (V.Entries, Filter);
          begin
-            if V.Entries.Is_Empty then
-               Label (X, Y, CW, Text ("empty_list"));
+            if Count = 0 then
+               Label (X, Y, CW, Text (if V.Entries.Is_Empty then "empty_list" else "no_matching_marks"));
             end if;
-            for I in First .. V.Entries.Last_Index loop
+            for I in First .. Count loop
                exit when Y + 32 > Height - 30;
                declare
-                  M : Local.Mark renames V.Entries (I);
+                  M : Local.Mark renames V.Entries (Local.Listed (V.Entries, Filter, I));
                begin
                   Row (I, Text (Ada.Characters.Handling.To_Lower (M.Kind'Image)) & "  " & Color_Name (M.Color)
                        & "  " & Text ("page") & M.Page'Image & "  " & To_String (M.Body_Text)

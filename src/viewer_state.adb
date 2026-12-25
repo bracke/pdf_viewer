@@ -2,6 +2,9 @@ with Ada.Calendar.Formatting;
 with Ada.Directories;
 with Ada.IO_Exceptions;
 with Ada.Strings.Fixed;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Ada.Strings.Wide_Wide_Fixed;
+with Ada.Wide_Wide_Characters.Handling;
 with Guikit.Utf8;
 with Hostkit.Durability;
 with Hostkit.Fs;
@@ -66,7 +69,7 @@ package body Viewer_State is
      (if M.Kind not in Drawing_Kind then M.Strokes.Is_Empty
       else M.Strokes.Last_Index in 1 .. Most_Strokes and then Point_Count (M) <= Most_Points
         and then (for all S of M.Strokes => S.Last_Index >= 2 and then (for all P of S => Valid (P)))
-        and then (M.Kind = Ink or else (M.Strokes.Last_Index = 1
+        and then (M.Kind in Freehand_Kind or else (M.Strokes.Last_Index = 1
                                         and then (if M.Kind in Line | Arrow then Apart (M.Strokes (1))
                                                   else Spread (M.Strokes (1))))));
 
@@ -233,6 +236,42 @@ package body Viewer_State is
       Value.Undo.Clear;
       Value.Redo.Clear;
    end Forget_History;
+   function Matches (Item : Mark; Filter : String) return Boolean is
+      package W renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+      --  Text in lower case, or empty when it is not UTF-8.
+      function Folded (Text : String) return Wide_Wide_String is
+      begin
+         return Ada.Wide_Wide_Characters.Handling.To_Lower (W.Decode (Text));
+      exception
+         when Ada.Strings.UTF_Encoding.Encoding_Error =>  --  AQ: audited exception boundary. Not UTF-8: no match.
+            return "";
+      end Folded;
+      Wanted : constant Wide_Wide_String := Folded (Filter);
+      function Holds (Text : Unbounded_String) return Boolean is
+        (Ada.Strings.Wide_Wide_Fixed.Index (Folded (To_String (Text)), Wanted) > 0);
+   begin
+      return Filter'Length = 0
+        or else (Wanted'Length > 0
+                 and then (Holds (Item.Body_Text) or else Holds (Item.Label) or else Holds (Item.Quote)));
+   end Matches;
+
+   function Listed_Count (Entries : Marks.Vector; Filter : String) return Natural is
+     ([for M of Entries => (if Matches (M, Filter) then 1 else 0)]'Reduce ("+", 0));
+
+   function Listed (Entries : Marks.Vector; Filter : String; Position : Positive) return Positive is
+      Seen : Natural := 0;
+   begin
+      for I in 1 .. Entries.Last_Index loop
+         if Matches (Entries (I), Filter) then
+            Seen := Seen + 1;
+            if Seen = Position then
+               return I;
+            end if;
+         end if;
+      end loop;
+      raise Program_Error;
+   end Listed;
+
    procedure Acknowledge (Value : in out Snapshot; Revision : Natural) is
    begin
       if Revision in Value.Saved .. Value.Revision then

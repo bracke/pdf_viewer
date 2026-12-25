@@ -86,6 +86,13 @@ package Viewer_Drawings is
    --  @param Columns The most characters in a line.
    --  @return The lines.
    function Wrap (Value : String; Columns : Positive) return Line_Lists.Vector;
+   --  The highlighter pen's width in points, whatever the pen's.
+   Highlighter_Width : constant := 12;
+   --  The width a draft is drawn at: the pen's, or the highlighter's.
+   --  @param Item The draft.
+   --  @return Its line width in points.
+   function Line_Width (Item : Draft) return Positive is
+     (if Item.Tool in Viewer_State.Highlighter then Highlighter_Width else Item.Width);
    --  The next pen width: 1, 2, 4 and 8 points in turn.
    --  @param Width A line width.
    --  @return The width after it.

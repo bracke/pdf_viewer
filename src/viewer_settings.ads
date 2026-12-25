@@ -82,6 +82,7 @@ package Viewer_Settings is
    --  @enum Add_Text_Box Write text in a box on the page.
    --  @enum Draw_Line Draw straight lines on the page.
    --  @enum Draw_Arrow Draw arrows on the page.
+   --  @enum Draw_Highlighter Choose the highlighter pen: a wide, see-through freehand stroke.
    --  @enum Adjust_Drawings Move, resize or remove drawings on the page.
    --  @enum Pen_Color Change the colour of new drawings.
    --  @enum Pen_Width Change the line width of new drawings.
@@ -99,8 +100,8 @@ package Viewer_Settings is
                    Full_Screen, Focus, Next_Match, Previous_Match,
                    Copy_Selection, Select_Page, Change_Theme, Change_Language,
                    Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud,
-                   Copy_Region, Split_View, Draw_Ink, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line,
-                   Draw_Arrow, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark, Redo_Mark);
+                   Copy_Region, Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box,
+                   Draw_Line, Draw_Arrow, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark, Redo_Mark);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

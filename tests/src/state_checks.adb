@@ -1,3 +1,4 @@
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Jsonlib.Documents;
 with Jsonlib.Parsers;
 with Jsonlib.Errors;
@@ -439,6 +440,25 @@ procedure State_Checks is
       Assert (not Undo (Marked) and then Marked.Entries.Last_Index = 10, "at most" & Most_Undo'Image & " changes");
    end Check_Bounded;
 
+   --  Marks are found by their note, label or quote, ignoring case.
+   procedure Check_Find is
+      function UTF_8 (Value : Wide_Wide_String) return String is
+        (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Value));
+      Entries : Marks.Vector;
+   begin
+      Entries.Append (Mark'(Kind => Note, Body_Text => To_Unbounded_String ("Grocery list"), others => <>));
+      Entries.Append (Mark'(Kind => Bookmark, Label => To_Unbounded_String ("Chapter Two"), others => <>));
+      Entries.Append (Mark'(Kind => Highlight, Quote => To_Unbounded_String (UTF_8 ("Über alles")), others => <>));
+      Entries.Append (Mark'(Kind => Highlighter, Body_Text => To_Unbounded_String ("two lists"), others => <>));
+      Assert (Listed_Count (Entries, "") = 4 and then Listed (Entries, "", 3) = 3, "an empty find lists all");
+      Assert (Listed_Count (Entries, "LIST") = 2 and then Listed (Entries, "LIST", 1) = 1
+              and then Listed (Entries, "LIST", 2) = 4, "in order, ignoring case");
+      Assert (Listed_Count (Entries, "two") = 2 and then Listed (Entries, "two", 1) = 2, "labels are found");
+      Assert (Matches (Entries (3), UTF_8 ("über")) and then not Matches (Entries (3), "uber"), "UTF-8 case folding");
+      Assert (Listed_Count (Entries, "zebra") = 0 and then not Matches (Entries (1), [1 => Character'Val (16#FF#)]),
+              "nothing found");
+   end Check_Find;
+
    --  A removal and a reset are undone like any change.
    procedure Check_Removal_Undone (Marked : in out Snapshot) is
    begin
@@ -495,6 +515,7 @@ procedure State_Checks is
          Assert (Delete (Store, Value) = Ready, "discard corrupt data");
          Check_Drawings;
          Check_History;
+         Check_Find;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,

@@ -44,12 +44,13 @@ package body Viewer_Copies is
    is
    begin
       Item.Kind := (case Local.Drawing_Kind (M.Kind) is
-                       when Local.Ink => Copies.Ink, when Local.Rectangle => Copies.Square,
+                       when Local.Freehand_Kind => Copies.Ink, when Local.Rectangle => Copies.Square,
                        when Local.Ellipse => Copies.Circle, when Local.Text_Box => Copies.Free_Text,
                        when Local.Line | Local.Arrow => Copies.Line);
       Item.Line_Width := Long_Float (M.Width);
+      Item.Marker := M.Kind = Local.Highlighter;
       Item.Font_Size := Text_Size;
-      if M.Kind = Local.Ink then
+      if M.Kind in Local.Freehand_Kind then
          for S of M.Strokes loop
             declare
                Line : Copies.Point_Vectors.Vector;

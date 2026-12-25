@@ -31,6 +31,7 @@ begin
    Intent := Op;
    Pen.Boxing := False;
    Mark_Index := 1;
+   Finding := False;
    Editing := 0;
    Origin := 0;
    Caret := 0;

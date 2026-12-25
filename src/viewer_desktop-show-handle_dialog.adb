@@ -13,7 +13,20 @@ procedure Handle_Dialog (E : Event) is
       end if;
       Dialog := Reading_Page;
       Field := Wide.Null_Unbounded_Wide_Wide_String;
+      Finding := False;
    end Finish;
+   --  Esc leaves the marks list's find first, then the dialog.
+   procedure Leave_Dialog is
+   begin
+      if Dialog = Mark_List and then (Finding or else Wide.Length (Field) > 0) then
+         Finding := False;
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Mark_Index := 1;
+      else
+         Pending_Write := (others => <>);
+         Finish;
+      end if;
+   end Leave_Dialog;
    --  Trust a certificate file, or stop trusting all, on the writer task.
    procedure Trust_Dialog is
    begin
@@ -175,12 +188,39 @@ procedure Handle_Dialog (E : Event) is
    procedure Document_Dialog is
       S : Record_State renames States (T.Slot);
       V : Local.Snapshot renames S.Data;
-      procedure Manage_Mark is
+      --  Ctrl+F types into the find field, which lists only the marks holding its text; Enter or Down ends
+      --  typing. Editing or removing a found mark leaves the find, so Mark_Index names the mark itself.
+      --  Type into the find field, or start typing; False when the key is for the list.
+      function Find_Input return Boolean is
       begin
-         Move (V.Entries.Last_Index);
-         if Mark_Index <= V.Entries.Last_Index then
+         if Finding then
+            if Key = K.Enter or else Key = K.Down then
+               Finding := False;
+            else
+               Edit (Field, E, 200);
+               Mark_Index := 1;
+            end if;
+         elsif E.Primary and then Key = K.F then
+            Finding := True;
+         else
+            return False;
+         end if;
+         return True;
+      end Find_Input;
+
+      procedure Manage_Mark is
+         Filter : constant String := Input_Value;
+         Count : constant Natural := Local.Listed_Count (V.Entries, Filter);
+         Index : Positive;
+      begin
+         if Find_Input then
+            return;
+         end if;
+         Move (Count);
+         if Mark_Index <= Count then
+            Index := Local.Listed (V.Entries, Filter, Mark_Index);
             declare
-               M : Local.Mark := V.Entries (Mark_Index);
+               M : Local.Mark := V.Entries (Index);
             begin
                if Key = K.Enter then
                   Jump (M.Page);
@@ -190,7 +230,7 @@ procedure Handle_Dialog (E : Event) is
                   Finish;
                elsif Key = K.C and then not E.Primary and then Can_Edit then
                   M.Color := (M.Color + 1) mod 6;
-                  if Local.Put (V, M, Mark_Index) then
+                  if Local.Put (V, M, Index) then
                      S.Due := Time_First;
                      Message := To_Unbounded_String (Color_Name (M.Color));
                   else
@@ -200,9 +240,11 @@ procedure Handle_Dialog (E : Event) is
                   Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (To_String (M.Body_Text)));
                   Caret := Wide.Length (Field);
                   Origin := Caret;
-                  Editing := Mark_Index;
+                  Editing := Index;
                   Dialog := Edit_Note;
                elsif Key = K.Delete and then Can_Edit then
+                  Field := Wide.Null_Unbounded_Wide_Wide_String;
+                  Mark_Index := Index;
                   Intent := Browse_Marks;
                   Dialog := Confirm_Action;
                end if;
@@ -293,8 +335,7 @@ begin
    if Dialog = Save_Error then
       Resolve_Save;
    elsif Key = K.Escape then
-      Pending_Write := (others => <>);
-      Finish;
+      Leave_Dialog;
    elsif Dialog = Bind_Keys then
       Assign_Key;
    elsif Dialog = Trust_List then

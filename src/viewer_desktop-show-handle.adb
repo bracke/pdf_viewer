@@ -69,7 +69,8 @@ procedure Handle (E : Event) is
          Config.Copy_Region => Copy_Region,
          Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
          Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
-         Config.Draw_Arrow => Draw_Arrow, Config.Adjust_Drawings => Adjust_Drawings,
+         Config.Draw_Arrow => Draw_Arrow, Config.Draw_Highlighter => Draw_Highlighter,
+         Config.Adjust_Drawings => Adjust_Drawings,
          Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
          Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark];
       Action : constant Config.Action := Settings.Bindings (Slot);
@@ -681,16 +682,21 @@ procedure Handle (E : Event) is
 
    --  Esc ends the innermost thing going on: a tool, focus mode, full
    --  screen, and then the viewer.
+   --  The command that chose the pen's tool, which puts it down when run again.
+   function Pen_Tool return Command is
+     (if Pen.Adjusting then Adjust_Drawings
+      else (case Pen.Tool is
+               when Local.Rectangle => Draw_Rectangle, when Local.Ellipse => Draw_Ellipse,
+               when Local.Text_Box => Add_Text_Box, when Local.Line => Draw_Line,
+               when Local.Arrow => Draw_Arrow, when Local.Highlighter => Draw_Highlighter,
+               when others => Draw_Ink));
+
    procedure Leave is
    begin
       if Snapping then
          Execute (Copy_Region);
       elsif Pen.Active then
-         Execute ((if Pen.Adjusting then Adjust_Drawings
-                   else (case Pen.Tool is
-                            when Local.Rectangle => Draw_Rectangle, when Local.Ellipse => Draw_Ellipse,
-                            when Local.Text_Box => Add_Text_Box, when Local.Line => Draw_Line,
-                            when Local.Arrow => Draw_Arrow, when others => Draw_Ink)));
+         Execute (Pen_Tool);
       elsif Measuring then
          Execute (Measure);
       elsif Focused then

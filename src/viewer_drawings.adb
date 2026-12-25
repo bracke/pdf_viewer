@@ -25,7 +25,7 @@ package body Viewer_Drawings is
    begin
       Item.Points.Clear;
       Item.Points.Append (At_Point);
-      if Item.Tool /= Viewer_State.Ink then
+      if Item.Tool not in Viewer_State.Freehand_Kind then
          Item.Points.Append (At_Point);
       end if;
       Item.Page := Page;
@@ -35,7 +35,7 @@ package body Viewer_Drawings is
    begin
       if Item.Page = 0 or else Item.Points.Is_Empty then
          return;
-      elsif Item.Tool /= Viewer_State.Ink then
+      elsif Item.Tool not in Viewer_State.Freehand_Kind then
          Item.Points.Replace_Element (2, At_Point);
       elsif Item.Points.Last_Index < Viewer_State.Most_Points
         and then Viewer_Measure.Distance (Item.Points.Last_Element, At_Point) >= Spacing
@@ -48,7 +48,7 @@ package body Viewer_Drawings is
      (Item : in out Draft; At_Point : Point; Result : out Viewer_State.Mark; Ready : out Boolean)
    is
    begin
-      Result := (Kind => Item.Tool, Color => Item.Color, Width => Item.Width, others => <>);
+      Result := (Kind => Item.Tool, Color => Item.Color, Width => Line_Width (Item), others => <>);
       Ready := False;
       if Item.Page = 0 or else Item.Points.Is_Empty then
          Item.Page := 0;
@@ -58,7 +58,7 @@ package body Viewer_Drawings is
       Result.Page := Item.Page;
       Result.Anchor := Item.Points.First_Element;
       Result.Strokes.Append (Item.Points);
-      Ready := (if Item.Tool = Viewer_State.Ink then Item.Points.Last_Index >= 2
+      Ready := (if Item.Tool in Viewer_State.Freehand_Kind then Item.Points.Last_Index >= 2
                 elsif Item.Tool in Viewer_State.Line | Viewer_State.Arrow
                 then abs (Item.Points (1).X - Item.Points (2).X) + abs (Item.Points (1).Y - Item.Points (2).Y) >= 1.0
                 else abs (Item.Points (1).X - Item.Points (2).X) >= 1.0
@@ -98,7 +98,7 @@ package body Viewer_Drawings is
    begin
       if Strokes.Is_Empty or else Strokes.First_Element.Last_Index < 2 then
          return;
-      elsif Kind = Viewer_State.Ink then
+      elsif Kind in Viewer_State.Freehand_Kind then
          for S of Strokes loop
             if S.Last_Index >= 2 then
                Ink_Line (S);

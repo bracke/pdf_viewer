@@ -18,9 +18,11 @@ package Viewer_State is
    --  @enum Text_Box User text in the rectangle between two corners.
    --  @enum Line A straight line between two points.
    --  @enum Arrow A straight line with an arrowhead at its second point.
-   type Mark_Kind is (Bookmark, Highlight, Note, Ink, Rectangle, Ellipse, Text_Box, Line, Arrow);
+   type Mark_Kind is (Bookmark, Highlight, Note, Ink, Highlighter, Rectangle, Ellipse, Text_Box, Line, Arrow);
    --  Kinds drawn by hand on a page.
    subtype Drawing_Kind is Mark_Kind range Ink .. Arrow;
+   --  Drawings that follow the pointer as strokes of many points: ink and the wide, see-through highlighter pen.
+   subtype Freehand_Kind is Mark_Kind range Ink .. Highlighter;
    --  Points of one stroke in canonical page space.
    package Point_Lists is new Ada.Containers.Vectors (Positive, Pdflib.Geometry.Point, Pdflib.Geometry."=");
    --  Strokes of a drawing.
@@ -157,6 +159,23 @@ package Viewer_State is
    --  Forget the changes that can be undone and redone.
    --  @param Value State to edit.
    procedure Forget_History (Value : in out Snapshot);
+   --  Whether a mark's note, label or quote holds Filter, ignoring case. Every mark holds an empty filter.
+   --  @param Item A mark.
+   --  @param Filter UTF-8 text to look for.
+   --  @return Whether it is found.
+   function Matches (Item : Mark; Filter : String) return Boolean;
+   --  How many marks hold Filter.
+   --  @param Entries Marks in order.
+   --  @param Filter UTF-8 text to look for.
+   --  @return The number of matching marks.
+   function Listed_Count (Entries : Marks.Vector; Filter : String) return Natural;
+   --  The index in Entries of the Position-th mark that holds Filter.
+   --  @param Entries Marks in order.
+   --  @param Filter UTF-8 text to look for.
+   --  @param Position Its place among the matching marks.
+   --  @return Its index in Entries.
+   function Listed (Entries : Marks.Vector; Filter : String; Position : Positive) return Positive
+     with Pre => Position <= Listed_Count (Entries, Filter);
    --  Record completion without losing newer edits.
    --  @param Value Shared state.
    --  @param Revision Successfully written revision.

@@ -130,6 +130,8 @@ is
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
    Intent : Command := Bookmark_Page;
    Mark_Index : Positive := 1;
+   --  The marks list's find field takes typing; the text to find is Field.
+   Finding : Boolean := False;
    --  The drawing tool and what it is drawing.
    Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.

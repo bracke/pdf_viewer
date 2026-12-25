@@ -208,7 +208,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             Add_Mark (I);
          end loop;
          if Mine and then not Pen.Adjusting and then Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
-            Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Pen.Width);
+            Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Viewer_Drawings.Line_Width (Pen));
          end if;
          if not Boxes.Is_Empty then
             declare

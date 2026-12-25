@@ -1,3 +1,4 @@
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Streams;
 with Interfaces;
 with Viewer_Highlights;
@@ -456,8 +457,9 @@ procedure Layout_Checks is
       Assert (Lines.Last_Index = 4 and then Lines (1) = "one two" and then Lines (2) = "three"
               and then Lines (3) = "fourfiv" and then Lines (4) = "esix",
               "wrapped at spaces, line ends and long words");
-      Lines := Wrap ("Ærø ø", 3);
-      Assert (Lines.Last_Index = 2 and then Lines (1) = "Ærø", "UTF-8 counts characters");
+      Lines := Wrap (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode ("Ærø ø"), 3);
+      Assert (Lines.Last_Index = 2 and then Lines (1) = Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode ("Ærø"),
+              "UTF-8 counts characters");
    end Check_Adjusting;
 
 begin

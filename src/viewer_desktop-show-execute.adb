@@ -225,7 +225,7 @@ procedure Execute (Op : Command) is
       Tool : constant Local.Drawing_Kind :=
         (case Op is when Draw_Rectangle => Local.Rectangle, when Draw_Ellipse => Local.Ellipse,
                     when Add_Text_Box => Local.Text_Box, when Draw_Line => Local.Line, when Draw_Arrow => Local.Arrow,
-                    when others => Local.Ink);
+                    when Draw_Highlighter => Local.Highlighter, when others => Local.Ink);
    begin
       if Op in Pen_Color | Pen_Width then
          Pen_Command;
