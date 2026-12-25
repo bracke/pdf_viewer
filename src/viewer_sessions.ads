@@ -1,5 +1,6 @@
 with Viewer_Details;
 with Viewer_Signatures;
+with Viewer_Attachments;
 with Viewer_Text;
 with Viewer_Layout;
 with Pdflib.Rendering;
@@ -183,12 +184,15 @@ package Viewer_Sessions is
    procedure Describe
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
       Details : Boolean := False);
-   --  Check the document's digital signatures on a worker, offline and without trust anchors.
-   --  The result goes to Poll's Signed.
+   --  Check the document's digital signatures offline and list its attachments, on a worker.
+   --  The results go to Poll's Signed and Attached.
    --  @param App Owning controller.
    --  @param Id Tab.
+   --  @param Anchors The certificates the user trusts, in DER.
    --  @param Result Admission status.
-   procedure Verify (App : in out Controller; Id : Session_Id; Result : out Pdflib.Status);
+   procedure Verify
+     (App : in out Controller; Id : Session_Id; Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+      Result : out Pdflib.Status);
    --  One tile in a fixed page grid. The view and annotation intent, opaque
    --  white background and sRGB output are invariant across this cache.
    --  @field Page Physical page.
@@ -246,6 +250,7 @@ package Viewer_Sessions is
    --  @param Geometry Receive a page description from a worker.
    --  @param Text_Ready Accepted search, selection or accessibility result.
    --  @param Signed The checked signatures of a document, and whether the check was incomplete.
+   --  @param Attached The attachments of a document, and whether the listing was incomplete.
    procedure Poll
      (App : in out Controller;
       Receive : access procedure (Version : Stamp; Page, Width, Height : Positive; Data : Pdflib.Byte_Array) := null;
@@ -257,7 +262,9 @@ package Viewer_Sessions is
       Details : access procedure (Version : Stamp; Value : Viewer_Details.Panel) := null;
       Unavailable : access procedure (Version : Stamp; Page : Positive; Panel : Boolean) := null;
       Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null;
-      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null);
+      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null;
+      Attached : access procedure (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
+        := null);
    --  Outstanding requests, including unpublished results.
    --  @param App Controller.
    --  @return Number of leases held by jobs.

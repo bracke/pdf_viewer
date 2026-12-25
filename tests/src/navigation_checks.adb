@@ -8,6 +8,9 @@ with Pdflib.Navigation;
 with Pdflib.Cancellation;
 with Viewer_Details; use Viewer_Details;
 with Viewer_Signatures;
+with Viewer_Attachments;
+with Viewer_Trust;
+with Attachment_Fixture;
 with Pdflib.Testing.Signing;
 with Pdflib.Testing.Writer;
 with Interfaces;
@@ -41,7 +44,8 @@ procedure Navigation_Checks is
       begin
          Doc.Open_Memory (Data, Limits.Default_Profile, Result);
          Assert (Result = Success, "signed open");
-         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Viewer_Signatures.Anchor_Lists.Empty_Vector, Found,
+                                 Partial);
          Assert (not Partial and then Natural (Found.Length) = 1, "one signature");
          Assert (Found (1).Result = Viewer_Signatures.Unverified_Signer and then not Found (1).Weak
                  and then not Found (1).Changed_Later, "unchanged, signer not verified " & Found (1).Result'Image);
@@ -50,17 +54,101 @@ procedure Navigation_Checks is
          Doc.Close;
          Data (Data'First + 10) := Data (Data'First + 10) xor 1;
          Doc.Open_Memory (Data, Limits.Default_Profile, Result);
-         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Viewer_Signatures.Anchor_Lists.Empty_Vector, Found,
+                                 Partial);
          Assert (Result = Success and then Natural (Found.Length) = 1
                  and then Found (1).Result = Viewer_Signatures.Invalid,
                  "changed after signing");
          Doc.Close;
       end;
       Doc.Open_Memory (Fixture_PDFs.Basic, Limits.Default_Profile, Result);
-      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Viewer_Signatures.Anchor_Lists.Empty_Vector, Found,
+                                 Partial);
       Assert (Found.Is_Empty and then not Partial, "unsigned");
       Doc.Close;
    end Check_Signatures;
+
+   --  A trusted root makes the signature valid; an unrelated one leaves the signer unverified.
+   procedure Check_Trust is
+      use type Viewer_Signatures.Verdict;
+      use Pdflib.Testing.Signing;
+      W : Pdflib.Testing.Writer.Writer;
+      Found : Viewer_Signatures.Lists.Vector;
+      Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+      Partial : Boolean;
+      function Verdict_With (Name : Certificate_Name) return Viewer_Signatures.Verdict is
+      begin
+         Anchors.Clear;
+         Anchors.Append (Certificate (Name));
+         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Anchors, Found, Partial);
+         return Found (1).Result;
+      end Verdict_With;
+      function Text (Data : Byte_Array) return String is ([for B of Data => Character'Val (B)]);
+      function PEM (Data : Byte_Array) return String is
+         Alphabet : constant String := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+         Encoded, Lines : Unbounded_String;
+         I : Natural := Data'First;
+         First : Positive := 1;
+      begin
+         while I <= Data'Last loop
+            declare
+               Left : constant Natural := Data'Last - I + 1;
+               N : constant Natural := Natural (Data (I)) * 65_536
+                 + (if Left > 1 then Natural (Data (I + 1)) * 256 else 0)
+                 + (if Left > 2 then Natural (Data (I + 2)) else 0);
+            begin
+               Append (Encoded, Alphabet (N / 262_144 + 1) & Alphabet (N / 4096 mod 64 + 1)
+                       & (if Left > 1 then Alphabet (N / 64 mod 64 + 1) else '=')
+                       & (if Left > 2 then Alphabet (N mod 64 + 1) else '='));
+               I := I + 3;
+            end;
+         end loop;
+         while First <= Length (Encoded) loop
+            Append (Lines, Slice (Encoded, First, Natural'Min (Length (Encoded), First + 63)) & ASCII.LF);
+            First := First + 64;
+         end loop;
+         return "-----BEGIN CERTIFICATE-----" & ASCII.LF & To_String (Lines) & "-----END CERTIFICATE-----" & ASCII.LF;
+      end PEM;
+   begin
+      Base (W);
+      Sign (W, 5, 10);
+      Doc.Open_Memory (Pdflib.Testing.Writer.Bytes (W), Limits.Default_Profile, Result);
+      Assert (Verdict_With (Root) = Viewer_Signatures.Valid, "trusted root: " & Found (1).Result'Image);
+      Assert (Verdict_With (Other_Root) = Viewer_Signatures.Unverified_Signer,
+              "unrelated root: " & Found (1).Result'Image);
+      Doc.Close;
+      Assert (Viewer_Trust.Decode (Text (Certificate (Root)), Anchors) and then Natural (Anchors.Length) = 1
+              and then Anchors (1) = Certificate (Root), "DER");
+      Assert (Viewer_Trust.Decode ("comment" & ASCII.LF & PEM (Certificate (Root)) & PEM (Certificate (Signer)),
+                                   Anchors)
+              and then Natural (Anchors.Length) = 2 and then Anchors (2) = Certificate (Signer), "PEM bundle");
+      Assert (not Viewer_Trust.Decode ("not a certificate", Anchors) and then not Viewer_Trust.Decode ("", Anchors)
+              and then not Viewer_Trust.Decode ("-----BEGIN CERTIFICATE-----" & ASCII.LF & "AAAA" & ASCII.LF
+                                                & "-----END CERTIFICATE-----" & ASCII.LF, Anchors),
+              "not certificates");
+   end Check_Trust;
+
+   --  Attachments are listed with their details; names are made safe to save under.
+   procedure Check_Attachments is
+      Found : Viewer_Attachments.Lists.Vector;
+      Partial : Boolean;
+   begin
+      Doc.Open_Memory (Attachment_Fixture.Bytes, Limits.Default_Profile, Result);
+      Viewer_Attachments.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+      Assert (not Partial and then Natural (Found.Length) = 3, "three attachments");
+      Assert (Found (1).Name = "../notes:1.txt" and then Found (1).Description = "Meeting notes"
+              and then Found (1).Embedded and then Found (1).Size_Known and then Found (1).Size = 5
+              and then Found (1).Index = 1, "embedded file");
+      Assert (Found (2).Name = "elsewhere.pdf" and then not Found (2).Embedded, "external file");
+      Assert (Found (3).Name = "pin.bin" and then Found (3).Page = 1 and then Found (3).Embedded, "page file");
+      Doc.Close;
+      Assert (Viewer_Attachments.File_Name ("../notes:1.txt") = "notes_1.txt"
+              and then Viewer_Attachments.File_Name ("C:\dir\a?b.pdf") = "a_b.pdf"
+              and then Viewer_Attachments.File_Name ("..") = "attachment"
+              and then Viewer_Attachments.File_Name ("dir/") = "attachment"
+              and then Viewer_Attachments.File_Name ("a" & ASCII.LF & "b") = "a_b"
+              and then Viewer_Attachments.File_Name ([1 .. 300 => 'x'])'Length = 120, "file names");
+   end Check_Attachments;
 
    procedure Check_Basic is
    begin
@@ -81,6 +169,8 @@ begin
    Check_Links;
    Check_Basic;
    Check_Signatures;
+   Check_Trust;
+   Check_Attachments;
    Doc.Open_Memory (Fixture_PDFs.Navigation_Sample, Limits.Default_Profile, Result);
    Assert (Result = Success, "navigation open");
    Read (Doc, 1, Cancel'Unchecked_Access, A);

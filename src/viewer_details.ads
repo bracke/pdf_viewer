@@ -17,7 +17,7 @@ package Viewer_Details is
    --  @enum Information Document property.
    --  @enum Widget A form field widget on the page that can be filled in.
    --  @enum Signature A checked digital signature of the document.
-   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature);
+   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature, Attachment);
    --  Sanitized display row.
    --  @field Category Sidebar group.
    --  @field Caption User-visible inert title.
@@ -32,6 +32,7 @@ package Viewer_Details is
    --  @field State A button's current state, or a field's current value, exact UTF-8.
    --  @field Choices A choice field's options, each the export value, a tab, the shown text and a line feed.
    --  @field Max_Length A text field's longest value in characters, 0 for no limit.
+   --  @field File An attachment's index for reading, 0 when it cannot be saved.
    type Row is record
       Category : Kind := Information;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
@@ -46,6 +47,7 @@ package Viewer_Details is
       State : Ada.Strings.Unbounded.Unbounded_String;
       Choices : Ada.Strings.Unbounded.Unbounded_String;
       Max_Length : Natural := 0;
+      File : Natural := 0;
    end record;
    --  Reader-owned row storage.
    package Rows is new Ada.Containers.Vectors (Positive, Row);

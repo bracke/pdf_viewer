@@ -216,8 +216,10 @@ package body Viewer_Sessions is
       Reply : Viewer_Text.Reply;
       Describing, Full : Boolean := False;
       Panel : Viewer_Details.Panel;
-      Verifying, Signed_Partial : Boolean := False;
+      Verifying, Signed_Partial, Attached_Partial : Boolean := False;
       Signed : Viewer_Signatures.Lists.Vector;
+      Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+      Attached : Viewer_Attachments.Lists.Vector;
       Descriptor : Pages.Page_Descriptor;
       Content_Item : Content_Access;
       Tile : Pixels_Access;
@@ -666,7 +668,9 @@ package body Viewer_Sessions is
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
       Details : Boolean := False) is separate;
 
-   procedure Verify (App : in out Controller; Id : Session_Id; Result : out Pdflib.Status) is separate;
+   procedure Verify
+     (App : in out Controller; Id : Session_Id; Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+      Result : out Pdflib.Status) is separate;
 
    procedure Request_Tile
      (App : in out Controller; Id : Session_Id; Request : Tile_Request; Result : out Pdflib.Status;
@@ -787,11 +791,24 @@ package body Viewer_Sessions is
       Details : access procedure (Version : Stamp; Value : Viewer_Details.Panel) := null;
       Unavailable : access procedure (Version : Stamp; Page : Positive; Panel : Boolean) := null;
       Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null;
-      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null)
+      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null;
+      Attached : access procedure (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
+        := null)
    is
       S : constant State_Access := App.Data;
       J : Job;
 
+      --  Hand the signatures and attachments of a finished check to the callers.
+      procedure Deliver_Checks is
+         Failed : constant Boolean := J.Info.Result /= Success;
+      begin
+         if Signed /= null then
+            Signed (J.Version, J.Signed, J.Signed_Partial or else Failed);
+         end if;
+         if Attached /= null then
+            Attached (J.Version, J.Attached, J.Attached_Partial or else Failed);
+         end if;
+      end Deliver_Checks;
       procedure Accept_Result (T : in out Tab) is
          Info : Snapshot renames T.Info;
          Id : constant Session_Id := Info.Version.Id;
@@ -911,10 +928,8 @@ package body Viewer_Sessions is
             Accept_Text;
          elsif J.Verifying then
             --  A signature check belongs to the document, not to a viewport.
-            if J.Version.Document = Info.Version.Document and then not Cancellation.Is_Requested (J.Token)
-              and then Signed /= null
-            then
-               Signed (J.Version, J.Signed, J.Signed_Partial or else J.Info.Result /= Success);
+            if J.Version.Document = Info.Version.Document and then not Cancellation.Is_Requested (J.Token) then
+               Deliver_Checks;
             end if;
          elsif J.Version = Info.Version and then not Cancellation.Is_Requested (J.Token) then
             Accept_View;

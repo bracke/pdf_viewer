@@ -41,16 +41,17 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy);
+                         Write_PNG, Write_Copy, Write_Attachment, Add_Trust, Clear_Trust);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
       Page : Positive := 1;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+      Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
       Result : Local.Outcome := Local.Missing;
-      Source, Target : Unbounded_String;
+      Source, Target, Extension : Unbounded_String;
       Replace, Permitted, Locked : Boolean := False;
    end record;
    --  Write a user-selected file on the writer task.
@@ -58,6 +59,21 @@ is
    --  @param Item The request, one of the Write kinds.
    --  @return Its outcome.
    function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is separate;
+   --  Open the private store and read the preferences and trusted certificates.
+   --  @param Store The writer's store.
+   --  @param Request Receives the preferences, lock, certificates and outcome.
+   --  @param Writable Whether the store's lock was taken.
+   procedure Start_Store (Store : in out Viewer_Files.Owner; Request : in out Transfer; Writable : out Boolean) is
+      Config : Viewer_Settings.Config;
+   begin
+      Writable := Viewer_Files.Acquire
+        (Store, (if State_Directory /= "" then State_Directory else Viewer_Files.Directory));
+      Request.Result := (if not Viewer_Settings.Load (Store, Config) then Local.Damaged
+                         elsif Writable then Local.Ready else Local.Read_Only);
+      Request.Config := Config;
+      Request.Locked := Writable;
+      Request.Anchors := Viewer_Trust.Load (Store);
+   end Start_Store;
    task Writer is
       pragma Storage_Size (16 * 1024 * 1024);
       entry Start_Work (Item : Transfer);
@@ -71,6 +87,8 @@ is
    end record;
    States : array (1 .. 32) of Record_State;
    Settings : Viewer_Settings.Config;
+   --  The certificates the user trusts, in DER.
+   Anchors : Viewer_Signatures.Anchor_Lists.Vector;
    Tree : Accessibility_Node_Vectors.Vector;
    type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget);
    type Binding is record
@@ -111,6 +129,13 @@ is
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
    Intent : Command := Bookmark_Page;
    Mark_Index : Positive := 1;
+   --  The catalog key that names the text field of a note or path dialog.
+   function Field_Hint return String is
+     (if Dialog = Edit_Note then "note" elsif Dialog = Fill_Text then "fill_text"
+      elsif Intent = Trust_Certificate then "trust_hint"
+      elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
+   --  The extension of the attachment the path dialog saves.
+   Saved_Extension : Unbounded_String;
    function Color_Name (Index : Viewer_Highlights.Ink) return String is
      (Text (case Index is
                when 0 => "mark_amber", when 1 => "mark_green", when 2 => "mark_blue", when 3 => "mark_pink"));
@@ -252,6 +277,20 @@ is
    function Export_Enabled (Op : Command) return Boolean is
      (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
       and then (Op in Export_JSON | Export_MD or else not States (Tabs (Current).Slot).Data.Encrypted));
+   --  The attachment of the selected Details row, or 0.
+   function Chosen_File return Natural;
+   --  The name of the attachment of the selected Details row.
+   function Chosen_Name return String
+     with Pre => Chosen_File > 0;
+   --  Whether a command that writes a file or the trusted certificates can run.
+   function Saving_Enabled (Op : Command) return Boolean is
+     (case Op is
+         when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
+         when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
+         when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
+         when Trust_Certificate => Can_Write,
+         when Forget_Trust => Can_Write and then not Anchors.Is_Empty,
+         when others => False);
    function Enabled (Op : Command) return Boolean is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
@@ -261,8 +300,7 @@ is
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
          when Browse_Marks => Has_State,
-         when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
-         when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
+         when Export_JSON .. Forget_Trust => Saving_Enabled (Op),
          when others => Document_Enabled (Op));
    Limit : constant Time := Clock + Seconds (30);
    Status : Pdflib.Status;
@@ -433,6 +471,7 @@ is
       for T of Tabs loop
          if T.Id = Version.Id and then T.Page = Value.Page then
             T.Panel := Value;
+            T.Panel.Entries.Prepend_Vector (T.Files);
             T.Panel.Entries.Prepend_Vector (T.Signatures);
             if Panel_Mode not in Results | Marks then
                T.Row := 1;
@@ -455,7 +494,8 @@ is
         & Part (S.Kind = Pdflib.Signatures.Certification, Text ("signature_certified"))
         & Part (Length (S.Signer) > 0, To_String (S.Signer)) & Part (Length (S.Time) > 0, To_String (S.Time))
         & Part (Length (S.Reason) > 0, To_String (S.Reason))
-        & Part (S.Changed_Later, Text ("signature_changed_later")) & Part (S.Weak, Text ("signature_weak"));
+        & Part (S.Changed_Later, Text ("signature_changed_later")) & Part (S.Weak, Text ("signature_weak"))
+        & Part (S.Unrevoked_Unknown, Text ("signature_revocation_unknown"));
    end Signature_Caption;
 
    procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) is
@@ -490,6 +530,52 @@ is
       end loop;
    end Receive_Signed;
 
+   function File_Caption (F : Viewer_Attachments.Summary) return String is
+      function Part (Present : Boolean; Value : String) return String is (if Present then "  " & Value else "");
+      function Count (N : Pdflib.Byte_Count) return String is
+        (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left));
+      function Size return String is
+        (if F.Size >= 1_048_576 then Count (F.Size / 1_048_576) & " MiB"
+         elsif F.Size >= 1024 then Count (F.Size / 1024) & " KiB" else Count (F.Size) & " B");
+   begin
+      return Text (if F.Embedded then "attachment" else "attachment_external") & "  " & To_String (F.Name)
+        & Part (F.Size_Known, Size) & Part (F.Page > 0, Text ("page") & Natural'Image (F.Page))
+        & Part (Length (F.Description) > 0, To_String (F.Description));
+   end File_Caption;
+
+   procedure Receive_Attached (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean) is
+   begin
+      for I in Tabs'Range loop
+         if Tabs (I).Id = Version.Id and then Tabs (I).Signed_Document = Version.Document then
+            declare
+               T : View renames Tabs (I);
+            begin
+               T.Files.Clear;
+               for F of Value loop
+                  T.Files.Append
+                    (Viewer_Details.Row'(Category => Viewer_Details.Attachment,
+                                         Caption => To_Unbounded_String (File_Caption (F)),
+                                         Field_Name => F.Name, File => (if F.Embedded then F.Index else Natural'(0)),
+                                         others => <>));
+               end loop;
+               if Partial then
+                  T.Files.Append
+                    (Viewer_Details.Row'(Category => Viewer_Details.Attachment,
+                                         Caption => To_Unbounded_String (Text ("attachments_partial")),
+                                         others => <>));
+               end if;
+               if T.Panel.Page > 0 then
+                  T.Panel.Entries.Prepend_Vector (T.Files);
+               end if;
+               if I = Current and then not Value.Is_Empty then
+                  Message := To_Unbounded_String (Text ("attachments_found"));
+               end if;
+               Win.Dirty := True;
+            end;
+         end if;
+      end loop;
+   end Receive_Attached;
+
    procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
    begin
       if Panel then
@@ -515,6 +601,7 @@ is
       Tab.Panel := (others => <>);
       Tab.Fills.Clear;
       Tab.Signatures.Clear;
+      Tab.Files.Clear;
       Tab.Signed_Document := 0;
       Tab.Past.Count := 0;
       Tab.Future.Count := 0;
@@ -733,6 +820,18 @@ is
    end Sidebar_Lists;
    package body Sidebar_Lists is separate;
    use Sidebar_Lists;
+
+   function Chosen_File return Natural is
+      T : View renames Tabs (Current);
+   begin
+      if Panel_Mode /= Details or else T.Id = 0 or else T.Row > Row_Count then
+         return 0;
+      end if;
+      return T.Panel.Entries (Source_Row (T.Row)).File;
+   end Chosen_File;
+
+   function Chosen_Name return String is
+     (To_String (Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Field_Name));
    procedure Synchronize is separate;
    procedure Handle (E : Event) is separate;
    function Frame return GPU.Submission_Batch is separate;
@@ -775,6 +874,7 @@ is
             Writer.Finish (Init);
             Settings := Init.Config;
             Can_Write := Init.Locked;
+            Anchors := Init.Anchors;
             Width := Settings.Width;
             Height := Settings.Height;
             Window_Width := Settings.Width;

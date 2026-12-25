@@ -73,6 +73,8 @@ package body Sidebar_Lists is
             begin
                if Item.Category in Viewer_Details.Link | Viewer_Details.Outline then
                   Follow (Item.Target);
+               elsif Item.Category = Viewer_Details.Attachment and then Enabled (Save_Attachment) then
+                  Execute (Save_Attachment);
                else
                   Message := (if Item.Withheld then To_Unbounded_String (Text ("withheld")) else Item.Caption);
                end if;

@@ -758,6 +758,10 @@ procedure Desktop_Checks is
          raise;
    end Fill_Check;
 
+   --  An attachment is listed in Details; Enter on it opens the save dialog with a safe name, and the
+   --  saved file holds its decoded bytes.
+   procedure Attachment_Check is separate;
+
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -972,4 +976,5 @@ begin
    Split_Check;
    Fill_Check;
    Signature_Check;
+   Attachment_Check;
 end Desktop_Checks;

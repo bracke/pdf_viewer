@@ -55,4 +55,18 @@ package Viewer_Page_Files is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace : Boolean) return Viewer_State.Outcome;
 
+   --  Write one attached file, decoded, without opening or running it.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state of the document.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output with the attachment's own extension.
+   --  @param Index The attachment, as Pdflib.Attachments numbers it.
+   --  @param Extension The attachment's extension.
+   --  @param Replace Explicit overwrite approval.
+   --  @param Permitted Session export authorization.
+   --  @return Ready, Exists without approval, Refused (path, permission, encrypted
+   --  or repaired document, a missing attachment or another file) or Failed.
+   function Save_Attachment
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Index : Positive;
+      Extension : String; Replace, Permitted : Boolean) return Viewer_State.Outcome;
 end Viewer_Page_Files;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Added trusted certificates for signature checks: a signer leading to one reads "Signature valid".
+* A signer that does not lead to a trusted certificate now reads "not verified" rather than "not valid".
+* Added listing a document's attachments in Details and saving one to a chosen file.
 * The magnifying lens renders the page at twice the zoom instead of enlarging the screen image.
 * Entered form values are kept with the document's local state and come back on reopening.
 * Added checking digital signatures; Details lists each one.

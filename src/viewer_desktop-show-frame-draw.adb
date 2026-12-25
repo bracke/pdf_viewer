@@ -757,9 +757,10 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Describe (App, Tab.Id, Tab.Page, Status, Details => True);
       end if;
       if Info.Pages > 0 and then Tab.Signed_Document /= Info.Version.Document and then not Tab.Failed then
-         Verify (App, Tab.Id, Status);
+         Verify (App, Tab.Id, Anchors, Status);
          if Status = Success then
             Tab.Signatures.Clear;
+            Tab.Files.Clear;
             Tab.Signed_Document := Info.Version.Document;
          end if;
       end if;

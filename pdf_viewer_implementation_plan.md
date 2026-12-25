@@ -68,10 +68,15 @@ and "Save a copy of the PDF" (the source's bytes unchanged) also write only new,
 A later user decision the same day adds digital-signature verification through pdflib's
 Signatures.Get_Signatures (pdflib SPECIFICATION D40), checked once per opened document on a worker with no
 trust anchors, no network access and no document actions. Details lists each signature's verdict, signer,
-time and reason; without anchors a signer is never reported as trusted.
+time and reason; without anchors a signer is never reported as trusted. A further user decision lets the user
+trust certificate files (PEM or DER); their DER is kept, named by its SHA-256, in the private state folder
+(certificates are public data, not credentials) and passed to the check as trust anchors, so a signer that
+leads to one is reported valid. Another lists attachments through pdflib's Attachments package (pdflib
+SPECIFICATION D43) and saves a chosen one, decoded, to a new user-selected file with the attachment's own
+extension, through the export path checks; attachments are never opened, launched or interpreted.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
-signing, form submission, password retention, decrypted copies, attachment extraction, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
+signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
 action execution. No script engine or fallback external PDF renderer may be linked or invoked.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by

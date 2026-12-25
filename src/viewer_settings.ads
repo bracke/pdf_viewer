@@ -29,6 +29,9 @@ package Viewer_Settings is
    --  @enum Export_PDF Save a copy of the PDF with the marks as annotations.
    --  @enum Export_Page Save the current page as a PNG image.
    --  @enum Save_Copy Save an unchanged copy of the PDF.
+   --  @enum Save_Attachment Save the selected attached file.
+   --  @enum Trust_Certificate Trust the certificates of a file for signature checks.
+   --  @enum Forget_Trust Stop trusting every certificate.
    --  @enum Information Show file information.
    --  @enum Actual_Size Actual Size command.
    --  @enum Zoom_Percent Zoom Percent command.
@@ -73,7 +76,8 @@ package Viewer_Settings is
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
-                   Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Information,
+                   Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
+                   Forget_Trust, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
                    Show_Outline, Show_Annotations, Show_Local, Show_Thumbnails,
                    Fit_Page, Fit_Width, Larger, Smaller,

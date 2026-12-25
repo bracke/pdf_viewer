@@ -29,6 +29,17 @@ procedure Synchronize is
             end if;
          end;
       end Restore_Result;
+      --  New trusted certificates: check every open document's signatures again.
+      procedure Trust_Result is
+      begin
+         Anchors := Item.Anchors;
+         for V of Tabs loop
+            V.Signed_Document := 0;
+         end loop;
+         Message := To_Unbounded_String
+           (Text (if Item.Result /= Local.Ready then "trust_failed"
+                  elsif Item.Kind = Add_Trust then "trust_added" else "trust_cleared"));
+      end Trust_Result;
 
    begin
       Win.Dirty := True;
@@ -47,7 +58,9 @@ procedure Synchronize is
                Settings_Dirty := True;
                Error (0);
             end if;
-         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy =>
+         when Add_Trust | Clear_Trust =>
+            Trust_Result;
+         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment =>
             if Item.Result = Local.Exists then
                Pending_Write := Item;
                Dialog := Confirm_Overwrite;

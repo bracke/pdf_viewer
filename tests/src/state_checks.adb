@@ -20,6 +20,10 @@ with Viewer_Copies;
 with Pdflib.Forms;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Viewer_Page_Files;
+with Viewer_Trust;
+with Viewer_Signatures;
+with Attachment_Fixture;
+with Pdflib.Testing.Signing;
 with Pdflib.Pages;
 procedure State_Checks is
    package D renames Ada.Directories;
@@ -266,6 +270,52 @@ procedure State_Checks is
       Assert (Viewer_Page_Files.Resolution (0.0, 10.0) = 0.0, "no area");
    end Check_Page_Files;
 
+   --  An attachment is saved decoded, only under its own extension and with permission.
+   procedure Check_Attachment_Files is
+      Source : constant String := Temp & "/attached.pdf";
+      Saved : constant String := Temp & "/notes.txt";
+      Data : constant Pdflib.Byte_Array := Attachment_Fixture.Bytes;
+      Attached : Snapshot;
+   begin
+      Assert (F.Write (Source, [for B of Data => Character'Val (B)]), "attachment source");
+      Attached := Inspect (Source);
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Saved, 1, "txt", False, True) = Ready
+              and then F.Read (Saved) = "Hello", "saved attachment");
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Saved, 1, "txt", False, True) = Exists,
+              "attachment overwrite");
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Temp & "/notes.sh", 1, "txt", True, True)
+              = Refused, "attachment extension");
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Temp & "/x.pdf", 2, "pdf", True, True)
+              = Refused and then D.Exists (Temp & "/x.pdf") = False, "external file");
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Saved, 1, "txt", True, False) = Refused,
+              "attachment permission");
+      Assert (Viewer_Page_Files.Save_Attachment (Store, Attached, Source, Temp & "/pin.bin", 3, "bin", False, True)
+              = Ready and then F.Read (Temp & "/pin.bin") = "PIN", "page attachment");
+   end Check_Attachment_Files;
+
+   --  Trusted certificates are kept by content in the private folder and forgotten together.
+   procedure Check_Trusted is
+      use Pdflib.Testing.Signing;
+      function Text (Data : Pdflib.Byte_Array) return String is ([for B of Data => Character'Val (B)]);
+      Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+   begin
+      Assert (Viewer_Trust.Load (Store).Is_Empty, "nothing trusted");
+      Assert (F.Write (Temp & "/root.der", Text (Certificate (Pdflib.Testing.Signing.Root)))
+              and then F.Write (Temp & "/other.cer", Text (Certificate (Other_Root)))
+              and then F.Write (Temp & "/junk.pem", "junk"), "certificate files");
+      Assert (Viewer_Trust.Add (Store, Temp & "/root.der", Anchors) = Ready and then Natural (Anchors.Length) = 1,
+              "trusted root");
+      Assert (Viewer_Trust.Add (Store, Temp & "/root.der", Anchors) = Ready and then Natural (Anchors.Length) = 1,
+              "same certificate once");
+      Assert (Viewer_Trust.Add (Store, Temp & "/other.cer", Anchors) = Ready and then Natural (Anchors.Length) = 2,
+              "second certificate");
+      Assert (Viewer_Trust.Add (Store, Temp & "/junk.pem", Anchors) = Refused and then Natural (Anchors.Length) = 2,
+              "not a certificate");
+      Assert (Viewer_Trust.Add (Store, Temp & "/missing.der", Anchors) = Refused, "missing file");
+      Assert (Natural (Viewer_Trust.Load (Store).Length) = 2, "kept after the file");
+      Assert (Viewer_Trust.Forget (Store) = Ready and then Viewer_Trust.Load (Store).Is_Empty, "forgotten");
+   end Check_Trusted;
+
    --  Entered form values: limits, protected files, and a save and restore.
    procedure Check_Field_Values is
    begin
@@ -352,6 +402,8 @@ begin
    Check_Markups;
    Check_PDF_Copy;
    Check_Page_Files;
+   Check_Attachment_Files;
+   Check_Trusted;
 
    Check_Recovery;
    Config.Recent.Append (Original);

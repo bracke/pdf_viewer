@@ -14,6 +14,20 @@ procedure Handle_Dialog (E : Event) is
       Dialog := Reading_Page;
       Field := Wide.Null_Unbounded_Wide_Wide_String;
    end Finish;
+   --  Trust a certificate file, or stop trusting all, on the writer task.
+   procedure Trust_Dialog is
+   begin
+      if Key /= K.Enter then
+         if Dialog = Export_Path then
+            Edit (Field, E, 4096);
+         end if;
+      elsif Dialog = Confirm_Action or else Wide.Length (Field) > 0 then
+         Pending_Write := (if Dialog = Confirm_Action then (Kind => Clear_Trust, others => <>)
+                           else (Kind => Add_Trust, Source => To_Unbounded_String (Input_Value), others => <>));
+         Queued := True;
+         Finish;
+      end if;
+   end Trust_Dialog;
    procedure Move (Last : Natural) is
    begin
       if Key = K.Up then
@@ -189,9 +203,12 @@ procedure Handle_Dialog (E : Event) is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
-                                    when others => Write_MD),
-                           Slot => T.Slot, Page => T.Page, Fills => Fill_List (T), Source => T.Source,
+                                    when Save_Attachment => Write_Attachment, when others => Write_MD),
+                           Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
+                           Fills => Fill_List (T), Source => T.Source,
                            Target => To_Unbounded_String (Input_Value),
+                           Extension => To_Unbounded_String
+                             (if Intent = Save_Attachment then To_String (Saved_Extension) else ""),
                            Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
          Queued := True;
          Finish;
@@ -270,6 +287,8 @@ begin
       Open_Recent;
    elsif Dialog = Confirm_Action and then Intent = Recent_Files then
       Remove_Recent;
+   elsif Intent in Trust_Certificate | Forget_Trust then
+      Trust_Dialog;
    elsif Dialog = Confirm_Action and then Intent = Clear_Recent then
       if Key = K.Enter then
          Settings.Recent.Clear;

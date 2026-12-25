@@ -83,11 +83,11 @@ begin
       when Recent_List =>
          Recent_Rows;
       when Edit_Note | Export_Path =>
-         Label (X, 92, CW, Text (if Dialog = Edit_Note then "note" else "export_hint"));
+         Label (X, 92, CW, Text (Field_Hint));
          Label (X, 136, CW, Display_Field (Field, CW));
       when Confirm_Action =>
          Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));
-         Label (X, 136, CW, Text ("delete_hint"));
+         Label (X, 136, CW, Text (if Intent = Forget_Trust then "forget_trust_hint" else "delete_hint"));
          if Intent = Recent_Files then
             Label (X, 172, CW, To_String (Pending_Recent));
          end if;

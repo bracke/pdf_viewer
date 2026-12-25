@@ -2,7 +2,6 @@ separate (Viewer_Desktop.Show)
 task body Writer is
    Store : Viewer_Files.Owner;
    Request : Transfer;
-   Config : Viewer_Settings.Config;
    Writable : Boolean := False;
 
 begin
@@ -16,23 +15,19 @@ begin
       end select;
       begin
          case Request.Kind is
-            when Startup =>
-               Writable := Viewer_Files.Acquire
-                 (Store, (if State_Directory /= "" then State_Directory else Viewer_Files.Directory));
-               if not Viewer_Settings.Load (Store, Config) then
-                  Request.Result := Local.Damaged;
-               else
-                  Request.Result := (if Writable then Local.Ready else Local.Read_Only);
-               end if;
-               Request.Config := Config;
-               Request.Locked := Writable;
+            when Startup => Start_Store (Store, Request, Writable);
             when Preferences =>
                Request.Result := (if Viewer_Settings.Save (Store, Request.Config) then Local.Ready else Local.Failed);
             when Restore => Request.Result := Local.Load (Store, Request.Data);
             when Commit => Request.Result := Local.Save (Store, Request.Data);
             when Erase => Request.Result := Local.Delete (Store, Request.Data);
-            when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy =>
+            when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment =>
                Request.Result := Export_File (Store, Request);
+            when Add_Trust =>
+               Request.Result := Viewer_Trust.Add (Store, To_String (Request.Source), Request.Anchors);
+            when Clear_Trust =>
+               Request.Result := Viewer_Trust.Forget (Store);
+               Request.Anchors := Viewer_Trust.Load (Store);
          end case;
       exception
          when others =>  --  AQ: audited exception boundary. Return failure through Finish and keep serving requests.

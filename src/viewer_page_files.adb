@@ -3,6 +3,7 @@ with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Streams;
 with Hostkit.Fs;
 with Imagelib.Encoding;
+with Pdflib.Attachments;
 with Pdflib.Contexts;
 with Pdflib.Diagnostics;
 with Pdflib.Display_Lists;
@@ -212,5 +213,31 @@ package body Viewer_Page_Files is
    begin
       return Write (Store, Value, Source, Path, Replace);
    end Save_As;
+
+   function Save_Attachment
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Index : Positive;
+      Extension : String; Replace, Permitted : Boolean) return Viewer_State.Outcome
+   is
+      procedure Fill
+        (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
+         Put : not null access procedure (Data : String); Ok : out Boolean)
+      is
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+         Code : Pdflib.Status;
+         procedure Emit (Data : Pdflib.Byte_Array) is
+         begin
+            Put ([for I in Data'Range => Character'Val (Data (I))]);
+         end Emit;
+      begin
+         Pdflib.Attachments.Read_Attachment (Doc, Index, Emit'Access, Log, Code);
+         Ok := Code = Pdflib.Success and then Input.Current;
+      end Fill;
+      function Write is new Write_Checked (Extension, Fill);
+   begin
+      if not Permitted then
+         return Local.Refused;
+      end if;
+      return Write (Store, Value, Source, Path, Replace);
+   end Save_Attachment;
 
 end Viewer_Page_Files;

@@ -43,6 +43,8 @@ with Viewer_Magnifier;
 with Viewer_Limits;
 with Viewer_Speech;
 with Viewer_Signatures;
+with Viewer_Attachments;
+with Viewer_Trust;
 with Pdflib.Signatures;
 with Viewer_Snapshots;
 with Viewer_Copies;
@@ -188,7 +190,7 @@ package body Viewer_Desktop is
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
       Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
-      Reset_Marks, Forget_State,
+      Save_Attachment, Trust_Certificate, Forget_Trust, Reset_Marks, Forget_State,
       Clear_Recent, Recent_Files, Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
@@ -231,7 +233,7 @@ package body Viewer_Desktop is
       Restored : Boolean := False;
       Past, Future : History;
       Panel : Viewer_Details.Panel;
-      Signatures : Viewer_Details.Rows.Vector;
+      Signatures, Files : Viewer_Details.Rows.Vector;
       Signed_Document : Viewer_Sessions.Generation := 0;
       Row : Positive := 1;
       Id : Session_Id := 0;

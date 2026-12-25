@@ -1,5 +1,8 @@
 separate (Viewer_Sessions)
-procedure Verify (App : in out Controller; Id : Session_Id; Result : out Pdflib.Status) is
+procedure Verify
+  (App : in out Controller; Id : Session_Id; Anchors : Viewer_Signatures.Anchor_Lists.Vector;
+   Result : out Pdflib.Status)
+is
    Info : constant Snapshot := Inspect (App, Id);
    J : Job;
 begin
@@ -17,6 +20,7 @@ begin
    end loop;
    J := new Work;
    J.Verifying := True;
+   J.Anchors := Anchors;
    J.Background := True;
    J.Charge := 1_048_576;
    J.Version := Info.Version;

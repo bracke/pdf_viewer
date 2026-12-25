@@ -100,8 +100,27 @@ without running anything from the document. The status line says the
 document is signed, and Details lists each signature at the top: whether
 the document is unchanged since signing, the signer, the time and the
 reason, and whether it was changed later in ways the signature permits.
-No certificates are trusted yet, so an intact signature reads "Signed,
-document unchanged; signer not verified" rather than "valid".
+An intact signature reads "Signed, document unchanged; signer not verified"
+until its signer leads to a certificate you trust. Use "Trust a certificate
+for signatures" from the commands (F1) and enter the path of a PEM or DER
+certificate file, such as your organisation's root. The certificates are
+copied into the private state folder, so the file can move afterwards, and
+every open document is checked again. Signatures they cover then read
+"Signature valid", with "revocation not checked" when the document carries
+no revocation data for them; nothing is fetched from the network. "Stop
+trusting all certificates" removes them again. A signer that does not lead
+to a trusted certificate stays "not verified", not "not valid": "not valid"
+means the document changed, was changed in a way the signer did not permit,
+or a certificate is revoked.
+
+Attached files are listed at the top of Details with their name, size, the
+page of a file pinned to a page, and their description, and the status bar
+says when a document has any. Enter or a click on one, or "Save attachment"
+from the commands, asks for a path, proposing the attachment's name with
+folders and unsafe characters removed. The path must keep the attachment's
+extension, goes through the same checks as exports, and the file is saved
+there decoded. The viewer never opens or runs an attachment, and files that
+are only linked, not included in the document, cannot be saved.
 
 Form fields can be filled in. A click on a check box or radio button
 changes it; a click on a text field or list opens a small dialog (Enter
@@ -163,7 +182,7 @@ frame appears. Esc cancels. Ctrl+C copies the address if permitted.
 Browser launch is limited to short, fully displayed ASCII HTTP(S)
 addresses. Hostkit calls gio on Linux, open on macOS and the native URL
 handler on Windows. Document actions,
-attachment opening and form submission are disabled.
+opening attachments and form submission are disabled.
 
 ## Find and select text
 

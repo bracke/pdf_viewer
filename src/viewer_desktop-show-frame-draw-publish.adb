@@ -141,8 +141,7 @@ procedure Publish is
                    (if Info.Password /= None then Text ("password")
                     elsif Searching then Text ("find_text")
                     elsif Entering then Text (if Zooming then "zoom_percent" else "go_to")
-                    else Text (if Dialog = Edit_Note then "note" elsif Dialog = Fill_Text then "fill_text"
-                               else "export_hint")),
+                    else Text (Field_Hint)),
                    L.X, Y, L.Width, 24,
                    Description => (if Info.Password /= None then ""
                                    elsif Searching then UTF.Encode (Wide.To_Wide_Wide_String (Draft.Query))
