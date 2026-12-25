@@ -138,6 +138,10 @@ is
    --  line, with Line = 0 once it is done.
    Forward_File : Unbounded_String;
    Forward_Line : Natural := 0;
+   --  Reading aloud speaks each page once its text is in, Spoken_Sent
+   --  being the page last spoken.
+   Reading_Aloud : Boolean := False;
+   Spoken_Sent : Natural := 0;
    Palette, Entering, Zooming, Information : Boolean := False;
    Searching, Drag_Text : Boolean := False;
    Draft : VT.Request;

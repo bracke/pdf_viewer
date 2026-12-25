@@ -81,6 +81,11 @@ distance in millimetres, inches and points. Esc stops measuring.
 
 F2 shows a magnifying lens that follows the pointer over the page.
 
+F12 reads the shown page aloud, and each page you turn to after it, with the
+system's speech program: spd-say from speech-dispatcher on Linux and say on
+macOS. F12 again stops it. Windows has no speech yet. Documents whose
+permissions forbid text extraction for accessibility are not read.
+
 SyncTeX: when a PDF has a .synctex.gz or .synctex file beside it, Ctrl+click
 (Cmd+click on macOS) on the page shows the source line that produced it. Set
 source_editor in the settings to open that line instead, for example

@@ -2,6 +2,10 @@ with Interfaces;
 with Viewer_Highlights;
 with Viewer_Measure;
 with Viewer_Magnifier;
+with Viewer_Speech;
+with Hostkit;
+with Hostkit.Host;
+with Ada.Strings.Unbounded;
 with Viewer_Text;
 with Viewer_Images;
 with Guikit.Draw;
@@ -179,6 +183,27 @@ procedure Layout_Checks is
       Assert (Page (4).Clip = (200, 100, 200, 200), "image clipped to the lens");
    end Check_Magnifier;
 
+   --  The speech command for each system keeps the text one argument and
+   --  within the system's limit.
+   procedure Check_Speech is
+      use Ada.Strings.Unbounded;
+      Program : Unbounded_String;
+      Arguments : Hostkit.String_Vectors.Vector;
+      E_Acute : constant String := Character'Val (16#C3#) & Character'Val (16#A9#);
+   begin
+      Assert (Viewer_Speech.Shorten ("ab" & E_Acute, 3) = "ab" and then Viewer_Speech.Shorten ("ab" & E_Acute, 4)
+              = "ab" & E_Acute, "whole characters only");
+      Assert (Viewer_Speech.Command (Hostkit.Host.Linux, "-rf now", Program, Arguments)
+              and then Program = "spd-say" and then Arguments.Last_Index = 2
+              and then Arguments (1) = "--" and then Arguments (2) = "-rf now", "Linux speech");
+      Assert (Viewer_Speech.Command (Hostkit.Host.MacOS, "Hi", Program, Arguments)
+              and then Program = "/usr/bin/say" and then Arguments (2) = "Hi", "macOS speech");
+      Assert (not Viewer_Speech.Command (Hostkit.Host.Windows, "Hi", Program, Arguments), "no Windows speech");
+      Assert (Viewer_Speech.Command (Hostkit.Host.Linux, [1 .. 20_000 => 'a'], Program, Arguments)
+              and then Length (Arguments (2)) = Viewer_Speech.Most_Bytes, "long text shortened");
+      Assert (not Viewer_Speech.Command (Hostkit.Host.Unsupported, "Hi", Program, Arguments), "no speech");
+   end Check_Speech;
+
    procedure Check_Index is
    begin
       for I in 1 .. 50_000 loop
@@ -297,6 +322,7 @@ procedure Layout_Checks is
 begin
    Check_Measure;
    Check_Magnifier;
+   Check_Speech;
    Check_Ink;
    Check_Transforms;
 

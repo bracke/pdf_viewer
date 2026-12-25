@@ -211,7 +211,14 @@ procedure Execute (Op : Command) is
    --  Switch measuring or a presentation on or off.
    procedure Tool_Command is
    begin
-      if Op = Magnify then
+      if Op = Read_Aloud then
+         Reading_Aloud := not Reading_Aloud;
+         Spoken_Sent := 0;
+         if not Reading_Aloud and then not Headless then
+            Viewer_Speech.Stop;
+         end if;
+         Message := To_Unbounded_String (Text (if Reading_Aloud then "read_aloud_on" else "read_aloud_off"));
+      elsif Op = Magnify then
          Win.Track := not Win.Track;
          Message := To_Unbounded_String (Text (if Win.Track then "magnify_on" else "magnify_off"));
       elsif Op = Measure then
@@ -339,7 +346,7 @@ begin
          Request_Quit;
       when Bookmark_Page .. Recent_Files => Mark_Action (Op);
       when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
-      when Measure | Present | Magnify => Tool_Command;
+      when Measure | Present | Magnify | Read_Aloud => Tool_Command;
       when others => View_Options;
    end case;
 end Execute;

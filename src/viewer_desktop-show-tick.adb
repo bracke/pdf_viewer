@@ -144,6 +144,36 @@ procedure Tick is
       end;
    end Advance_Forward;
 
+   --  Ask for the text of the page being read aloud and speak it once it is in.
+   procedure Advance_Speech is
+      T : View renames Tabs (Current);
+   begin
+      if not Reading_Aloud or else T.Id = 0 or else Inspect (App, T.Id).Pages = 0 then
+         return;
+      elsif not Allowed (App, T.Id, Accessible_Text) then
+         Reading_Aloud := False;
+         Message := To_Unbounded_String (Text ("read_aloud_blocked"));
+      elsif T.Spoken_Page /= T.Page then
+         Request_Text (App, T.Id, (Kind => VT.Read_Aloud, First => (Page => T.Page, others => <>),
+                       Last => (Page => T.Page, Position => 0, others => <>), others => <>), Status);
+         if Status = Success then
+            T.Spoken_Page := T.Page;
+            T.Spoken := To_Unbounded_String (Text ("loading"));
+         end if;
+      elsif Spoken_Sent /= T.Page and then T.Spoken /= To_Unbounded_String (Text ("loading")) then
+         if not Headless and then Spoken_Sent /= 0 then
+            Viewer_Speech.Stop;
+         end if;
+         Spoken_Sent := T.Page;
+         if not Headless and then not Viewer_Speech.Speak (To_String (T.Spoken)) then
+            Reading_Aloud := False;
+            Message := To_Unbounded_String (Text ("read_aloud_unavailable"));
+         else
+            Message := To_Unbounded_String (Text ("read_aloud_page") & T.Page'Image);
+         end if;
+      end if;
+   end Advance_Speech;
+
    procedure Refresh_Tabs is
    begin
       for I in Tabs'Range loop
@@ -309,6 +339,7 @@ begin
    Refresh_Tabs;
    Advance_Presentation;
    Advance_Forward;
+   Advance_Speech;
    Advance_Search;
    Service_Accessibility;
    Synchronize;

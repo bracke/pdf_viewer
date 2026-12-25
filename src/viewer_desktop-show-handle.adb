@@ -57,7 +57,8 @@ procedure Handle (E : Event) is
          Config.Toggle_Dark => Toggle_Dark,
          Config.Present => Present,
          Config.Measure => Measure,
-         Config.Magnify => Magnify];
+         Config.Magnify => Magnify,
+         Config.Read_Aloud => Read_Aloud];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -529,7 +530,8 @@ procedure Handle (E : Event) is
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
-      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present), (K.F2, Magnify)];
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present), (K.F2, Magnify),
+      (K.F12, Read_Aloud)];
 
    procedure Apply_Key (Map : Key_Map) is
    begin
