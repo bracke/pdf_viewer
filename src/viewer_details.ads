@@ -33,6 +33,7 @@ package Viewer_Details is
    --  @field Choices A choice field's options, each the export value, a tab, the shown text and a line feed.
    --  @field Max_Length A text field's longest value in characters, 0 for no limit.
    --  @field File An attachment's index for reading, 0 when it cannot be saved.
+   --  @field File_Page The page whose annotation shows an attachment at Bounds, else 0.
    type Row is record
       Category : Kind := Information;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
@@ -47,7 +48,7 @@ package Viewer_Details is
       State : Ada.Strings.Unbounded.Unbounded_String;
       Choices : Ada.Strings.Unbounded.Unbounded_String;
       Max_Length : Natural := 0;
-      File : Natural := 0;
+      File, File_Page : Natural := 0;
    end record;
    --  Reader-owned row storage.
    package Rows is new Ada.Containers.Vectors (Positive, Row);

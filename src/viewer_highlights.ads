@@ -4,11 +4,12 @@ with Viewer_Text;
 --  Rasterize oriented selection quads separately from cached page pixels.
 package Viewer_Highlights is
    --  Palette slots stored with local annotations.
-   subtype Ink is Natural range 0 .. 3;
+   subtype Ink is Natural range 0 .. 5;
    --  Red, green and blue of each palette slot.
    type RGB is array (1 .. 3) of Natural range 0 .. 255;
-   --  The colour of each palette slot, drawn at about 41% opacity.
-   Palette : constant array (Ink) of RGB := [[255, 185, 32], [52, 200, 105], [75, 135, 255], [244, 98, 166]];
+   --  The colour of each palette slot, drawn at about 41% opacity: amber, green, blue, pink, red and black.
+   Palette : constant array (Ink) of RGB :=
+     [[255, 185, 32], [52, 200, 105], [75, 135, 255], [244, 98, 166], [222, 38, 38], [32, 32, 32]];
    --  One color for each quad in the overlay.
    type Colors is array (Positive range <>) of Ink;
    --  Append transparent highlight tiles clipped to the page viewport.

@@ -61,6 +61,25 @@ begin
             end;
          end loop;
          D.Set_Member (Obj, "quads", Boxes);
+         if not M.Strokes.Is_Empty then
+            declare
+               Strokes : constant Node := D.New_Array;
+            begin
+               for S of M.Strokes loop
+                  declare
+                     Line : constant Node := D.New_Array;
+                  begin
+                     for P of S loop
+                        D.Append (Line, D.New_Float (P.X));
+                        D.Append (Line, D.New_Float (P.Y));
+                     end loop;
+                     D.Append (Strokes, Line);
+                  end;
+               end loop;
+               D.Set_Member (Obj, "strokes", Strokes);
+               Number (Obj, "width", M.Width);
+            end;
+         end if;
          D.Append (List, Obj);
       end;
    end loop;

@@ -43,9 +43,36 @@ package body Viewer_State is
       and then Guikit.Utf8.Is_Valid (To_String (M.Label))
       and then (not Protected_File or else (Length (M.Label) = 0 and then Length (M.Quote) = 0)));
 
+   function Point_Count (M : Mark) return Natural is
+      Total : Natural := 0;
+   begin
+      for S of M.Strokes loop
+         Total := Total + Natural'Min (S.Last_Index, Most_Points + 1);
+         exit when Total > Most_Points;
+      end loop;
+      return Total;
+   end Point_Count;
+
+   --  Corners at least a point apart in both directions.
+   function Spread (S : Point_Lists.Vector) return Boolean is
+     (S.Last_Index = 2 and then abs (S (1).X - S (2).X) >= 1.0 and then abs (S (1).Y - S (2).Y) >= 1.0);
+
+   --  Line ends at least a point apart one way.
+   function Apart (S : Point_Lists.Vector) return Boolean is
+     (S.Last_Index = 2 and then abs (S (1).X - S (2).X) + abs (S (1).Y - S (2).Y) >= 1.0);
+
+   --  Ink has strokes of at least two points; shapes and text boxes one stroke of two corners, lines of two ends.
+   function Valid_Drawing (M : Mark) return Boolean is
+     (if M.Kind not in Drawing_Kind then M.Strokes.Is_Empty
+      else M.Strokes.Last_Index in 1 .. Most_Strokes and then Point_Count (M) <= Most_Points
+        and then (for all S of M.Strokes => S.Last_Index >= 2 and then (for all P of S => Valid (P)))
+        and then (M.Kind = Ink or else (M.Strokes.Last_Index = 1
+                                        and then (if M.Kind in Line | Arrow then Apart (M.Strokes (1))
+                                                  else Spread (M.Strokes (1))))));
+
    function Valid_Mark (M : Mark; Value : Snapshot; Index : Positive) return Boolean is
      (Hex (M.Id) and then M.Page <= Value.Pages and then Valid (M.Anchor)
-      and then Valid_Text (M, Value.Encrypted)
+      and then Valid_Text (M, Value.Encrypted) and then Valid_Drawing (M)
       and then (M.Kind /= Highlight or else not M.Boxes.Is_Empty)
       and then (for all J in 1 .. Index - 1 => M.Id /= Value.Entries (J).Id)
       and then Valid_Date (M.Created) and then Valid_Date (M.Modified));

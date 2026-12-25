@@ -1,3 +1,4 @@
+with Pdflib.Geometry;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
@@ -31,6 +32,44 @@ package body Viewer_Copies is
       return Result;
    end Digits_Of;
 
+   --  The size of text box text, in points.
+   Text_Size : constant := 12.0;
+
+   function Corners (S : Local.Point_Lists.Vector) return Pdflib.Geometry.Rectangle is
+     ((Long_Float'Min (S (1).X, S (2).X), Long_Float'Min (S (1).Y, S (2).Y)),
+      (Long_Float'Max (S (1).X, S (2).X), Long_Float'Max (S (1).Y, S (2).Y)));
+
+   --  A drawing as an ink, square, circle or free text annotation.
+   procedure Add_Drawing (M : Local.Mark; Item : in out Copies.Markup; Result : in out Copies.Markup_Vectors.Vector)
+   is
+   begin
+      Item.Kind := (case Local.Drawing_Kind (M.Kind) is
+                       when Local.Ink => Copies.Ink, when Local.Rectangle => Copies.Square,
+                       when Local.Ellipse => Copies.Circle, when Local.Text_Box => Copies.Free_Text,
+                       when Local.Line | Local.Arrow => Copies.Line);
+      Item.Line_Width := Long_Float (M.Width);
+      Item.Font_Size := Text_Size;
+      if M.Kind = Local.Ink then
+         for S of M.Strokes loop
+            declare
+               Line : Copies.Point_Vectors.Vector;
+            begin
+               for P of S loop
+                  Line.Append (P);
+               end loop;
+               Item.Strokes.Append (Line);
+            end;
+         end loop;
+      elsif M.Kind in Local.Line | Local.Arrow then
+         Item.Anchor := M.Strokes (1) (1);
+         Item.Line_End := M.Strokes (1) (2);
+         Item.Arrow := M.Kind = Local.Arrow;
+      else
+         Item.Box := Corners (M.Strokes (1));
+      end if;
+      Result.Append (Item);
+   end Add_Drawing;
+
    function Markups (Value : Viewer_State.Snapshot) return Copies.Markup_Vectors.Vector is
       Result : Copies.Markup_Vectors.Vector;
    begin
@@ -43,6 +82,8 @@ package body Viewer_Copies is
          begin
             if M.Kind = Local.Note then
                Result.Append (Item);
+            elsif M.Kind in Local.Drawing_Kind and then not M.Strokes.Is_Empty then
+               Add_Drawing (M, Item, Result);
             elsif M.Kind = Local.Highlight and then not M.Boxes.Is_Empty then
                Item.Kind := Copies.Highlight;
                --  One annotation for each run of boxes on the same page.

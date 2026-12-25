@@ -68,6 +68,9 @@ procedure Publish is
       elsif R.Category = Viewer_Details.Link then
          Add_Node (Role_Link, Text ("link") & I'Image, Natural (L), Natural (U),
                    Natural (Right - L), Natural (Bottom - U), (Open_Link, I));
+      elsif R.Category = Viewer_Details.Attachment then
+         Add_Node (Role_Button, Text ("save_attachment") & "  " & To_String (R.Field_Name), Natural (L), Natural (U),
+                   Natural (Right - L), Natural (Bottom - U), (Pick_File, I), Page_Field => True);
       else
          Add_Node ((case R.Form_Kind is
                       when Pdflib.Forms.Button => Role_Check_Box,
@@ -90,6 +93,13 @@ procedure Publish is
                        and then Allowed (App, Tab.Id, Fill_Form))
             then
                Add_Page_Item (I, Tab.Panel.Entries (I));
+            end if;
+         end loop;
+      end if;
+      if not Tab.Fixed and then Tab.Mapping.Width > 0 and then Export_Enabled (Save_Copy) then
+         for I in 1 .. Tab.Files.Last_Index loop
+            if Tab.Files (I).File > 0 and then Tab.Files (I).File_Page = Tab.Page then
+               Add_Page_Item (I, Tab.Files (I));
             end if;
          end loop;
       end if;
@@ -195,7 +205,7 @@ procedure Publish is
          begin
             Add_Node (Role_List_Item, S, L.X, Y, L.Width, 24, (Pick, I), Active => I = Folder.Selected);
          end;
-      elsif Dialog in Mark_List | Recent_List | Bind_Keys and then Y >= 154 then
+      elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys and then Y >= 154 then
          declare
             I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;
          begin

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Added drawing on pages: freehand ink, rectangles, ellipses, text boxes, lines and arrows, saved into the
+  annotated PDF copy, with a pen colour and width for new drawings.
+* Added red and black to the mark colours.
+* A click on an attachment's pin icon on the page offers to save that file.
+* Added a list of trusted certificates, where one can be removed.
 * Added trusted certificates for signature checks: a signer leading to one reads "Signature valid".
 * A signer that does not lead to a trusted certificate now reads "not verified" rather than "not valid".
 * Added listing a document's attachments in Details and saving one to a chosen file.

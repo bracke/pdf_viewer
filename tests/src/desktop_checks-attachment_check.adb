@@ -14,9 +14,39 @@ procedure Attachment_Check is
    end Capture;
    function Shows (Value : String) return Boolean is
      (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+   --  The page button of the pinned file, or 0.
+   function Pin return Natural is
+   begin
+      for I in 1 .. Tree.Last_Index loop
+         if Ada.Strings.Unbounded.To_String (Tree (I).Name) = Text ("save_attachment") & "  pin.bin" then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Pin;
    function Holds (Name, Value : String) return Boolean is
      (for some N of Tree => Ada.Strings.Unbounded.To_String (N.Name) = Name
                               and then Ada.Strings.Unbounded.To_String (N.Description) = Value);
+   --  Replace the proposed name with the target path, one key a frame, and save.
+   procedure Type_Path (Send : in out Viewer_Desktop.Input) is
+   begin
+      if Stage = 2 then
+         Assert (Typed > 0 or else Holds (Text ("attachment_hint"), "notes_1.txt"),
+                 "save dialog with a safe name");
+         Send.Key := K.Backspace;
+         Typed := Typed + 1;
+         if Typed = 11 then
+            Typed := 0;
+            Stage := 3;
+         end if;
+      elsif Typed < Target'Length then
+         Typed := Typed + 1;
+         Send.Character_Input := Wide_Wide_Character'Val (Character'Pos (Target (Typed)));
+      else
+         Send.Key := K.Enter;
+         Stage := 4;
+      end if;
+   end Type_Path;
    procedure Inspect_Attached
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -35,28 +65,23 @@ procedure Attachment_Check is
                Send.Key := K.Enter;
                Stage := 2;
             end if;
-         when 2 =>
-            Assert (Typed > 0 or else Holds (Text ("attachment_hint"), "notes_1.txt"),
-                    "save dialog with a safe name");
-            Send.Key := K.Backspace;
-            Typed := Typed + 1;
-            if Typed = 11 then
-               Typed := 0;
-               Stage := 3;
-            end if;
-         when 3 =>
-            if Typed < Target'Length then
-               Typed := Typed + 1;
-               Send.Character_Input := Wide_Wide_Character'Val (Character'Pos (Target (Typed)));
-            else
-               Send.Key := K.Enter;
-               Stage := 4;
-            end if;
+         when 2 | 3 =>
+            Type_Path (Send);
          when 4 =>
-            if Shows (Text ("exported")) then
+            --  Then a click on the pin icon on the page offers that file.
+            if Shows (Text ("exported")) and then Pin > 0 then
+               Send := (Pointer => Viewer_Desktop.Down, X => Tree (Pin).X + Tree (Pin).Width / 2,
+                        Y => Tree (Pin).Y + Tree (Pin).Height / 2, others => <>);
                Stage := 5;
-               Send.Stop := True;
             end if;
+         when 5 =>
+            Send := (Pointer => Viewer_Desktop.Up, others => <>);
+            Stage := 6;
+         when 6 =>
+            Assert (Holds (Text ("attachment_hint"), "pin.bin"), "pin opens the save dialog");
+            Send.Key := K.Escape;
+            Stage := 7;
+            Send.Stop := True;
          when others => null;
       end case;
    end Inspect_Attached;
@@ -69,7 +94,7 @@ begin
    end;
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Attached'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 5,
+                                Observe_Tree => Capture'Access) and then Stage = 7,
            "saved an attachment" & Stage'Image);
    Assert (Ada.Strings.Unbounded.To_String (Viewer_Files.Read (Target)) = "Hello", "attachment bytes");
    Ada.Directories.Delete_Tree (Folder);

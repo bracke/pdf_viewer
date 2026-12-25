@@ -3,6 +3,7 @@ with Ada.Strings.Unbounded;
 with Pdflib;
 with Pdflib.Cancellation;
 with Pdflib.Documents;
+with Pdflib.Geometry;
 
 --  Inert summaries of a document's attached files. Attachments are only ever
 --  saved to a file the user names; the viewer never opens or runs them.
@@ -14,6 +15,8 @@ package Viewer_Attachments is
    --  @field Size The stated size in bytes, when Size_Known.
    --  @field Size_Known Whether the document states a size.
    --  @field Page The page of an annotation that carries it, else 0.
+   --  @field Placed Whether Rect holds that annotation's place.
+   --  @field Rect The annotation's place in canonical page space.
    --  @field Embedded Whether its bytes are in the document, so it can be saved.
    type Summary is record
       Index : Positive := 1;
@@ -21,6 +24,8 @@ package Viewer_Attachments is
       Size : Pdflib.Byte_Count := 0;
       Size_Known : Boolean := False;
       Page : Natural := 0;
+      Placed : Boolean := False;
+      Rect : Pdflib.Geometry.Rectangle;
       Embedded : Boolean := False;
    end record;
    --  Attachments in listing order.

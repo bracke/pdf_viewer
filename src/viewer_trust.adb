@@ -2,12 +2,15 @@ with Ada.Directories;
 with Ada.IO_Exceptions;
 with Ada.Streams;
 with Ada.Strings.Fixed;
-with Ada.Strings.Unbounded;
 with CryptoLib.Hashes;
+with CryptoLib.ASN1.Errors;
 with CryptoLib.PEM;
+with CryptoLib.X509.Certificates;
+with Viewer_Details;
+with Ada.Strings.Wide_Wide_Unbounded;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Hostkit.Durability;
 with Hostkit.Fs;
-with Pdflib;
 with Pdflib.Signatures;
 
 package body Viewer_Trust is
@@ -78,12 +81,13 @@ package body Viewer_Trust is
    function Text (DER : Pdflib.Byte_Array) return String is
      ([for I in DER'Range => Character'Val (DER (I))]);
 
+   function Octets_Of (DER : Pdflib.Byte_Array) return Ada.Streams.Stream_Element_Array is
+     ([for I in 1 .. Ada.Streams.Stream_Element_Offset (DER'Length) =>
+         Ada.Streams.Stream_Element (DER (DER'First + Natural (I) - 1))]);
+
    function Name_Of (DER : Pdflib.Byte_Array) return String is
       Hex : constant String := "0123456789abcdef";
-      Data : constant Ada.Streams.Stream_Element_Array :=
-        [for I in 1 .. Ada.Streams.Stream_Element_Offset (DER'Length) =>
-           Ada.Streams.Stream_Element (DER (DER'First + Natural (I) - 1))];
-      Digest : constant CryptoLib.Hashes.SHA256_Digest := CryptoLib.Hashes.SHA256 (Data);
+      Digest : constant CryptoLib.Hashes.SHA256_Digest := CryptoLib.Hashes.SHA256 (Octets_Of (DER));
       Image : String (1 .. 64);
    begin
       for I in Digest'Range loop
@@ -159,6 +163,58 @@ package body Viewer_Trust is
       when Viewer_Files.File_Error | Dirs.Name_Error | Dirs.Use_Error | Ada.IO_Exceptions.Device_Error =>
          return Viewer_State.Failed;
    end Add;
+
+   function Describe (DER : Pdflib.Byte_Array) return Summary is
+      use type CryptoLib.ASN1.Errors.Decode_Status;
+      package Certs renames CryptoLib.X509.Certificates;
+      Name : constant String := Name_Of (DER);
+      Code : Certs.Decode_Status;
+      Item : constant Certs.Certificate := Certs.Decode_DER (Octets_Of (DER), CryptoLib.ASN1.Default_Limits, Code);
+      Result : Summary;
+      function Safe (Text : String) return Ada.Strings.Unbounded.Unbounded_String is
+        (Viewer_Details.Safe (Ada.Strings.Wide_Wide_Unbounded.To_Unbounded_Wide_Wide_String
+           (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Decode (Text))));
+      function Digits_Of (N, Width : Natural) return String is
+        (Ada.Strings.Fixed.Tail (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left), Width, '0'));
+   begin
+      Result.Fingerprint := Name (Prefix'Length + 1 .. Prefix'Length + 16);
+      if Code = CryptoLib.ASN1.Errors.Ok and then Certs.Is_Present (Item) then
+         Result.Subject := Safe (Certs.Subject_Common_Name (Item));
+         Result.Issuer := Safe (Certs.Issuer_Common_Name (Item));
+         declare
+            Last : constant CryptoLib.X509.Certificate_Time := Certs.Not_After (Item);
+         begin
+            if Last.Year in 1 .. 9999 then
+               Result.Expires := Digits_Of (Last.Year, 4) & "-" & Digits_Of (Last.Month, 2) & "-"
+                 & Digits_Of (Last.Day, 2);
+            end if;
+         end;
+      end if;
+      return Result;
+   exception
+      when Ada.Strings.UTF_Encoding.Encoding_Error => return Result;
+   end Describe;
+
+   function Remove
+     (Store : Viewer_Files.Owner; DER : Pdflib.Byte_Array; Anchors : out Viewer_Signatures.Anchor_Lists.Vector)
+      return Viewer_State.Outcome
+   is
+      Path : constant String := Viewer_Files.Folder (Store) & Name_Of (DER);
+      Ok : Boolean;
+   begin
+      Anchors := Load (Store);
+      if not Viewer_Files.Writable (Store) then
+         return Viewer_State.Read_Only;
+      end if;
+      Ok := FS.Entry_Is_Absent (Path) or else (not FS.Is_Link (Path) and then FS.Delete_File (Path));
+      Anchors := Load (Store);
+      return (if Ok and then Hostkit.Durability.Sync_Directory (Viewer_Files.Folder (Store))
+                             /= Hostkit.Durability.Failed
+              then Viewer_State.Ready else Viewer_State.Failed);
+   exception
+      when Viewer_Files.File_Error | Dirs.Name_Error | Dirs.Use_Error | Ada.IO_Exceptions.Device_Error =>
+         return Viewer_State.Failed;
+   end Remove;
 
    function Forget (Store : Viewer_Files.Owner) return Viewer_State.Outcome is
       Ok : Boolean := True;

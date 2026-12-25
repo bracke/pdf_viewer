@@ -30,6 +30,7 @@ procedure State_Checks is
    package F renames Viewer_Files;
    package Settings renames Viewer_Settings;
    package S renames Viewer_Sessions;
+   package Copies renames Pdflib.Annotation_Copies;
    use type Pdflib.Status, Settings.Shortcuts;
    Root : constant String := (if D.Exists ("share/fonts") then "" else "../");
    Temp : constant String := D.Full_Name (".") & "/check-" & F.Random_ID;
@@ -135,7 +136,6 @@ procedure State_Checks is
 
    --  A highlight over two pages becomes one annotation per page; bookmarks have none.
    procedure Check_Markups is
-      package Copies renames Pdflib.Annotation_Copies;
       use type Copies.Markup_Kind;
       use type Pdflib.Geometry.Point;
       Marks : Snapshot;
@@ -313,6 +313,20 @@ procedure State_Checks is
               "not a certificate");
       Assert (Viewer_Trust.Add (Store, Temp & "/missing.der", Anchors) = Refused, "missing file");
       Assert (Natural (Viewer_Trust.Load (Store).Length) = 2, "kept after the file");
+      declare
+         Root_Summary : constant Viewer_Trust.Summary :=
+           Viewer_Trust.Describe (Certificate (Pdflib.Testing.Signing.Root));
+         Signer_Summary : constant Viewer_Trust.Summary := Viewer_Trust.Describe (Certificate (Signer));
+      begin
+         Assert (To_String (Root_Summary.Subject) = "Pdflib Test Root" and then Root_Summary.Expires (1) in '1' .. '9'
+                 and then (for all C of Root_Summary.Fingerprint => C in '0' .. '9' | 'a' .. 'f'), "root summary");
+         Assert (To_String (Signer_Summary.Issuer) = "Pdflib Test Root", "signer issuer");
+         Assert (Length (Viewer_Trust.Describe ([1 .. 3 => 0]).Subject) = 0, "undecodable summary");
+      end;
+      Assert (Viewer_Trust.Remove (Store, Certificate (Other_Root), Anchors) = Ready
+              and then Natural (Anchors.Length) = 1
+              and then Pdflib."=" (Anchors (1), Certificate (Pdflib.Testing.Signing.Root)),
+              "one removed");
       Assert (Viewer_Trust.Forget (Store) = Ready and then Viewer_Trust.Load (Store).Is_Empty, "forgotten");
    end Check_Trusted;
 
@@ -349,6 +363,67 @@ procedure State_Checks is
       end;
    end Check_Field_Values;
 
+   --  Ink, a text box and a black arrow become ink, free text and line annotations.
+   procedure Check_Converted (Items : Copies.Markup_Vectors.Vector) is
+      use type Copies.Markup_Kind;
+   begin
+      Assert (Natural (Items.Length) = 3 and then Items (3).Kind = Copies.Line and then Items (3).Arrow
+              and then abs (Items (3).Line_Width - 8.0) < 0.001 and then abs (Items (3).Line_End.Y - 25.0) < 0.001
+              and then abs (Items (3).Colour.Red - 32.0 / 255.0) < 0.001, "an arrow as a line annotation");
+      Assert (Items (1).Kind = Copies.Ink
+              and then Natural (Items (1).Strokes (1).Length) = 3 and then Items (2).Kind = Copies.Free_Text
+              and then abs (Items (2).Box.Upper_Right.Y - 25.0) < 0.001 and then Items (2).Contents = "Hi",
+              "drawings as annotations");
+   end Check_Converted;
+
+   --  Malformed drawings are refused and leave the state as it was.
+   procedure Check_Refused (Drawn : in out Snapshot; Ink_Mark, Box_Mark : Mark) is
+      Bad : Mark := Box_Mark;
+      Before : constant Natural := Drawn.Entries.Last_Index;
+   begin
+      Bad.Strokes (1) (2) := (10.5, 30.0);
+      Assert (not Put (Drawn, Bad), "a box without width");
+      Bad := Ink_Mark;
+      Bad.Strokes (1).Delete_Last (2);
+      Assert (not Put (Drawn, Bad), "a stroke of one point");
+      Bad := (Kind => Note, Strokes => Box_Mark.Strokes, others => <>);
+      Assert (not Put (Drawn, Bad), "strokes only on drawings");
+      Bad := Ink_Mark;
+      for I in 1 .. Most_Strokes loop
+         Bad.Strokes.Append (Box_Mark.Strokes (1));
+      end loop;
+      Assert (not Put (Drawn, Bad) and then Drawn.Entries.Last_Index = Before, "too many strokes");
+   end Check_Refused;
+
+   --  Drawings are kept with their strokes, refused when malformed, and become ink, square, circle and free text.
+   procedure Check_Drawings is
+      Drawn : Snapshot := Inspect (Original);
+      Back : Snapshot := Drawn;
+      Line : Point_Lists.Vector;
+      Ink_Mark : Mark := (Kind => Ink, Color => 3, others => <>);
+      Box_Mark : Mark := (Kind => Text_Box, Body_Text => To_Unbounded_String ("Hi"), others => <>);
+      Bad : Mark;
+   begin
+      Line.Append (Pdflib.Geometry.Point'(10.0, 10.0));
+      Line.Append (Pdflib.Geometry.Point'(20.0, 25.0));
+      Line.Append (Pdflib.Geometry.Point'(30.0, 12.0));
+      Ink_Mark.Strokes.Append (Line);
+      Line.Delete_Last;
+      Box_Mark.Strokes.Append (Line);
+      Assert (Put (Drawn, Ink_Mark) and then Put (Drawn, Box_Mark), "drawings kept");
+      Bad := (Kind => Arrow, Color => 5, Width => 8, Strokes => Box_Mark.Strokes, others => <>);
+      Assert (Put (Drawn, Bad), "an arrow kept");
+      Check_Refused (Drawn, Ink_Mark, Box_Mark);
+      Assert (Save (Store, Drawn) = Ready and then Load (Store, Back) = Ready
+              and then Stroke_Lists."=" (Back.Entries (1).Strokes, Ink_Mark.Strokes)
+              and then Back.Entries (2).Kind = Text_Box
+              and then Stroke_Lists."=" (Back.Entries (2).Strokes, Box_Mark.Strokes)
+              and then Back.Entries (3).Kind = Arrow and then Back.Entries (3).Width = 8
+              and then Back.Entries (3).Color = 5, "drawings restored");
+      Check_Converted (Viewer_Copies.Markups (Drawn));
+      Assert (Delete (Store, Drawn) = Ready, "forget drawings");
+   end Check_Drawings;
+
    procedure Check_Recovery is
    begin
       declare
@@ -372,6 +447,7 @@ procedure State_Checks is
          Assert (F.Write (Path, "{}") and then Load (Store, Value) = Damaged, "incomplete schema");
          Assert (F.Write (Path & ".bak", "[]") and then Load (Store, Value) = Damaged, "invalid backup");
          Assert (Delete (Store, Value) = Ready, "discard corrupt data");
+         Check_Drawings;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,

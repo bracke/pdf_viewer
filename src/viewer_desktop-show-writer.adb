@@ -25,6 +25,8 @@ begin
                Request.Result := Export_File (Store, Request);
             when Add_Trust =>
                Request.Result := Viewer_Trust.Add (Store, To_String (Request.Source), Request.Anchors);
+            when Remove_Trust =>
+               Request.Result := Viewer_Trust.Remove (Store, Request.Anchors.First_Element, Request.Anchors);
             when Clear_Trust =>
                Request.Result := Viewer_Trust.Forget (Store);
                Request.Anchors := Viewer_Trust.Load (Store);

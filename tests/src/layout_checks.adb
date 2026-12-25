@@ -2,6 +2,8 @@ with Ada.Streams;
 with Interfaces;
 with Viewer_Highlights;
 with Viewer_Measure;
+with Viewer_Drawings;
+with Viewer_State;
 with Viewer_Magnifier;
 with Viewer_Speech;
 with Viewer_Snapshots;
@@ -373,8 +375,55 @@ procedure Layout_Checks is
       Shutdown (App);
    end Check_Cache;
 
+   --  A drag makes a drawing; its outline is bars along its lines.
+   procedure Check_Drawings is
+      use type Viewer_State.Mark_Kind;
+      Pen : Viewer_Drawings.Draft := (Active => True, Tool => Viewer_State.Ink, others => <>);
+      Drawn : Viewer_State.Mark;
+      Ready : Boolean;
+      Bars : Viewer_Text.Regions.Vector;
+   begin
+      Viewer_Drawings.Press (Pen, 2, (10.0, 10.0));
+      Viewer_Drawings.Drag (Pen, (10.5, 10.0));
+      Viewer_Drawings.Drag (Pen, (20.0, 10.0));
+      Viewer_Drawings.Release (Pen, (20.0, 30.0), Drawn, Ready);
+      Assert (Ready and then Drawn.Kind = Viewer_State.Ink and then Drawn.Page = 2 and then Pen.Page = 0
+              and then Drawn.Strokes (1).Last_Index = 3, "ink keeps points a spacing apart");
+      Pen.Tool := Viewer_State.Rectangle;
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Viewer_Drawings.Drag (Pen, (30.0, 10.0));
+      Viewer_Drawings.Release (Pen, (30.0, 10.5), Drawn, Ready);
+      Assert (not Ready, "a flat rectangle is no drawing");
+      Viewer_Drawings.Release (Pen, (40.0, 40.0), Drawn, Ready);
+      Assert (not Ready, "a release without a press");
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Viewer_Drawings.Release (Pen, (40.0, 50.0), Drawn, Ready);
+      Assert (Ready and then Drawn.Strokes (1).Last_Index = 2 and then Drawn.Strokes (1) (2) = (40.0, 50.0),
+              "two corners");
+      Place (Page, 1.0, 1.0, 0, Item, Result);
+      Viewer_Drawings.Outline (Viewer_State.Rectangle, Drawn.Strokes, 1, Item, 1.5, Bars, 100);
+      Assert (Bars.Last_Index = 4 and then (for all B of Bars => B.Page = 1), "four sides");
+      Viewer_Drawings.Outline (Viewer_State.Ellipse, Drawn.Strokes, 1, Item, 1.5, Bars, 100);
+      Assert (Bars.Last_Index = 36, "an ellipse of segments");
+      Viewer_Drawings.Outline (Viewer_State.Ellipse, Drawn.Strokes, 1, Item, 1.5, Bars, 3);
+      Assert (Bars.Last_Index = 39, "room is respected");
+      Pen := (Active => True, Tool => Viewer_State.Arrow, Color => 5, Width => 4, others => <>);
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Viewer_Drawings.Release (Pen, (40.0, 10.0), Drawn, Ready);
+      Assert (Ready and then Drawn.Kind = Viewer_State.Arrow and then Drawn.Color = 5 and then Drawn.Width = 4,
+              "a flat arrow with the pen's colour and width");
+      Viewer_Drawings.Outline (Viewer_State.Arrow, Drawn.Strokes, 1, Item, 1.5, Bars, 100, 4.0);
+      Assert (Bars.Last_Index = 42, "a shaft and two sides of the head");
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Viewer_Drawings.Release (Pen, (10.4, 10.4), Drawn, Ready);
+      Assert (not Ready, "an arrow shorter than a point");
+      Assert (Viewer_Drawings.Next_Width (1) = 2 and then Viewer_Drawings.Next_Width (4) = 8
+              and then Viewer_Drawings.Next_Width (8) = 1, "pen widths in turn");
+   end Check_Drawings;
+
 begin
    Check_Measure;
+   Check_Drawings;
    Check_Magnifier;
    Check_Speech;
    Check_Snapshot;

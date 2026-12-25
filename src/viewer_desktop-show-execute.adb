@@ -208,11 +208,34 @@ procedure Execute (Op : Command) is
       end case;
    end Preferences;
 
+   --  Choose a drawing tool, or put it down when it is chosen again.
+   procedure Draw_Command is
+      Tool : constant Local.Drawing_Kind :=
+        (case Op is when Draw_Rectangle => Local.Rectangle, when Draw_Ellipse => Local.Ellipse,
+                    when Add_Text_Box => Local.Text_Box, when Draw_Line => Local.Line, when Draw_Arrow => Local.Arrow,
+                    when others => Local.Ink);
+   begin
+      if Op in Pen_Color | Pen_Width then
+         Pen.Color := (if Op = Pen_Color then (Pen.Color + 1) mod 6 else Pen.Color);
+         Pen.Width := (if Op = Pen_Width then Viewer_Drawings.Next_Width (Pen.Width) else Pen.Width);
+         Message := To_Unbounded_String (Text ("pen_style") & " " & Color_Name (Pen.Color) & ","
+                                         & Pen.Width'Image & " pt");
+         return;
+      end if;
+      Pen := (Active => not Pen.Active or else Pen.Tool /= Tool, Tool => Tool, Color => Pen.Color,
+              Width => Pen.Width, others => <>);
+      Win.Pen := Pen.Active;
+      Message := To_Unbounded_String
+        (Text (if Pen.Active then "draw_hint_" & Ada.Characters.Handling.To_Lower (Tool'Image) else "draw_off"));
+   end Draw_Command;
+
    --  Switch measuring or a presentation on or off.
    procedure Tool_Command is
    begin
       if Op = Split_View then
          Split_Command;
+      elsif Op in Draw_Ink .. Pen_Width then
+         Draw_Command;
       elsif Op = Copy_Region then
          Snapping := not Snapping;
          Snap_Points := 0;
@@ -352,7 +375,8 @@ begin
          Request_Quit;
       when Bookmark_Page .. Recent_Files => Mark_Action (Op);
       when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
-      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View => Tool_Command;
+      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Pen_Width =>
+         Tool_Command;
       when others => View_Options;
    end case;
 end Execute;

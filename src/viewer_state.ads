@@ -12,7 +12,23 @@ package Viewer_State is
    --  @enum Bookmark Page anchor.
    --  @enum Highlight Selected text geometry.
    --  @enum Note User-authored note.
-   type Mark_Kind is (Bookmark, Highlight, Note);
+   --  @enum Ink Freehand strokes.
+   --  @enum Rectangle A rectangle outline between two corners.
+   --  @enum Ellipse An ellipse inside the rectangle between two corners.
+   --  @enum Text_Box User text in the rectangle between two corners.
+   --  @enum Line A straight line between two points.
+   --  @enum Arrow A straight line with an arrowhead at its second point.
+   type Mark_Kind is (Bookmark, Highlight, Note, Ink, Rectangle, Ellipse, Text_Box, Line, Arrow);
+   --  Kinds drawn by hand on a page.
+   subtype Drawing_Kind is Mark_Kind range Ink .. Arrow;
+   --  Points of one stroke in canonical page space.
+   package Point_Lists is new Ada.Containers.Vectors (Positive, Pdflib.Geometry.Point, Pdflib.Geometry."=");
+   --  Strokes of a drawing.
+   package Stroke_Lists is new Ada.Containers.Vectors (Positive, Point_Lists.Vector, Point_Lists."=");
+   --  The most strokes in one drawing.
+   Most_Strokes : constant := 64;
+   --  The most points in all strokes of one drawing.
+   Most_Points : constant := 4096;
    --  Local annotation.
    --  @field Id Stable random identifier.
    --  @field Created Creation time in UTC.
@@ -25,6 +41,8 @@ package Viewer_State is
    --  @field Label Optional label from an unencrypted page.
    --  @field Quote Optional unencrypted excerpt.
    --  @field Color Palette slot.
+   --  @field Strokes Drawing geometry on Page: ink strokes, one stroke of two opposite corners, or a line's ends.
+   --  @field Width A drawing's line width in points.
    type Mark is record
       Id : String (1 .. 32) := [others => ' '];
       Created, Modified : String (1 .. 19) := [others => ' '];
@@ -33,7 +51,9 @@ package Viewer_State is
       Anchor : Pdflib.Geometry.Point := (0.0, 0.0);
       Boxes : Viewer_Text.Regions.Vector;
       Body_Text, Quote, Label : Ada.Strings.Unbounded.Unbounded_String;
-      Color : Natural range 0 .. 3 := 0;
+      Color : Natural range 0 .. 5 := 0;
+      Strokes : Stroke_Lists.Vector;
+      Width : Natural range 1 .. 12 := 2;
    end record;
    --  Up to 256 marks per digest.
    package Marks is new Ada.Containers.Vectors (Positive, Mark);

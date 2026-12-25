@@ -108,15 +108,17 @@ copied into the private state folder, so the file can move afterwards, and
 every open document is checked again. Signatures they cover then read
 "Signature valid", with "revocation not checked" when the document carries
 no revocation data for them; nothing is fetched from the network. "Stop
-trusting all certificates" removes them again. A signer that does not lead
+trusting all certificates" removes them again, and "Trusted certificates"
+lists them by name, issuer, expiry and fingerprint; Delete removes the
+chosen one. A signer that does not lead
 to a trusted certificate stays "not verified", not "not valid": "not valid"
 means the document changed, was changed in a way the signer did not permit,
 or a certificate is revoked.
 
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar
-says when a document has any. Enter or a click on one, or "Save attachment"
-from the commands, asks for a path, proposing the attachment's name with
+says when a document has any. Enter or a click on one, a click on a file's
+pin icon on the page, or "Save attachment" from the commands, asks for a path, proposing the attachment's name with
 folders and unsafe characters removed. The path must keep the attachment's
 extension, goes through the same checks as exports, and the file is saved
 there decoded. The viewer never opens or runs an attachment, and files that
@@ -205,10 +207,21 @@ cannot safely describe the rendered text.
 Ctrl+D bookmarks the current position. Ctrl+N adds a note. With text
 selected, Ctrl+H highlights it. Ctrl+B opens local annotations. Use
 Up and Down to choose a mark, Enter to visit it, E to edit its note,
-C to cycle amber, green, blue and pink, or
+C to cycle amber, green, blue, pink, red and black, or
 Delete to request removal. F1 includes recent files, JSON and Markdown
 export, and separate commands to clear recent paths, reset marks or delete
 reading state. Deleting reading state does not remove a PDF or export.
+
+F1 also has six drawing tools: Draw freehand, Draw a rectangle, Draw an
+ellipse, Add a text box, Draw a line and Draw an arrow. With one chosen,
+drag on the page: ink follows the pointer, a shape or line spans from where
+the button went down to where it came up (an arrow points to the latter),
+and a text box then asks for its text. Choosing the tool again or Esc puts
+it down. Change the pen colour cycles amber, green, blue, pink, red and
+black, and Change the pen width cycles 1, 2, 4 and 8 points; new drawings
+take both. Drawings are marks like the others, listed in local annotations,
+where C cycles their colour too, and the annotated PDF copy carries them as
+ink, square, circle, free text and line annotations.
 
 Live sessions store preferences and per-digest data in the Hostkit config
 directory under pdf_viewer. A second instance uses read-only state when the

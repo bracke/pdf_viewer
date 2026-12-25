@@ -19,6 +19,7 @@ with Guikit.Shared_Bytes;
 with Hostkit.Process;
 with Pdflib.Navigation;
 with Viewer_Details;
+with Viewer_Drawings;
 with Ada.Directories;
 with Ada.Real_Time; use Ada.Real_Time;
 with Ada.Strings.Fixed;
@@ -102,7 +103,7 @@ package body Viewer_Desktop is
       Key : K.Key := K.Unknown;
       Primary, Shift, Click : Boolean := False;
       Alt : Boolean := False;
-      Dragging : Boolean := False;
+      Dragging, Released : Boolean := False;
       X, Y, DX, DY : Integer := 0;
       Char : Wide_Wide_Character := Wide_Wide_Character'Val (0);
    end record;
@@ -116,6 +117,7 @@ package body Viewer_Desktop is
       Pressed, Overflow : Boolean := False;
       Dirty : Boolean := True;
       Track : Boolean := False;
+      Pen : Boolean := False;
    end record;
    overriding procedure Refresh (Object : not null access Window);
    overriding procedure Key_Changed
@@ -147,7 +149,7 @@ package body Viewer_Desktop is
    begin
       if Action /= K.Release and then (Key /= K.Enter or else Action = K.Press) then
          Enqueue (Object, (Key, (if Hostkit.Host.Current = Hostkit.Host.MacOS then Mods.Super else Mods.Control),
-                           Mods.Shift, False, Mods.Alt, False, Object.X, Object.Y, others => <>));
+                           Mods.Shift, False, Mods.Alt, False, False, Object.X, Object.Y, others => <>));
       end if;
    end Key_Changed;
    overriding procedure Character_Entered (Object : not null access Window; Char : Wide_Wide_Character) is
@@ -177,6 +179,8 @@ package body Viewer_Desktop is
             Enqueue (Object, (Click => True, Shift => Mods.Shift, X => Object.X, Y => Object.Y,
                               Primary => (if Hostkit.Host.Current = Hostkit.Host.MacOS then Mods.Super
                                           else Mods.Control), others => <>));
+         elsif Object.Pen then
+            Enqueue (Object, (Released => True, X => Object.X, Y => Object.Y, others => <>));
          end if;
       end if;
    end Mouse_Button_Changed;
@@ -190,14 +194,15 @@ package body Viewer_Desktop is
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
       Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
-      Save_Attachment, Trust_Certificate, Forget_Trust, Reset_Marks, Forget_State,
+      Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks, Forget_State,
       Clear_Recent, Recent_Files, Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Copy_Region,
-      Split_View, Quit);
+      Split_View, Draw_Ink, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow, Pen_Color, Pen_Width,
+      Quit);
    type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
    type Location is record
       Page : Positive := 1;

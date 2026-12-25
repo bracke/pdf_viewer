@@ -31,6 +31,7 @@ package Viewer_Settings is
    --  @enum Save_Copy Save an unchanged copy of the PDF.
    --  @enum Save_Attachment Save the selected attached file.
    --  @enum Trust_Certificate Trust the certificates of a file for signature checks.
+   --  @enum Trusted_List List the trusted certificates and remove one.
    --  @enum Forget_Trust Stop trusting every certificate.
    --  @enum Information Show file information.
    --  @enum Actual_Size Actual Size command.
@@ -75,9 +76,17 @@ package Viewer_Settings is
    --  @enum Read_Aloud Read pages aloud.
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
+   --  @enum Draw_Ink Draw freehand on the page.
+   --  @enum Draw_Rectangle Draw rectangles on the page.
+   --  @enum Draw_Ellipse Draw ellipses on the page.
+   --  @enum Add_Text_Box Write text in a box on the page.
+   --  @enum Draw_Line Draw straight lines on the page.
+   --  @enum Draw_Arrow Draw arrows on the page.
+   --  @enum Pen_Color Change the colour of new drawings.
+   --  @enum Pen_Width Change the line width of new drawings.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
-                   Forget_Trust, Information,
+                   Trusted_List, Forget_Trust, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
                    Show_Outline, Show_Annotations, Show_Local, Show_Thumbnails,
                    Fit_Page, Fit_Width, Larger, Smaller,
@@ -87,7 +96,8 @@ package Viewer_Settings is
                    Full_Screen, Focus, Next_Match, Previous_Match,
                    Copy_Selection, Select_Page, Change_Theme, Change_Language,
                    Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud,
-                   Copy_Region, Split_View);
+                   Copy_Region, Split_View, Draw_Ink, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line,
+                   Draw_Arrow, Pen_Color, Pen_Width);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

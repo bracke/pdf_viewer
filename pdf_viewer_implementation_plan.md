@@ -74,6 +74,9 @@ trust certificate files (PEM or DER); their DER is kept, named by its SHA-256, i
 leads to one is reported valid. Another lists attachments through pdflib's Attachments package (pdflib
 SPECIFICATION D43) and saves a chosen one, decoded, to a new user-selected file with the attachment's own
 extension, through the export path checks; attachments are never opened, launched or interpreted.
+A further decision adds drawn marks: freehand ink, rectangles, ellipses, text boxes, lines and arrows, each with
+a colour and a line width, kept in the same local state with their strokes in canonical page space and written
+into the annotated copy as /Ink, /Square, /Circle, /FreeText and /Line annotations (pdflib SPECIFICATION D44).
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

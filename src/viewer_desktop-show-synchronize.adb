@@ -38,7 +38,8 @@ procedure Synchronize is
          end loop;
          Message := To_Unbounded_String
            (Text (if Item.Result /= Local.Ready then "trust_failed"
-                  elsif Item.Kind = Add_Trust then "trust_added" else "trust_cleared"));
+                  elsif Item.Kind = Add_Trust then "trust_added"
+                  elsif Item.Kind = Remove_Trust then "trust_removed" else "trust_cleared"));
       end Trust_Result;
 
    begin
@@ -58,7 +59,7 @@ procedure Synchronize is
                Settings_Dirty := True;
                Error (0);
             end if;
-         when Add_Trust | Clear_Trust =>
+         when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment =>
             if Item.Result = Local.Exists then

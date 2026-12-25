@@ -29,7 +29,8 @@ package body Viewer_Attachments is
             Value.Append
               (Summary'(Index => I, Name => Viewer_Details.Safe (Info.Name),
                         Description => Viewer_Details.Safe (Info.Description), Size => Info.Size,
-                        Size_Known => Info.Size_Known, Page => Info.Page, Embedded => Info.Embedded));
+                        Size_Known => Info.Size_Known, Page => Info.Page, Placed => Info.Placed,
+                        Rect => Info.Rect, Embedded => Info.Embedded));
          end;
       end loop;
    end Read;

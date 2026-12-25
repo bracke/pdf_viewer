@@ -3,7 +3,7 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
    T : View renames Tabs (Current);
    procedure Pick_Item (A : Binding) is
    begin
-      if Dialog in Mark_List | Recent_List | Bind_Keys then
+      if Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys then
          Mark_Index := A.Index;
       elsif Choosing then
          Folder.Selected := A.Index;
@@ -28,6 +28,15 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
          Change_Field (T, T.Panel.Entries (A.Index));
       end if;
    end Page_Item;
+   --  A file pinned to the shown page: ask where to save it.
+   procedure Pick_Pin (A : Binding) is
+   begin
+      if Kind = A11y.Hosts.Activate_Request and then A.Index <= T.Files.Last_Index
+        and then T.Files (A.Index).File > 0 and then Export_Enabled (Save_Copy)
+      then
+         Save_File (T.Files (A.Index).File, To_String (T.Files (A.Index).Field_Name));
+      end if;
+   end Pick_Pin;
    procedure Apply (A : Binding) is
    begin
       case A.Kind is
@@ -42,6 +51,8 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
             end if;
          when Open_Link | Fill_Widget =>
             Page_Item (A);
+         when Pick_File =>
+            Pick_Pin (A);
          when Pick =>
             Pick_Item (A);
          when Read_Document =>

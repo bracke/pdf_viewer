@@ -1,6 +1,8 @@
 with Viewer_Window;
 with Ada.Strings.Unbounded;
 with Viewer_State;
+with Viewer_Signatures;
+with Viewer_Trust;
 with Viewer_Files;
 with Viewer_Settings;
 with Viewer_SyncTeX;
@@ -625,56 +627,7 @@ procedure Desktop_Checks is
    end Snapshot_Check;
 
    --  A signed document announces its signature, and Details lists it with the signer.
-   procedure Signature_Check is
-      Path : constant String := Ada.Directories.Full_Name (".") & "/signed-" & Viewer_Files.Random_ID & ".pdf";
-      Inputs : Viewer_Chooser.Paths.Vector;
-      Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
-      Index, Stage : Natural := 0;
-      W : Pdflib.Testing.Writer.Writer;
-      procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
-      begin
-         Tree := Nodes;
-      end Capture;
-      function Shows (Value : String) return Boolean is
-        (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
-      procedure Inspect_Signed
-        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
-      is
-         pragma Unreferenced (Active, Page, Quads, Ink);
-      begin
-         Index := Index + 1;
-         Assert (Index < 2_000, "bounded signature check" & Stage'Image);
-         if Stage = 0 and then Shows (Text ("signatures_found")) then
-            Send.Key := K.F4;
-            Stage := 2;
-         elsif Stage = 2 and then Shows (Text ("signature_unverified") & "  Pdflib Test Signer  2027-") then
-            Stage := 3;
-            Send.Stop := True;
-         end if;
-      end Inspect_Signed;
-   begin
-      Pdflib.Testing.Signing.Base (W);
-      Pdflib.Testing.Signing.Sign (W, 5, 10);
-      declare
-         use Ada.Streams.Stream_IO;
-         Output : File_Type;
-      begin
-         Create (Output, Out_File, Path);
-         Pdflib.Byte_Array'Write (Stream (Output), Pdflib.Testing.Writer.Bytes (W));
-         Close (Output);
-      end;
-      Inputs.Append (Path);
-      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Signed'Access,
-                                   Observe_Tree => Capture'Access) and then Stage = 3,
-              "signature in Details" & Stage'Image);
-      Ada.Directories.Delete_File (Path);
-   exception
-      when others =>  --  AQ: audited exception boundary. Remove the temporary signed document and propagate.
-         if Ada.Directories.Exists (Path) then
-            Ada.Directories.Delete_File (Path);
-         end if;
-         raise;
-   end Signature_Check;
+   procedure Signature_Check is separate;
 
    --  A click on a text field opens its dialog; the typed value is kept for a saved copy and shown
    --  in the accessibility tree.
@@ -761,6 +714,7 @@ procedure Desktop_Checks is
    --  An attachment is listed in Details; Enter on it opens the save dialog with a safe name, and the
    --  saved file holds its decoded bytes.
    procedure Attachment_Check is separate;
+   procedure Drawing_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -977,4 +931,5 @@ begin
    Fill_Check;
    Signature_Check;
    Attachment_Check;
+   Drawing_Check;
 end Desktop_Checks;

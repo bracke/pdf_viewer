@@ -1,3 +1,5 @@
+with Ada.Strings.Unbounded;
+with Pdflib;
 with Viewer_Files;
 with Viewer_Signatures;
 with Viewer_State;
@@ -26,6 +28,28 @@ package Viewer_Trust is
    --  @return Ready, Read_Only without the lock, Refused (not a certificate file, or too many) or Failed.
    function Add
      (Store : Viewer_Files.Owner; Path : String; Anchors : out Viewer_Signatures.Anchor_Lists.Vector)
+      return Viewer_State.Outcome;
+   --  What the trusted-certificate list shows of one certificate.
+   --  @field Subject The subject's common name, safe UTF-8, or empty.
+   --  @field Issuer The issuer's common name, safe UTF-8, or empty.
+   --  @field Expires The last day it is valid, YYYY-MM-DD, or blank.
+   --  @field Fingerprint The first 16 hexadecimal digits of its SHA-256.
+   type Summary is record
+      Subject, Issuer : Ada.Strings.Unbounded.Unbounded_String;
+      Expires : String (1 .. 10) := [others => ' '];
+      Fingerprint : String (1 .. 16) := [others => ' '];
+   end record;
+   --  Describe a certificate.
+   --  @param DER The certificate.
+   --  @return Its summary; names and expiry stay empty when it does not decode.
+   function Describe (DER : Pdflib.Byte_Array) return Summary;
+   --  Stop trusting one certificate.
+   --  @param Store Writer lock.
+   --  @param DER The certificate.
+   --  @param Anchors All trusted certificates afterwards.
+   --  @return Ready, Read_Only without the lock or Failed.
+   function Remove
+     (Store : Viewer_Files.Owner; DER : Pdflib.Byte_Array; Anchors : out Viewer_Signatures.Anchor_Lists.Vector)
       return Viewer_State.Outcome;
    --  Stop trusting every certificate.
    --  @param Store Writer lock.

@@ -36,6 +36,17 @@ procedure Handle_Dialog (E : Event) is
          Mark_Index := Integer'Max (1, Integer'Min (Last, Mark_Index + 1));
       end if;
    end Move;
+   --  Choose a trusted certificate; Delete stops trusting it.
+   procedure Remove_Trusted is
+   begin
+      Move (Anchors.Last_Index);
+      if Key = K.Delete and then Can_Write and then Mark_Index <= Anchors.Last_Index then
+         Pending_Write := (Kind => Remove_Trust, others => <>);
+         Pending_Write.Anchors.Append (Anchors (Mark_Index));
+         Queued := True;
+         Mark_Index := Integer'Max (1, Mark_Index - 1);
+      end if;
+   end Remove_Trusted;
 
    procedure Resolve_Save is
    begin
@@ -178,7 +189,7 @@ procedure Handle_Dialog (E : Event) is
                   T.Pinned := True;
                   Finish;
                elsif Key = K.C and then not E.Primary and then Can_Edit then
-                  M.Color := (M.Color + 1) mod 4;
+                  M.Color := (M.Color + 1) mod 6;
                   if Local.Put (V, M, Mark_Index) then
                      S.Due := Time_First;
                      Message := To_Unbounded_String (Color_Name (M.Color));
@@ -220,6 +231,9 @@ procedure Handle_Dialog (E : Event) is
             if Dialog = Edit_Note and then Can_Edit then
                declare
                   M : Local.Mark := (if Editing > 0 then V.Entries (Editing)
+                                     elsif Pen.Boxing then
+                                       (Kind => Local.Text_Box, Page => T.Page, Anchor => Pen.Points.First_Element,
+                                        Strokes => Local.Stroke_Lists.To_Vector (Pen.Points, 1), others => <>)
                                      else (Kind => Local.Note, Page => T.Page, Anchor => Position_Of (T).Anchor,
                                            others => <>));
                begin
@@ -283,6 +297,8 @@ begin
       Finish;
    elsif Dialog = Bind_Keys then
       Assign_Key;
+   elsif Dialog = Trust_List then
+      Remove_Trusted;
    elsif Dialog = Recent_List then
       Open_Recent;
    elsif Dialog = Confirm_Action and then Intent = Recent_Files then

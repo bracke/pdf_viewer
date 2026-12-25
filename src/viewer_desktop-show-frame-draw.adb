@@ -127,8 +127,76 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end if;
       end Draw_Fills;
 
+      --  A text box's text at its box's upper left.
+      procedure Box_Label (M : Local.Mark) is
+         A : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, M.Strokes (1) (1));
+         Z : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, M.Strokes (1) (2));
+         Left : constant Long_Float := Long_Float'Min (A.X, Z.X);
+         Upper : constant Long_Float := Long_Float'Min (A.Y, Z.Y);
+      begin
+         if Length (M.Body_Text) > 0 and then Left in Long_Float (Clip.X) .. Long_Float (Clip.X + Clip.Width) - 1.0
+           and then Upper in Long_Float (Clip.Y) .. Long_Float (Clip.Y + Clip.Height) - 1.0
+         then
+            Label (Natural (Left) + 4, Natural (Upper) + 2, Natural (abs (Z.X - A.X)) - 4, To_String (M.Body_Text));
+         end if;
+      end Box_Label;
+
+      --  Drawings on this page as bars along their lines, the one being drawn last.
+      procedure Draw_Drawings is
+         Boxes : VT.Regions.Vector;
+         Colors : Viewer_Highlights.Colors (1 .. 4096);
+         --  Framebuffer pixels in a point at this zoom.
+         Per_Point : constant Long_Float :=
+           Viewer_Measure.Distance (Viewer_Layout.Forward (P, (0.0, 0.0)), Viewer_Layout.Forward (P, (1.0, 0.0)));
+         procedure Add
+           (Kind : Local.Drawing_Kind; Strokes : Local.Stroke_Lists.Vector; Color : Viewer_Highlights.Ink;
+            Width : Positive)
+         is
+            First : constant Positive := Boxes.Last_Index + 1;
+         begin
+            Viewer_Drawings.Outline
+              (Kind, Strokes, Number, P, Long_Float'Max (1.0, Long_Float (Width) * Per_Point / 2.0), Boxes,
+               Colors'Last - Boxes.Last_Index, Long_Float (Width));
+            Colors (First .. Boxes.Last_Index) := [others => Color];
+         end Add;
+      begin
+         if Images.Last_Index = Before then
+            return;
+         end if;
+         if Has_State then
+            for M of States (Tab.Slot).Data.Entries loop
+               if M.Kind in Local.Drawing_Kind and then M.Page = Number then
+                  Add (M.Kind, M.Strokes, M.Color, M.Width);
+               end if;
+            end loop;
+         end if;
+         if Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
+            Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Pen.Width);
+         end if;
+         if not Boxes.Is_Empty then
+            declare
+               Start : constant Natural := Images.Last_Index;
+            begin
+               Viewer_Highlights.Draw (Boxes, Number, P, Clip, Images, Capped, 20 - Overlay_Count,
+                                       Colors (1 .. Boxes.Last_Index));
+               Overlay_Count := Overlay_Count + Images.Last_Index - Start;
+               if Capped then
+                  Message := To_Unbounded_String (Text ("limit"));
+               end if;
+            end;
+         end if;
+         if Has_State then
+            for M of States (Tab.Slot).Data.Entries loop
+               if M.Kind = Local.Text_Box and then M.Page = Number then
+                  Box_Label (M);
+               end if;
+            end loop;
+         end if;
+      end Draw_Drawings;
+
       procedure Draw_Overlays is
       begin
+         Draw_Drawings;
          Draw_Fills;
          if Images.Last_Index > Before and then not Local_Boxes.Is_Empty then
             declare

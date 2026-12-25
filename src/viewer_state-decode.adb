@@ -49,6 +49,37 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       end loop;
    end Read_Boxes;
 
+   --  A drawing's strokes, each a flat array of x and y; older files have none.
+   procedure Read_Strokes (Obj : Node; M : in out Mark) is
+      Strokes : Node;
+   begin
+      if not Is_Present (D.Member (Obj, "strokes")) then
+         return;
+      end if;
+      Strokes := Member (Obj, "strokes", Array_Value);
+      if Is_Present (D.Member (Obj, "width")) then
+         M.Width := Number (Obj, "width");
+      end if;
+      if D.Length (Strokes) > Most_Strokes then
+         raise Bad;
+      end if;
+      for I in 1 .. D.Length (Strokes) loop
+         declare
+            Line : constant Node := D.Element (Strokes, I);
+            S : Point_Lists.Vector;
+         begin
+            if D.Kind (Line) /= Array_Value or else D.Length (Line) mod 2 /= 0 or else D.Length (Line) > 2 * Most_Points
+            then
+               raise Bad;
+            end if;
+            for K in 1 .. D.Length (Line) / 2 loop
+               S.Append (Geo.Point'(Real (D.Element (Line, 2 * K - 1)), Real (D.Element (Line, 2 * K))));
+            end loop;
+            M.Strokes.Append (S);
+         end;
+      end loop;
+   end Read_Strokes;
+
    procedure Read_Mark (Obj : Node) is
       M : Mark;
    begin
@@ -67,6 +98,7 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
          raise Bad;
       end if;
       Read_Boxes (Member (Obj, "quads", Array_Value), M);
+      Read_Strokes (Obj, M);
       V.Entries.Append (M);
    end Read_Mark;
 

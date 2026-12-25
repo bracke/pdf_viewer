@@ -41,7 +41,8 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Add_Trust, Clear_Trust);
+                         Write_PNG, Write_Copy, Write_Attachment, Add_Trust, Remove_Trust,
+                         Clear_Trust);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -90,7 +91,7 @@ is
    --  The certificates the user trusts, in DER.
    Anchors : Viewer_Signatures.Anchor_Lists.Vector;
    Tree : Accessibility_Node_Vectors.Vector;
-   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget);
+   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget, Pick_File);
    type Binding is record
       Kind : Binding_Kind := Passive;
       Index : Natural := 0;
@@ -122,23 +123,25 @@ is
    end Language;
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
-   type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Confirm_Action, Export_Path,
+   type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
                         Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice);
    --  The widget whose field the fill dialog changes.
    Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
    Intent : Command := Bookmark_Page;
    Mark_Index : Positive := 1;
+   --  The drawing tool and what it is drawing.
+   Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
-     (if Dialog = Edit_Note then "note" elsif Dialog = Fill_Text then "fill_text"
+     (if Dialog = Edit_Note then (if Pen.Boxing then "text_box" else "note") elsif Dialog = Fill_Text then "fill_text"
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;
    function Color_Name (Index : Viewer_Highlights.Ink) return String is
-     (Text (case Index is
-               when 0 => "mark_amber", when 1 => "mark_green", when 2 => "mark_blue", when 3 => "mark_pink"));
+     (Text (case Index is when 0 => "mark_amber", when 1 => "mark_green", when 2 => "mark_blue",
+               when 3 => "mark_pink", when 4 => "mark_red", when 5 => "mark_black"));
    Editing : Natural := 0;
    Message : Unbounded_String;
    Private_Clipboard : Unbounded_String;
@@ -279,6 +282,10 @@ is
       and then (Op in Export_JSON | Export_MD or else not States (Tabs (Current).Slot).Data.Encrypted));
    --  The attachment of the selected Details row, or 0.
    function Chosen_File return Natural;
+   --  Ask where to save an attachment, proposing its safe file name.
+   --  @param Index The attachment, as pdflib numbers it.
+   --  @param Name Its name.
+   procedure Save_File (Index : Positive; Name : String);
    --  The name of the attachment of the selected Details row.
    function Chosen_Name return String
      with Pre => Chosen_File > 0;
@@ -289,16 +296,18 @@ is
          when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
          when Trust_Certificate => Can_Write,
+         when Trusted_List => Persistent,
          when Forget_Trust => Can_Write and then not Anchors.Is_Empty,
          when others => False);
    function Enabled (Op : Command) return Boolean is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
          when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
-         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
+         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark | Pen_Color | Pen_Width => True,
          when Recent_Files => not Settings.Recent.Is_Empty,
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
+         when Draw_Ink .. Draw_Arrow => Can_Edit and then Tabs (Current).Mapping.Width > 0,
          when Browse_Marks => Has_State,
          when Export_JSON .. Forget_Trust => Saving_Enabled (Op),
          when others => Document_Enabled (Op));
@@ -556,6 +565,7 @@ is
                     (Viewer_Details.Row'(Category => Viewer_Details.Attachment,
                                          Caption => To_Unbounded_String (File_Caption (F)),
                                          Field_Name => F.Name, File => (if F.Embedded then F.Index else Natural'(0)),
+                                         File_Page => (if F.Placed then F.Page else 0), Bounds => F.Rect,
                                          others => <>));
                end loop;
                if Partial then
@@ -829,6 +839,19 @@ is
       end if;
       return T.Panel.Entries (Source_Row (T.Row)).File;
    end Chosen_File;
+
+   procedure Save_File (Index : Positive; Name : String) is
+      Safe : constant String := Viewer_Attachments.File_Name (Name);
+   begin
+      Intent := Save_Attachment;
+      Editing := 0;
+      Origin := 0;
+      Mark_Index := Index;
+      Saved_Extension := To_Unbounded_String (Ada.Directories.Extension (Safe));
+      Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (Safe));
+      Caret := Wide.Length (Field);
+      Dialog := Export_Path;
+   end Save_File;
 
    function Chosen_Name return String is
      (To_String (Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Field_Name));

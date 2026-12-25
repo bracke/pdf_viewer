@@ -64,6 +64,24 @@ procedure Draw_Dialog is
       end loop;
    end Fill_Rows;
 
+   procedure Trust_Rows is
+   begin
+      Label (X, 92, CW, Text ("trusted_list"));
+      Label (X, 122, CW, Text (if Anchors.Is_Empty then "trust_none" else "trust_list_hint"));
+      for I in First .. Anchors.Last_Index loop
+         exit when Y + 32 > Height - 30;
+         declare
+            S : constant Viewer_Trust.Summary := Viewer_Trust.Describe (Anchors (I));
+         begin
+            Row (I, (if Length (S.Subject) > 0 then To_String (S.Subject) else Text ("trust_unnamed"))
+                 & (if Length (S.Issuer) > 0 and then S.Issuer /= S.Subject
+                    then "  " & Text ("trust_issuer") & " " & To_String (S.Issuer) else "")
+                 & (if S.Expires (1) /= ' ' then "  " & Text ("trust_until") & " " & S.Expires else "")
+                 & "  " & S.Fingerprint);
+         end;
+      end loop;
+   end Trust_Rows;
+
    procedure Recent_Rows is
    begin
       Label (X, 92, CW, Text ("recent_files"));
@@ -82,6 +100,8 @@ begin
          Mark_Rows;
       when Recent_List =>
          Recent_Rows;
+      when Trust_List =>
+         Trust_Rows;
       when Edit_Note | Export_Path =>
          Label (X, 92, CW, Text (Field_Hint));
          Label (X, 136, CW, Display_Field (Field, CW));
