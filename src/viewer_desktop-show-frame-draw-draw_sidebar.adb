@@ -1,4 +1,4 @@
-separate (Viewer_Desktop.Show.Frame)
+separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Sidebar is
    Y : Natural := 114;
    procedure User_Rows is

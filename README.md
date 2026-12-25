@@ -82,6 +82,10 @@ distance in millimetres, inches and points. Esc stops measuring.
 
 F2 shows a magnifying lens that follows the pointer over the page.
 
+F10 splits the view: two tabs side by side, or, with one tab open, the
+same document twice, so two places can be read at once. A click in a pane
+makes it the one that keys act on; F10 again returns to one pane.
+
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux
 uses wl-copy on Wayland and xclip on X11; macOS uses osascript. Windows is

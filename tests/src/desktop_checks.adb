@@ -536,6 +536,52 @@ procedure Desktop_Checks is
          raise;
    end SyncTeX_Check;
 
+   --  F10 splits one document into two panes that turn pages on their own;
+   --  a click in a pane makes it the one keys act on.
+   procedure Split_Check is
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index, Stage, Plain : Natural := 0;
+      procedure Inspect_Split
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 2_000, "bounded split" & Stage'Image);
+         case Stage is
+            when 0 =>
+               Plain := Quads;
+               Stage := 1;
+               Send.Key := K.F10;
+            when 1 =>
+               if Quads > Plain then
+                  Stage := 2;
+                  Send.Key := K.Page_Down;
+               end if;
+            when 2 =>
+               if Page = 2 then
+                  Stage := 3;
+                  Send := (Pointer => Viewer_Desktop.Down, X => 900, Y => 300, others => <>);
+               end if;
+            when 3 =>
+               Assert (Page = 1, "the right pane keeps its own page" & Page'Image);
+               Stage := 4;
+               Send := (Pointer => Viewer_Desktop.Up, X => 900, Y => 300, others => <>);
+            when 4 =>
+               Stage := 5;
+               Send.Key := K.F10;
+            when others =>
+               Assert (Page = 1 and then Quads <= Plain, "one pane again" & Quads'Image);
+               Stage := 6;
+               Send.Stop := True;
+         end case;
+      end Inspect_Split;
+   begin
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Split'Access) and then Stage = 6,
+              "split view" & Stage'Image);
+   end Split_Check;
+
    --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
    procedure Snapshot_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -777,4 +823,5 @@ begin
    SyncTeX_Check;
    Speech_Check;
    Snapshot_Check;
+   Split_Check;
 end Desktop_Checks;

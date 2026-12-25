@@ -1,4 +1,4 @@
-separate (Viewer_Desktop.Show.Frame)
+separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Publish is
    use type Viewer_Details.Kind;
    Modal : constant Boolean := Palette or else Choosing or else Information or else Searching or else Entering

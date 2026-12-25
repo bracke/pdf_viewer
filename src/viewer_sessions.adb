@@ -328,6 +328,8 @@ package body Viewer_Sessions is
       Requested : Unbounded_String;
       Attempt : Generation := 0;
       Repair : Boolean := True;
+      --  A second session of an open file, for a split view.
+      Again : Boolean := False;
       Owner : Lease;
    end record;
    type Tabs is array (1 .. 32) of Tab;
@@ -527,7 +529,7 @@ package body Viewer_Sessions is
 
    procedure Open
      (App : in out Controller; Path : String; Id : out Session_Id; Result : out Pdflib.Status;
-      Repair : Boolean := True)
+      Repair : Boolean := True; Again : Boolean := False)
    is
       S : constant State_Access := App.Data;
       I : constant Natural := Find (S, 0);
@@ -539,7 +541,7 @@ package body Viewer_Sessions is
          return;
       end if;
       for T of S.List loop
-         if T.Requested = Path then
+         if T.Requested = Path and then not Again then
             Id := T.Info.Version.Id;
             S.Current := Id;
             Result := Success;
@@ -556,6 +558,7 @@ package body Viewer_Sessions is
          Sequence.Next (T.Info.Version.Id);
          T.Requested := To_Unbounded_String (Path);
          T.Repair := Repair;
+         T.Again := Again;
          Stage (S, T, Empty, False, Result);
          if Result = Success then
             Id := T.Info.Version.Id;
@@ -818,7 +821,7 @@ package body Viewer_Sessions is
             if T.Attempt /= J.Attempt then
                return;
             end if;
-            if T.Owner = null and then Length (J.Owner.Path) > 0 then
+            if T.Owner = null and then Length (J.Owner.Path) > 0 and then not T.Again then
                for Existing of S.List loop
                   if Existing.Owner /= null and then Existing.Owner.Path = J.Owner.Path then
                      if S.Current = Id then

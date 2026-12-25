@@ -127,9 +127,10 @@ package Viewer_Sessions is
    --  @param Id Selected identity or zero.
    --  @param Result Admission status.
    --  @param Repair Allow structural repair.
+   --  @param Again Open a second session even when Path is already open.
    procedure Open
      (App : in out Controller; Path : String; Id : out Session_Id; Result : out Pdflib.Status;
-      Repair : Boolean := True);
+      Repair : Boolean := True; Again : Boolean := False);
    --  Stage another open. The previous document survives a failed candidate.
    --  @param App Started controller.
    --  @param Id Existing tab.

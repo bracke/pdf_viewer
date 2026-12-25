@@ -4,6 +4,18 @@ procedure Tick is
    Before : constant Natural := Pending (App);
    use type GPU.Image_Status;
    function Editing_Field return Boolean is (Searching or else Entering or else Information or else Palette);
+   --  A click in the other pane of a split view makes its tab the current one.
+   procedure Focus_Pane (E : Event) is
+      Column : constant Integer := Integer (Long_Float (E.X) * Scale);
+      Right : constant Boolean := (if RTL then Width - Column - 1 else Column) >= Split_Column;
+   begin
+      if Split and then E.Click and then Dialog = Reading_Page and then Right /= (Current = Right_Tab)
+        and then Integer (Long_Float (E.Y) * Scale) >= (if Focused then 0 else 76)
+      then
+         Select_Tab (if Right then Right_Tab else Left_Tab);
+      end if;
+   end Focus_Pane;
+
    procedure Drain_Opens is
    begin
       if Dialog /= Reading_Page or else Editing_Field
@@ -36,6 +48,7 @@ procedure Tick is
       end if;
       for I in 1 .. Win.Count loop
          Access_Focus := 0;
+         Focus_Pane (Win.Input (I));
          Handle (Win.Input (I));
          CryptoLib.Secure_Wipe.Wipe (Win.Input (I).Char'Address, Wide_Wide_Character'Size / 8);
          Win.Input (I) := (others => <>);

@@ -1,4 +1,4 @@
-separate (Viewer_Desktop.Show.Frame)
+separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Dialog is
    X : constant Natural := Side + 20;
    Y : Natural := 154;

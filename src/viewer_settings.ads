@@ -68,6 +68,7 @@ package Viewer_Settings is
    --  @enum Magnify Show a magnifying lens at the pointer.
    --  @enum Read_Aloud Read pages aloud.
    --  @enum Copy_Region Copy a part of the page as an image.
+   --  @enum Split_View Show two tabs side by side.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
@@ -79,7 +80,7 @@ package Viewer_Settings is
                    Full_Screen, Focus, Next_Match, Previous_Match,
                    Copy_Selection, Select_Page, Change_Theme, Change_Language,
                    Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud,
-                   Copy_Region);
+                   Copy_Region, Split_View);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

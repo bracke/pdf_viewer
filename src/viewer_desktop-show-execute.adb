@@ -211,7 +211,9 @@ procedure Execute (Op : Command) is
    --  Switch measuring or a presentation on or off.
    procedure Tool_Command is
    begin
-      if Op = Copy_Region then
+      if Op = Split_View then
+         Split_Command;
+      elsif Op = Copy_Region then
          Snapping := not Snapping;
          Snap_Points := 0;
          Message := To_Unbounded_String (Text (if Snapping then "copy_region_hint" else "copy_region_off"));
@@ -350,7 +352,7 @@ begin
          Request_Quit;
       when Bookmark_Page .. Recent_Files => Mark_Action (Op);
       when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
-      when Measure | Present | Magnify | Read_Aloud | Copy_Region => Tool_Command;
+      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View => Tool_Command;
       when others => View_Options;
    end case;
 end Execute;

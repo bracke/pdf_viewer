@@ -1,4 +1,4 @@
-separate (Viewer_Desktop.Show.Frame)
+separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Info is
    use type Viewer_Details.Kind;
    Y : Natural := 96;

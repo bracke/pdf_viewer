@@ -59,7 +59,8 @@ procedure Handle (E : Event) is
          Config.Measure => Measure,
          Config.Magnify => Magnify,
          Config.Read_Aloud => Read_Aloud,
-         Config.Copy_Region => Copy_Region];
+         Config.Copy_Region => Copy_Region,
+         Config.Split_View => Split_View];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -554,7 +555,7 @@ procedure Handle (E : Event) is
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
       (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present), (K.F2, Magnify),
-      (K.F12, Read_Aloud)];
+      (K.F12, Read_Aloud), (K.F10, Split_View)];
 
    procedure Apply_Key (Map : Key_Map) is
    begin
