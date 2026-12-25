@@ -263,8 +263,7 @@ procedure Handle_Dialog (E : Event) is
                Pending_Write := (Kind => Erase, Slot => T.Slot, Data => V, others => <>);
                Queued := True;
             elsif Intent = Reset_Marks then
-               V.Entries.Clear;
-               V.Revision := V.Revision + 1;
+               Local.Clear_Marks (V);
             else
                Local.Remove (V, Mark_Index);
             end if;

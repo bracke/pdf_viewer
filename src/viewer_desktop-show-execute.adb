@@ -218,6 +218,9 @@ procedure Execute (Op : Command) is
       if Op in Pen_Color | Pen_Width then
          Pen.Color := (if Op = Pen_Color then (Pen.Color + 1) mod 6 else Pen.Color);
          Pen.Width := (if Op = Pen_Width then Viewer_Drawings.Next_Width (Pen.Width) else Pen.Width);
+         Settings.Pen_Color := Pen.Color;
+         Settings.Pen_Width := Pen.Width;
+         Settings_Dirty := Can_Write and then Settings.Writable;
          Message := To_Unbounded_String (Text ("pen_style") & " " & Color_Name (Pen.Color) & ","
                                          & Pen.Width'Image & " pt");
          return;
@@ -229,6 +232,16 @@ procedure Execute (Op : Command) is
         (Text (if Pen.Active then "draw_hint_" & Ada.Characters.Handling.To_Lower (Tool'Image) else "draw_off"));
    end Draw_Command;
 
+   --  Undo or redo the last change to the current tab's marks.
+   procedure History_Command is
+      S : Record_State renames States (Tabs (Current).Slot);
+   begin
+      if (if Op = Undo_Mark then Local.Undo (S.Data) else Local.Redo (S.Data)) then
+         S.Due := Time_First;
+         Message := To_Unbounded_String (Text (if Op = Undo_Mark then "undone" else "redone"));
+      end if;
+   end History_Command;
+
    --  Switch measuring or a presentation on or off.
    procedure Tool_Command is
    begin
@@ -236,6 +249,8 @@ procedure Execute (Op : Command) is
          Split_Command;
       elsif Op in Draw_Ink .. Pen_Width then
          Draw_Command;
+      elsif Op in Undo_Mark | Redo_Mark then
+         History_Command;
       elsif Op = Copy_Region then
          Snapping := not Snapping;
          Snap_Points := 0;
@@ -375,7 +390,7 @@ begin
          Request_Quit;
       when Bookmark_Page .. Recent_Files => Mark_Action (Op);
       when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
-      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Pen_Width =>
+      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;
       when others => View_Options;
    end case;

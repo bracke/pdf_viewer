@@ -72,9 +72,12 @@ procedure State_Checks is
       Config.Bindings (1) := Settings.Bookmark;
       Config.Bindings (35) := Settings.Show_Outline;
       Config.Separate_Cover := False;
+      Config.Pen_Color := 1;
+      Config.Pen_Width := 8;
       Assert (Settings.Save (Store, Config) and then Settings.Load (Second, Loaded)
               and then Loaded.Recent.First_Element = Original and then Config.Bindings = Loaded.Bindings
-              and then not Loaded.Separate_Cover, "preferences");
+              and then not Loaded.Separate_Cover and then Loaded.Pen_Color = 1 and then Loaded.Pen_Width = 8,
+              "preferences");
       Value := Inspect (Original);
       Assert (Load (Store, Value) = Missing, "initial");
       Value.Place := (1, (15.25, 42.375), 1.875, 270, 2, 1);
@@ -424,6 +427,49 @@ procedure State_Checks is
       Assert (Delete (Store, Drawn) = Ready, "forget drawings");
    end Check_Drawings;
 
+   --  Forty more changes keep only the newest Most_Undo for undoing.
+   procedure Check_Bounded (Marked : in out Snapshot) is
+   begin
+      for I in 1 .. Most_Undo + 8 loop
+         Assert (Put (Marked, Mark'(Kind => Note, others => <>)), "room for notes");
+      end loop;
+      for I in 1 .. Most_Undo loop
+         Assert (Undo (Marked), "kept changes");
+      end loop;
+      Assert (not Undo (Marked) and then Marked.Entries.Last_Index = 10, "at most" & Most_Undo'Image & " changes");
+   end Check_Bounded;
+
+   --  A removal and a reset are undone like any change.
+   procedure Check_Removal_Undone (Marked : in out Snapshot) is
+   begin
+      Remove (Marked, 1);
+      Clear_Marks (Marked);
+      Assert (Marked.Entries.Is_Empty and then Undo (Marked) and then Marked.Entries.Last_Index = 1
+              and then Undo (Marked) and then Marked.Entries.Last_Index = 2, "removal and reset undone");
+   end Check_Removal_Undone;
+
+   --  Changes to the marks undo and redo in order, a new change ends redoing, and the history is never saved.
+   procedure Check_History is
+      Marked : Snapshot := Inspect (Original);
+      Back : Snapshot := Marked;
+      function Note (Text : String) return Mark is
+        (Kind => Note, Body_Text => To_Unbounded_String (Text), others => <>);
+   begin
+      Assert (not Undo (Marked) and then not Redo (Marked), "nothing to undo");
+      Assert (Put (Marked, Note ("a")) and then Put (Marked, Note ("b")), "two notes");
+      Assert (Undo (Marked) and then Marked.Entries.Last_Index = 1 and then Undo (Marked)
+              and then Marked.Entries.Is_Empty and then not Undo (Marked), "undo in order");
+      Assert (Redo (Marked) and then Marked.Entries (1).Body_Text = "a" and then Put (Marked, Note ("c"))
+              and then not Redo (Marked), "a new change ends redoing");
+      Check_Removal_Undone (Marked);
+      Check_Bounded (Marked);
+      Assert (Save (Store, Marked) = Ready and then Load (Store, Back) = Ready and then not Undo (Back)
+              and then Back.Entries.Last_Index = 10, "the history stays in memory");
+      Forget_History (Marked);
+      Assert (not Redo (Marked), "history forgotten");
+      Assert (Delete (Store, Marked) = Ready, "forget history marks");
+   end Check_History;
+
    procedure Check_Recovery is
    begin
       declare
@@ -448,6 +494,7 @@ procedure State_Checks is
          Assert (F.Write (Path & ".bak", "[]") and then Load (Store, Value) = Damaged, "invalid backup");
          Assert (Delete (Store, Value) = Ready, "discard corrupt data");
          Check_Drawings;
+         Check_History;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,

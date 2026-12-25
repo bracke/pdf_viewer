@@ -157,6 +157,13 @@ is
      (Tabs (Current).Slot > 0 and then States (Tabs (Current).Slot).Loaded
       and then not States (Tabs (Current).Slot).Blocked and then not States (Tabs (Current).Slot).Removed);
    function Can_Edit return Boolean is (Can_Write and then Has_State);
+   --  Drawing tools need a page to edit, and undo and redo a change in the current tab's marks.
+   function Tool_Enabled (Op : Command) return Boolean is
+     (case Op is
+         when Pen_Color | Pen_Width => True,
+         when Undo_Mark | Redo_Mark => Can_Edit and then not Local.Mark_History.Is_Empty
+           (if Op = Undo_Mark then States (Tabs (Current).Slot).Data.Undo else States (Tabs (Current).Slot).Data.Redo),
+         when others => Can_Edit and then Tabs (Current).Mapping.Width > 0);
    Known : Descriptions;
    Next : Positive := 1;
    Controls : Buttons;
@@ -235,17 +242,8 @@ is
       else Page - (Page - 1) mod 2);
    procedure Edit (Value : in out Wide.Unbounded_Wide_Wide_String; E : Event; Max : Positive;
                    Numeric : Boolean := False) is separate;
-   function Display_Field (Value : Wide.Unbounded_Wide_Wide_String; Pixels : Natural) return String is
-      S : constant Wide_Wide_String := Wide.To_Wide_Wide_String (Value);
-      L : constant Natural := Natural'Min (S'Length, Natural'Min (Caret, Origin));
-      R : constant Natural := Natural'Min (S'Length, Natural'Max (Caret, Origin));
-      Span : constant Positive := Integer'Max (1, (Pixels - 80) / 18);
-      Left : constant Natural := Integer'Max (0, Integer'Min (Caret, S'Length) - Span);
-      Start : constant Natural := Natural'Max (Left, L);
-   begin
-      return UTF.Encode ((if Left > 0 then "..." else "") & S (Left + 1 .. Start)
-                         & (if L = R then "|" else "[" & S (Start + 1 .. R) & "]") & S (R + 1 .. S'Last));
-   end Display_Field;
+   --  A text field's value as shown in Pixels: the end near the caret, the caret as | and a selection in [ ].
+   function Display_Field (Value : Wide.Unbounded_Wide_Wide_String; Pixels : Natural) return String is separate;
    Address : Unbounded_String;
    Address_Shown : Boolean := False;
    function Columns return Positive is (Integer'Max (1, (Width - 80) / 20));
@@ -303,11 +301,11 @@ is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
          when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
-         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark | Pen_Color | Pen_Width => True,
+         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
          when Recent_Files => not Settings.Recent.Is_Empty,
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
-         when Draw_Ink .. Draw_Arrow => Can_Edit and then Tabs (Current).Mapping.Width > 0,
+         when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
          when Browse_Marks => Has_State,
          when Export_JSON .. Forget_Trust => Saving_Enabled (Op),
          when others => Document_Enabled (Op));
@@ -896,6 +894,8 @@ is
             Writer.Start_Work (Init);
             Writer.Finish (Init);
             Settings := Init.Config;
+            Pen.Color := Settings.Pen_Color;
+            Pen.Width := Settings.Pen_Width;
             Can_Write := Init.Locked;
             Anchors := Init.Anchors;
             Width := Settings.Width;

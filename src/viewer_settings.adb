@@ -100,6 +100,12 @@ package body Viewer_Settings is
       if D.Find ("source_editor") /= No_Node and then D.As_String (D.Find ("source_editor"))'Length <= 1024 then
          Value.Source_Editor := Ada.Strings.Unbounded.To_Unbounded_String (D.As_String (D.Find ("source_editor")));
       end if;
+      if D.Find ("pen_color") /= No_Node then
+         Value.Pen_Color := Natural (D.As_Integer (D.Find ("pen_color")));
+      end if;
+      if D.Find ("pen_width") /= No_Node then
+         Value.Pen_Width := Positive (D.As_Integer (D.Find ("pen_width")));
+      end if;
       if D.Find ("advance_seconds") /= No_Node then
          Value.Advance_Seconds := Positive (D.As_Integer (D.Find ("advance_seconds")));
       end if;
@@ -167,6 +173,8 @@ package body Viewer_Settings is
       D.Set (Root, "auto_reload", D.New_Boolean (Value.Auto_Reload));
       D.Set (Root, "dark_pages", D.New_Boolean (Value.Dark_Pages));
       D.Set (Root, "advance_seconds", D.New_Integer (Long_Long_Integer (Value.Advance_Seconds)));
+      D.Set (Root, "pen_color", D.New_Integer (Long_Long_Integer (Value.Pen_Color)));
+      D.Set (Root, "pen_width", D.New_Integer (Long_Long_Integer (Value.Pen_Width)));
       D.Set (Root, "source_editor", D.New_String (Ada.Strings.Unbounded.To_String (Value.Source_Editor)));
       for Item of Value.Bindings loop
          D.Append (Keys, D.New_String (Item'Image));

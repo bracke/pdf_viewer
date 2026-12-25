@@ -73,6 +73,7 @@ procedure Synchronize is
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;
                States (Item.Slot).Data.Entries.Clear;
+               Local.Forget_History (States (Item.Slot).Data);
                States (Item.Slot).Data.Revision := 0;
                States (Item.Slot).Data.Saved := 0;
                Message := To_Unbounded_String (Text ("deleted"));

@@ -84,6 +84,10 @@ package Viewer_State is
    Most_Fields : constant := 512;
    --  The longest field name or value kept, in bytes.
    Longest_Field : constant := 4096;
+   --  Earlier mark lists, oldest first, for undo and redo.
+   package Mark_History is new Ada.Containers.Vectors (Positive, Marks.Vector, Marks."=");
+   --  The most mark changes that can be undone.
+   Most_Undo : constant := 32;
    --  Shared digest state with revision acknowledgements.
    --  @field Digest Source fingerprint.
    --  @field Pages Physical page count.
@@ -95,6 +99,8 @@ package Viewer_State is
    --  @field Fields Entered form values; never kept for encrypted sources.
    --  @field Revision Latest in-memory edit.
    --  @field Saved Last successful write.
+   --  @field Undo Mark lists before recent changes, newest last; held in memory only.
+   --  @field Redo Mark lists that undoing left, newest last; held in memory only.
    type Snapshot is record
       Digest : Viewer_Sessions.Fingerprint := [others => ' '];
       Pages : Natural := 0;
@@ -103,6 +109,7 @@ package Viewer_State is
       Entries : Marks.Vector;
       Fields : Field_Values.Vector;
       Revision, Saved : Natural := 0;
+      Undo, Redo : Mark_History.Vector;
    end record;
    --  Storage result.
    --  @enum Ready Current state or completed write.
@@ -136,6 +143,20 @@ package Viewer_State is
    --  @param Value State to edit.
    --  @param Index Existing mark.
    procedure Remove (Value : in out Snapshot; Index : Positive);
+   --  Remove every mark.
+   --  @param Value State to edit.
+   procedure Clear_Marks (Value : in out Snapshot);
+   --  Put back the marks as they were before the last change, keeping the change for Redo.
+   --  @param Value State to edit.
+   --  @return Whether there was a change to undo.
+   function Undo (Value : in out Snapshot) return Boolean;
+   --  Make the last undone change again.
+   --  @param Value State to edit.
+   --  @return Whether there was a change to redo.
+   function Redo (Value : in out Snapshot) return Boolean;
+   --  Forget the changes that can be undone and redone.
+   --  @param Value State to edit.
+   procedure Forget_History (Value : in out Snapshot);
    --  Record completion without losing newer edits.
    --  @param Value Shared state.
    --  @param Revision Successfully written revision.

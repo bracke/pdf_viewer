@@ -137,9 +137,20 @@ package body Viewer_State is
       end loop;
       return True;
    end Valid;
+   --  Keep Before for undo, dropping the oldest past Most_Undo, and end what can be redone.
+   procedure Remember (Value : in out Snapshot; Before : Marks.Vector) is
+   begin
+      if Value.Undo.Last_Index = Most_Undo then
+         Value.Undo.Delete_First;
+      end if;
+      Value.Undo.Append (Before);
+      Value.Redo.Clear;
+   end Remember;
+
    function Put (Value : in out Snapshot; Item : Mark; Index : Natural := 0) return Boolean is
       M : Mark := Item;
       Old : Mark;
+      Before : constant Marks.Vector := Value.Entries;
    begin
       if Index > Value.Entries.Last_Index or else (Index = 0 and then Value.Entries.Last_Index = 256) then
          return False;
@@ -167,16 +178,61 @@ package body Viewer_State is
          end if;
          return False;
       end if;
+      Remember (Value, Before);
       Value.Revision := Value.Revision + 1;
       return True;
    end Put;
    procedure Remove (Value : in out Snapshot; Index : Positive) is
    begin
       if Index <= Value.Entries.Last_Index then
+         Remember (Value, Value.Entries);
          Value.Entries.Delete (Index);
          Value.Revision := Value.Revision + 1;
       end if;
    end Remove;
+   procedure Clear_Marks (Value : in out Snapshot) is
+   begin
+      if not Value.Entries.Is_Empty then
+         Remember (Value, Value.Entries);
+         Value.Entries.Clear;
+         Value.Revision := Value.Revision + 1;
+      end if;
+   end Clear_Marks;
+   --  Move the newest list of From into Value's marks, keeping the current marks in To.
+   function Swap (Value : in out Snapshot; From, To : in out Mark_History.Vector) return Boolean is
+   begin
+      if From.Is_Empty then
+         return False;
+      end if;
+      To.Append (Value.Entries);
+      Value.Entries := From.Last_Element;
+      From.Delete_Last;
+      Value.Revision := Value.Revision + 1;
+      return True;
+   end Swap;
+   function Undo (Value : in out Snapshot) return Boolean is
+      Back : Mark_History.Vector := Value.Undo;
+      Again : Mark_History.Vector := Value.Redo;
+   begin
+      return Done : constant Boolean := Swap (Value, Back, Again) do
+         Value.Undo := Back;
+         Value.Redo := Again;
+      end return;
+   end Undo;
+   function Redo (Value : in out Snapshot) return Boolean is
+      Back : Mark_History.Vector := Value.Undo;
+      Again : Mark_History.Vector := Value.Redo;
+   begin
+      return Done : constant Boolean := Swap (Value, Again, Back) do
+         Value.Undo := Back;
+         Value.Redo := Again;
+      end return;
+   end Redo;
+   procedure Forget_History (Value : in out Snapshot) is
+   begin
+      Value.Undo.Clear;
+      Value.Redo.Clear;
+   end Forget_History;
    procedure Acknowledge (Value : in out Snapshot; Revision : Natural) is
    begin
       if Revision in Value.Saved .. Value.Revision then

@@ -69,7 +69,8 @@ procedure Handle (E : Event) is
          Config.Copy_Region => Copy_Region,
          Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
          Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
-         Config.Draw_Arrow => Draw_Arrow, Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width];
+         Config.Draw_Arrow => Draw_Arrow, Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
+         Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -612,7 +613,7 @@ procedure Handle (E : Event) is
       (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
       (K.O, Choose), (K.W, Close_Tab), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
-      (K.M, Measure), (K.K, Copy_Region)];
+      (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),

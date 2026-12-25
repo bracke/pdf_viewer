@@ -108,9 +108,18 @@ procedure Drawing_Check is
          when 13 => Point (Viewer_Desktop.Down, -60, 60, Send);
          when 14 => Point (Viewer_Desktop.Move, 0, 70, Send);
          when 15 => Point (Viewer_Desktop.Up, 50, 70, Send);
-         when others =>
+         when 16 =>
             Assert (Shows (Text ("mark_added")), "arrow kept");
+            Send := (Key => K.U, Primary => True, others => <>);
             Stage := 17;
+         when 17 =>
+            --  Undo the arrow and the text box, then redo the text box.
+            Assert (Shows (Text ("undone")), "arrow undone");
+            Send := (Key => K.U, Primary => True, others => <>);
+            Stage := 18;
+         when others =>
+            Send := (Key => K.Y, Primary => True, others => <>);
+            Stage := 19;
       end case;
    end Arrow_Steps;
    procedure Inspect_Drawn
@@ -126,18 +135,20 @@ procedure Drawing_Check is
                Stage := 1;
             end if;
          when 1 .. 10 => Draw_Steps (Send);
-         when 11 .. 16 => Arrow_Steps (Send);
-         when 17 => Run ("export_pdf", Send, 18);
-         when 18 => Type_In (Target, Send, 19);
+         when 11 .. 18 => Arrow_Steps (Send);
          when 19 =>
+            Assert (Shows (Text ("redone")), "text box redone");
+            Run ("export_pdf", Send, 20);
+         when 20 => Type_In (Target, Send, 21);
+         when 21 =>
             if Shows (Text ("exported")) then
                Send.Key := K.Escape;
-               Stage := 20;
+               Stage := 22;
             end if;
-         when 20 =>
+         when 22 =>
             Assert (Shows (Text ("draw_off")), "Esc puts the tool down");
             Send.Stop := True;
-            Stage := 21;
+            Stage := 23;
          when others => null;
       end case;
    end Inspect_Drawn;
@@ -159,7 +170,7 @@ begin
    end;
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Drawn'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 21,
+                                Observe_Tree => Capture'Access) and then Stage = 23,
            "drew and saved" & Stage'Image);
    declare
       Doc : Pdflib.Documents.Document;
@@ -172,12 +183,18 @@ begin
                                     Pdflib.Limits.Default_Profile, Result, Repair => False);
       Assert (Pdflib."=" (Result, Pdflib.Success), "copy opens " & Result'Image);
       Pdflib.Annotations.Get_Annotations (Doc, 1, List, Messages, Result);
-      Assert (List.Length = 3 and then List.Element (1).Kind = Pdflib.Annotations.Square
-              and then List.Element (2).Kind = Pdflib.Annotations.Free_Text
-              and then List.Element (3).Kind = Pdflib.Annotations.Line,
-              "a square, a free text and a line in the copy" & List.Length'Image);
+      Assert (List.Length = 2 and then List.Element (1).Kind = Pdflib.Annotations.Square
+              and then List.Element (2).Kind = Pdflib.Annotations.Free_Text,
+              "a square and a free text in the copy, the arrow undone" & List.Length'Image);
       Assert (List.Element (1).Rect.Upper_Right.X - List.Element (1).Rect.Lower_Left.X > 20.0,
               "the rectangle's width");
+   end;
+   declare
+      Store : Viewer_Files.Owner;
+      Loaded : Viewer_Settings.Config;
+   begin
+      Assert (Viewer_Files.Acquire (Store, Folder & "/state") and then Viewer_Settings.Load (Store, Loaded)
+              and then Loaded.Pen_Color = 5 and then Loaded.Pen_Width = 2, "the black pen is remembered");
    end;
    Ada.Directories.Delete_Tree (Folder);
 exception

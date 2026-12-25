@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Added undo and redo for changes to the marks on Ctrl+U and Ctrl+Y.
+* The pen colour and width for drawings are remembered with the preferences.
 * Added drawing on pages: freehand ink, rectangles, ellipses, text boxes, lines and arrows, saved into the
   annotated PDF copy, with a pen colour and width for new drawings.
 * Added red and black to the mark colours.
