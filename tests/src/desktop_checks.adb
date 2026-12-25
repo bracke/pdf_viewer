@@ -383,6 +383,50 @@ procedure Desktop_Checks is
          when others => raise Program_Error;
       end case;
    end Observe;
+   --  A document rewritten on disk reopens by itself at the same page.
+   procedure Reload_Check is
+      package F renames Viewer_Files;
+      Path : constant String := Ada.Directories.Full_Name (".") & "/reload-" & F.Random_ID & ".pdf";
+      Data : constant String := Ada.Strings.Unbounded.To_String (F.Read (Root & "tests/fixtures/mixed.pdf"));
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index : Natural := 0;
+      Before : Viewer_Sessions.Generation := 0;
+      Rewritten, Reopened : Boolean := False;
+      procedure Inspect_Reload
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 20_000, "bounded reload");
+         if not Rewritten then
+            if Page < 3 then
+               Send.Key := K.Page_Down;
+            else
+               Before := Active.Version.Document;
+               Assert (F.Write (Path, Data & "%changed" & ASCII.LF, True), "rewrite source");
+               Rewritten := True;
+            end if;
+         elsif Active.Version.Document > Before + 1 and then not Active.Changed and then Active.Pages = 4 then
+            Assert (Page = 3, "reopened at the same page" & Page'Image);
+            Reopened := True;
+            Send.Stop := True;
+         end if;
+      end Inspect_Reload;
+   begin
+      Assert (F.Write (Path, Data), "reload sample");
+      Inputs.Append (Path);
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Reload'Access) and then Reopened,
+              "automatic reload");
+      Ada.Directories.Delete_File (Path);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the scratch document and propagate.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_File (Path);
+         end if;
+         raise;
+   end Reload_Check;
+
 begin
    Messages.Runtime.Initialize (Catalog, Hostkit.Resources.Beside_Executable ("share/catalogs/pdf_viewer.catalog"));
    Files.Append (Root & "tests/fixtures/basic.pdf");
@@ -395,4 +439,5 @@ begin
    Assert (Viewer_Desktop.Show (Files, Text'Access, True, Available, Observe'Access) and then Step = 55,
            "reader inspection" & Step'Image);
    Storage;
+   Reload_Check;
 end Desktop_Checks;

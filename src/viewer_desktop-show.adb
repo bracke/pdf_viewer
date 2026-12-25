@@ -189,7 +189,7 @@ is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
          when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
-         when Change_Theme | Change_Language | Shortcuts => True,
+         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload => True,
          when Recent_Files => not Settings.Recent.Is_Empty,
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Reopen a document automatically at the same page when its file changes on
+  disk, after a short wait and with retries while a writer finishes. Toggle it
+  with Reload changed files.
+
 * Fixed a failed thumbnail or details request hiding the whole document, tile jobs
   escaping the worker memory budget, Shift+Right at the end of a page clearing the
   selection, a crash on ../ at a drive root, the window growing on HiDPI restarts

@@ -173,7 +173,7 @@ package body Viewer_Desktop is
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
-      Show_Local, Show_Thumbnails, Quit);
+      Show_Local, Show_Thumbnails, Toggle_Reload, Quit);
    type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
    type Location is record
       Page : Positive := 1;
@@ -221,6 +221,10 @@ package body Viewer_Desktop is
       Anchor_Point, Target : Geometry.Point;
       Failed, Fixed : Boolean := False;
       Warnings : Diagnostics.Quality_Flags := Diagnostics.No_Flags;
+      --  Automatic reload of a changed file: the page to return to, the
+      --  attempts made and when the next one is due.
+      Keep_Page, Reload_Tries : Natural := 0;
+      Reload_At : Ada.Real_Time.Time := Ada.Real_Time.Time_First;
    end record;
    type Views is array (1 .. 32) of View;
    type Description is record

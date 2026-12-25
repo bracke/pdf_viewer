@@ -72,7 +72,11 @@ procedure Limit_Checks is
       Config.Bindings := [others => Settings.Unassigned];
       Assert (Settings.Save (Store, Config), "same configuration");
       Config.Width := 781;
+      Config.Auto_Reload := False;
       Assert (Settings.Save (Store, Config), "new revision");
+      Config.Auto_Reload := True;
+      Assert (Settings.Load (Store, Config) and then not Config.Auto_Reload and then Config.Width = 781,
+              "automatic reload preference");
       Test_Read (Dir & "/settings.toml");
       Test_Read (Dir & "/absent");
       Assert (F.Write (Dir & "/settings.toml", "[", True) and then Settings.Load (Store, Config)

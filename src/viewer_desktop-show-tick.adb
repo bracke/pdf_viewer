@@ -48,6 +48,46 @@ procedure Tick is
       end if;
    end Collect_Input;
 
+   --  Reopen a changed file once it has been left alone briefly. A writer
+   --  may still be busy, so a failed reopen is retried a few times, each
+   --  after a longer wait. A password is never retained, so an encrypted
+   --  file waits for the user instead.
+   procedure Reload_Changed (Tab : in out View; Info : Snapshot) is
+      Status : Pdflib.Status;
+   begin
+      if Settings.Auto_Reload and then not Info.Busy and then Info.Password = None
+        and then Tab.Reload_Tries < 5 and then Clock >= Tab.Reload_At
+      then
+         Tab.Reload_Tries := Tab.Reload_Tries + 1;
+         Tab.Reload_At := Clock + Milliseconds (500 * 2 ** Tab.Reload_Tries);
+         Viewer_Sessions.Reload (App, Tab.Id, Info.Repair_Mode, Status);
+         Win.Dirty := True;
+      end if;
+   end Reload_Changed;
+
+   --  Show a tab's new document. A changed file keeps the reader's page
+   --  until its reopened version replaces it.
+   procedure New_Generation (Tab : in out View; Info : Snapshot) is
+   begin
+      if Info.Changed then
+         Tab.Keep_Page := Natural'Max (Tab.Keep_Page, Tab.Page);
+         Tab.Reload_Tries := 0;
+         Tab.Reload_At := Clock + Milliseconds (500);
+      end if;
+      Forget (Tab);
+      Address := Null_Unbounded_String;
+      Tab.Generation := Info.Version.Document;
+      Tab.Page := 1;
+      if not Info.Changed and then Tab.Keep_Page > 0 and then Info.Pages > 0 then
+         Tab.Page := Positive'Min (Tab.Keep_Page, Info.Pages);
+         Tab.Keep_Page := 0;
+         Tab.Reload_Tries := 0;
+         Message := To_Unbounded_String (Text ("reloaded"));
+      end if;
+      Tab.Failed := False;
+      Win.Dirty := True;
+   end New_Generation;
+
    procedure Refresh_Tabs is
    begin
       for I in Tabs'Range loop
@@ -67,12 +107,9 @@ procedure Tick is
                      end loop;
                   end if;
                elsif Info.Version.Document /= Tab.Generation then
-                  Forget (Tab);
-                  Address := Null_Unbounded_String;
-                  Tab.Generation := Info.Version.Document;
-                  Tab.Page := 1;
-                  Tab.Failed := False;
-                  Win.Dirty := True;
+                  New_Generation (Tab, Info);
+               elsif Info.Changed then
+                  Reload_Changed (Tab, Info);
                elsif Info.Pages > 0 and then Info.Result not in Success | Incomplete_Rendering | Password_Required
                  and then Pending (App) = 0 and then Waiting
                then

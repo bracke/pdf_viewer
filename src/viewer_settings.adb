@@ -91,6 +91,9 @@ package body Viewer_Settings is
       if D.Find ("separate_cover") /= No_Node then
          Value.Separate_Cover := D.As_Boolean (D.Find ("separate_cover"));
       end if;
+      if D.Find ("auto_reload") /= No_Node then
+         Value.Auto_Reload := D.As_Boolean (D.Find ("auto_reload"));
+      end if;
       Value.Width := Positive (D.As_Integer (D.Find ("width")));
       Value.Height := Positive (D.As_Integer (D.Find ("height")));
       Value.Theme := Guikit.Draw.Theme_Kind'Value (D.As_String (D.Find ("theme")));
@@ -152,6 +155,7 @@ package body Viewer_Settings is
       D.Set (Root, "theme", D.New_String (Value.Theme'Image));
       D.Set (Root, "locale", D.New_String (Value.Locale'Image));
       D.Set (Root, "separate_cover", D.New_Boolean (Value.Separate_Cover));
+      D.Set (Root, "auto_reload", D.New_Boolean (Value.Auto_Reload));
       for Item of Value.Bindings loop
          D.Append (Keys, D.New_String (Item'Image));
       end loop;

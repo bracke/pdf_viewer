@@ -33,6 +33,14 @@ procedure Execute (Op : Command) is
         (Text ("toggle_cover") & "  " & Text (if Settings.Separate_Cover then "on_state" else "off_state"));
    end Change_Cover;
 
+   procedure Change_Reload is
+   begin
+      Settings.Auto_Reload := not Settings.Auto_Reload;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      Message := To_Unbounded_String
+        (Text ("toggle_reload") & "  " & Text (if Settings.Auto_Reload then "on_state" else "off_state"));
+   end Change_Reload;
+
    procedure Move_Match is
    begin
       R.Notice := Null_Unbounded_String;
@@ -194,6 +202,8 @@ procedure Execute (Op : Command) is
          when Actual_Size => Set_Zoom (1.0);
          when Toggle_Cover =>
             Change_Cover;
+         when Toggle_Reload =>
+            Change_Reload;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;
