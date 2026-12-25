@@ -12,9 +12,14 @@ package body Viewer_Chooser is
    function First (Value : Listing; Height : Positive) return Positive is
      (Integer'Max (1, Value.Selected - Integer'Max (0, (Height - 164) / 28)));
 
-   --  Whether Folder is a root ("/", "C:\", a share) and has no parent.
    function Is_Root (Folder : String) return Boolean is
-     (Folder /= "" and then Hostkit.Path_Text.Root_Length (Folder) = Folder'Length);
+      Length : constant Natural := Hostkit.Path_Text.Root_Length (Folder);
+   begin
+      --  Root_Length leaves out the separator that closes a share.
+      return Length > 0
+        and then (for all C of Folder (Folder'First + Length .. Folder'Last) =>
+                    Hostkit.Path_Text.Is_Separator_In (Folder, C));
+   end Is_Root;
 
    function Resolve (Value : Listing; Name : String) return String is
       Folder : constant String := To_String (Value.Folder);

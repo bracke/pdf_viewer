@@ -21,6 +21,10 @@ package Viewer_Chooser is
    --  @param Value Resulting snapshot.
    --  @param Path Directory to enumerate.
    procedure Browse (Value : in out Listing; Path : String);
+   --  Whether a folder is a root, which has no parent.
+   --  @param Folder Full folder name.
+   --  @return True for "/", "C:\" or a share such as "\\server\share\".
+   function Is_Root (Folder : String) return Boolean;
    --  Expand a displayed name.
    --  @param Value Current folder listing.
    --  @param Name Selected item.

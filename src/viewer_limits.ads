@@ -31,10 +31,12 @@ package Viewer_Limits with Pure, SPARK_Mode is
      with Post => Preview'Result / 8 = Edge * Edge;
    --  Edge of one square render tile in pixels.
    Tile_Edge : constant := 512;
-   --  Bound one tile job: its RGBA surface, and a display list when it compiles one.
+   --  Bound one tile job: its raster and frame-thread transfer copy, as Preview
+   --  counts them, and an allowance when it compiles a display list. The list's
+   --  real size is bounded by the pdflib resource profile, not by this charge.
    --  @param Compiles True when the job builds a new display list.
    --  @return Reservation in bytes.
    function Tile (Compiles : Boolean) return Charge is
-     (4 * Tile_Edge * Tile_Edge + (if Compiles then 1_048_576 else 0))
-     with Post => Tile'Result >= 4 * Tile_Edge * Tile_Edge;
+     (Preview (Tile_Edge) + (if Compiles then 1_048_576 else 0))
+     with Post => Tile'Result >= Preview (Tile_Edge);
 end Viewer_Limits;

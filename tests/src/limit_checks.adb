@@ -152,8 +152,9 @@ begin
            and then Viewer_Chooser.Resolve (Folder, "") = ""
            and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
    --  A root has no parent: Ada.Directories raises Use_Error for one.
-   Folder.Folder := To_Unbounded_String ("\\server\share\");
-   Assert (Viewer_Chooser.Resolve (Folder, "../") = "\\server\share\", "share has no parent");
+   Assert (Viewer_Chooser.Is_Root ("/") and then Viewer_Chooser.Is_Root ("\\server\share\")
+           and then Viewer_Chooser.Is_Root ("\\server\share") and then not Viewer_Chooser.Is_Root (Dir)
+           and then not Viewer_Chooser.Is_Root ("\\server\share\dir"), "roots");
    Folder.Folder := To_Unbounded_String ("/");
    Assert (Viewer_Chooser.Resolve (Folder, "../") = "/", "root has no parent");
    Viewer_Chooser.Browse (Folder, "/");
