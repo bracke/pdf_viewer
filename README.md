@@ -80,7 +80,9 @@ Esc or F5 ends it and restores the previous layout.
 Ctrl+M measures: click two points on a page and the status bar shows the
 distance in millimetres, inches and points. Esc stops measuring.
 
-F2 shows a magnifying lens that follows the pointer over the page.
+F2 shows a magnifying lens that follows the pointer over the page. It
+shows the page at twice its size, rendered sharply in the background a
+moment after it moves (above 400 % zoom it stays an enlarged view).
 
 F10 splits the view: two tabs side by side, or, with one tab open, the
 same document twice, so two places can be read at once. A click in a pane

@@ -184,6 +184,16 @@ procedure Layout_Checks is
       Assert (Page (3).Destination = (198, 98, 204, 204), "frame around the lens");
       Assert (Page (4).Destination = (-100, -100, 800, 800), "image doubled about the pointer");
       Assert (Page (4).Clip = (200, 100, 200, 200), "image clipped to the lens");
+      declare
+         use type Viewer_Magnifier.Cell_Range;
+         Lens : constant Image_Rectangle := Viewer_Magnifier.Lens (360, 300, 200, Area);
+      begin
+         Assert (Viewer_Magnifier.Cells ((200, 100, 200, 200), 300, 200, (100, 50, 400, 400), 512)
+                 = (True, 0, 0, 0, 0, -100, -100), "one sharp tile");
+         Assert (Lens = (260, 200, 200, 200) and then Viewer_Magnifier.Cells (Lens, 360, 300, (100, 50, 400, 400), 512)
+                 = (True, 0, 1, 0, 1, -160, -200), "lens across four sharp tiles");
+         Assert (not Viewer_Magnifier.Cells (Lens, 360, 300, (700, 50, 50, 50), 512).Found, "page outside the lens");
+      end;
    end Check_Magnifier;
 
    --  The speech command for each system keeps the text one argument and

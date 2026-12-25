@@ -178,6 +178,21 @@ is
    end record;
    Visible : array (1 .. 41) of Visible_Page;
    Visible_Count : Natural := 0;
+   --  A page drawn this frame that the lens may show sharply.
+   --  @field Version The tab's session generation.
+   --  @field Page Physical page.
+   --  @field Shown The page at its shown size, in framebuffer pixels.
+   --  @field Factor The zoom it is shown at.
+   --  @field Turn Its extra rotation.
+   type Lens_Page is record
+      Version : Stamp;
+      Page : Positive := 1;
+      Shown : Image_Rectangle;
+      Factor : Zoom := 1.0;
+      Turn : Rotation := 0;
+   end record;
+   Lens_Pages : array (1 .. 4) of Lens_Page;
+   Lens_Count : Natural := 0;
    Highlight : Command := Choose;
    function Menu_First return Positive is
      (Integer'Max (1, Command'Pos (Highlight) - Integer'Max (0, (Height - 162) / 26)));

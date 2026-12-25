@@ -168,6 +168,16 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end if;
       end Request_Missing;
 
+      --  Remember the page for a sharp magnifier lens, when its zoom can be doubled.
+      procedure Note_Lens_Page is
+      begin
+         if Win.Track and then Lens_Count < Lens_Pages'Length and then 2.0 * Tab.Factor <= Zoom'Last then
+            Lens_Count := Lens_Count + 1;
+            Lens_Pages (Lens_Count) := (Info.Version, Number, (Integer (Left), Integer (Upper), P.Width, P.Height),
+                                        Tab.Factor, Tab.Turn);
+         end if;
+      end Note_Lens_Page;
+
    begin
       if R <= L or else B <= T then
          return;
@@ -202,6 +212,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             end;
          end loop;
       end loop;
+      Note_Lens_Page;
       Draw_Overlays;
    end Draw_Page;
 
@@ -674,6 +685,48 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       Waiting := Saved_Wait;
    end Other_Pane;
 
+   procedure Lens_Tile (Item : Lens_Page; Column, Row : Natural; X, Y : Integer; Inner : Image_Rectangle) is
+      Request : constant Tile_Request :=
+        (Page => Item.Page, Column => Column, Row => Row, Factor => 2.0 * Item.Factor, Scale => Scale,
+         Turn => Item.Turn, others => <>);
+      Code : Pdflib.Status;
+   begin
+      Viewer_Images.Emit (Pictures, Item.Version, Request, X, Y, Inner, Images, Code);
+      if Code = Invalid_State then
+         Request_Tile (App, Item.Version.Id, Request, Code, Background => True);
+      end if;
+   end Lens_Tile;
+
+   --  The lens: the frame's page images stretched at once, covered by up to four tiles rendered at
+   --  twice the zoom, which are asked for in the background when missing.
+   procedure Draw_Lens (Whole : Image_Rectangle) is
+      X : constant Integer := Integer (Long_Float (Win.X) * Scale);
+      Y : constant Integer := Integer (Long_Float (Win.Y) * Scale);
+      Size : constant Positive := Positive (240.0 * Scale);
+      Inner : constant Image_Rectangle := Viewer_Magnifier.Lens (X, Y, Size, Whole);
+      Sharp : Natural := 0;
+   begin
+      Viewer_Magnifier.Draw (Images, 1, X, Y, Size, Whole, Natural (2.0 * Scale));
+      for I in 1 .. Lens_Count loop
+         declare
+            Item : Lens_Page renames Lens_Pages (I);
+            Cells : constant Viewer_Magnifier.Cell_Range :=
+              Viewer_Magnifier.Cells (Inner, X, Y, Item.Shown, Viewer_Limits.Tile_Edge);
+         begin
+            if Cells.Found then
+               for Row in Cells.First_Row .. Cells.Last_Row loop
+                  for Column in Cells.First_Column .. Cells.Last_Column loop
+                     exit when Sharp = 4;
+                     Sharp := Sharp + 1;
+                     Lens_Tile (Item, Column, Row, Cells.Origin_X + Column * Viewer_Limits.Tile_Edge,
+                                Cells.Origin_Y + Row * Viewer_Limits.Tile_Edge, Inner);
+                  end loop;
+               end loop;
+            end if;
+         end;
+      end loop;
+   end Draw_Lens;
+
    --  The lens, a region to copy and the divider cover both panes.
    procedure Both_Panes is
       Whole : constant Image_Rectangle := (Whole_Left, Top, Whole_Width, CH);
@@ -687,9 +740,9 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Viewer_Snapshots.Start (Viewer_Snapshots.Compose (Images, Snap_Region), Deliver => not Headless);
       end if;
       if Win.Track and then Has_Page then
-         Viewer_Magnifier.Draw (Images, 1, Integer (Long_Float (Win.X) * Scale), Integer (Long_Float (Win.Y) * Scale),
-                                Positive (240.0 * Scale), Whole, Natural (2.0 * Scale));
+         Draw_Lens (Whole);
       end if;
+      Lens_Count := 0;
    end Both_Panes;
 
    --  The focused tab with the controls around it.

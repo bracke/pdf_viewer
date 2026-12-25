@@ -798,10 +798,11 @@ procedure Desktop_Checks is
               "reading aloud" & Stage'Image);
    end Speech_Check;
 
-   --  F2 adds a framed lens over the page at the pointer and removes it again.
+   --  F2 adds a framed lens over the page at the pointer, which sharpens as tiles at twice the zoom
+   --  arrive, and removes it again.
    procedure Magnifier_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
-      Index, Plain : Natural := 0;
+      Index, Plain, Waited : Natural := 0;
       Done : Boolean := False;
       procedure Inspect_Lens
         (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
@@ -816,11 +817,20 @@ procedure Desktop_Checks is
                Send.Key := K.F2;
             when 3 =>
                Assert (Quads >= Plain + 2, "lens frame and page images" & Plain'Image & Quads'Image);
-               Send := (Pointer => Viewer_Desktop.Move, X => 620, Y => 320, others => <>);
             when 4 =>
+               --  Stretching adds the frame and at most one copy of each page image, so only tiles
+               --  rendered at twice the zoom take the count further. They come from the workers.
+               Waited := Waited + 1;
+               Assert (Waited < 500, "sharp lens tiles" & Plain'Image & Quads'Image);
+               if Quads > 2 * Plain + 1 then
+                  Send := (Pointer => Viewer_Desktop.Move, X => 620, Y => 320, others => <>);
+               else
+                  Index := 3;
+               end if;
+            when 5 =>
                Assert (Quads >= Plain + 2, "lens follows the pointer");
                Send.Key := K.F2;
-            when 5 =>
+            when 6 =>
                Assert (Quads = Plain, "lens removed" & Quads'Image);
                Done := True;
                Send.Stop := True;
@@ -830,7 +840,7 @@ procedure Desktop_Checks is
    begin
       Inputs.Append (Root & "tests/fixtures/mixed.pdf");
       Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Lens'Access) and then Done,
-              "magnifier" & Index'Image);
+              "magnifier" & Index'Image & Waited'Image);
    end Magnifier_Check;
 
    --  A presentation steps single fitted pages, turns them by itself and

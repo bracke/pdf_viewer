@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* The magnifying lens renders the page at twice the zoom instead of enlarging the screen image.
 * Entered form values are kept with the document's local state and come back on reopening.
 * Added checking digital signatures; Details lists each one.
 * Added filling in form fields; the values go into the saved PDF copy.

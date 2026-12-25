@@ -5,7 +5,7 @@ with Viewer_Sessions;
 
 --  Frame-thread image cache. Entries own immutable RGBA8 bytes.
 package Viewer_Images is
-   --  Up to 32 one-mebibyte textures. Submissions hold their own references.
+   --  Up to 40 one-mebibyte textures: a full view and a sharp magnifier lens. Submissions hold their own references.
    type Cache is limited private;
    --  Install pixels from a current tile completion.
    --  @param Store Frame cache.
@@ -51,7 +51,7 @@ private
       Data : Guikit.Shared_Bytes.Bytes;
       Outcome : Pdflib.Status := Pdflib.Invalid_State;
    end record;
-   type Slots is array (1 .. 32) of Slot;
+   type Slots is array (1 .. 40) of Slot;
    type Cache is limited record
       Values : Slots;
       Clock : Viewer_Sessions.Generation := 0;

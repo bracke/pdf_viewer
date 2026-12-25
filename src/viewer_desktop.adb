@@ -40,6 +40,7 @@ with Pdflib.Rendering;
 with Viewer_Images;
 with Viewer_Measure;
 with Viewer_Magnifier;
+with Viewer_Limits;
 with Viewer_Speech;
 with Viewer_Signatures;
 with Pdflib.Signatures;

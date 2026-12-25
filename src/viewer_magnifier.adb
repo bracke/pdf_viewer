@@ -16,6 +16,22 @@ package body Viewer_Magnifier is
       then (others => <>)
       else Meet ((X - Size / 2, Y - Size / 2, Size, Size), Area));
 
+   function Cells (Inner : Image_Rectangle; X, Y : Integer; Page : Image_Rectangle; Edge : Positive)
+                   return Cell_Range
+   is
+      OX : constant Integer := X + 2 * (Page.X - X);
+      OY : constant Integer := Y + 2 * (Page.Y - Y);
+      L : constant Integer := Integer'Max (0, Inner.X - OX);
+      T : constant Integer := Integer'Max (0, Inner.Y - OY);
+      R : constant Integer := Integer'Min (2 * Page.Width, Inner.X + Inner.Width - OX);
+      B : constant Integer := Integer'Min (2 * Page.Height, Inner.Y + Inner.Height - OY);
+   begin
+      if Inner.Width = 0 or else R <= L or else B <= T then
+         return (others => <>);
+      end if;
+      return (True, L / Edge, (R - 1) / Edge, T / Edge, (B - 1) / Edge, OX, OY);
+   end Cells;
+
    --  One mid-grey pixel, stretched into the lens frame.
    function Frame_Pixel return Guikit.Shared_Bytes.Bytes is
       Pixel : Guikit.Shared_Bytes.Byte_Vectors.Vector;
