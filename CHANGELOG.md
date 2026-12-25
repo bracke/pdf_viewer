@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Added a tool to move and resize drawings by dragging them or their corners; Delete removes the held one.
+* Drawing works on every page in view in continuous layouts, not only the current page.
+* Text box text wraps inside its box, and a new text box takes the pen's colour and width.
 * Added undo and redo for changes to the marks on Ctrl+U and Ctrl+Y.
 * The pen colour and width for drawings are remembered with the preferences.
 * Added drawing on pages: freehand ink, rectangles, ellipses, text boxes, lines and arrows, saved into the

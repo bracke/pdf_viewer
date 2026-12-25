@@ -157,13 +157,6 @@ is
      (Tabs (Current).Slot > 0 and then States (Tabs (Current).Slot).Loaded
       and then not States (Tabs (Current).Slot).Blocked and then not States (Tabs (Current).Slot).Removed);
    function Can_Edit return Boolean is (Can_Write and then Has_State);
-   --  Drawing tools need a page to edit, and undo and redo a change in the current tab's marks.
-   function Tool_Enabled (Op : Command) return Boolean is
-     (case Op is
-         when Pen_Color | Pen_Width => True,
-         when Undo_Mark | Redo_Mark => Can_Edit and then not Local.Mark_History.Is_Empty
-           (if Op = Undo_Mark then States (Tabs (Current).Slot).Data.Undo else States (Tabs (Current).Slot).Data.Redo),
-         when others => Can_Edit and then Tabs (Current).Mapping.Width > 0);
    Known : Descriptions;
    Next : Positive := 1;
    Controls : Buttons;
@@ -262,18 +255,6 @@ is
    Side_Width : Integer range 150 .. 480 := 200;
    Resize_Side : Boolean := False;
    Folder : Viewer_Chooser.Listing;
-   function Document_Enabled (Op : Command) return Boolean is
-     (case Op is
-         when Mark_Text => Can_Edit and then not Tabs (Current).Reader.Selection.Boxes.Is_Empty,
-         when Copy_Region => Allowed (App, Tabs (Current).Id, Copy_Text),
-         when Copy_Selection => Allowed (App, Tabs (Current).Id, Copy_Text)
-           and then Length (Tabs (Current).Reader.Selection.Content) > 0,
-         when Next_Match | Previous_Match => not Tabs (Current).Reader.Hits.Is_Empty,
-         when Find_Text => Allowed (App, Tabs (Current).Id, Search_Page),
-         when Go_Back => Tabs (Current).Past.Count > 0,
-         when Go_Forward => Tabs (Current).Future.Count > 0,
-         when Reload => Allowed (App, Tabs (Current).Id, Reopen),
-         when others => Allowed (App, Tabs (Current).Id, Read_Page));
    --  Exports need state and the document's permission; a PDF copy also an unprotected document.
    function Export_Enabled (Op : Command) return Boolean is
      (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
@@ -287,28 +268,8 @@ is
    --  The name of the attachment of the selected Details row.
    function Chosen_Name return String
      with Pre => Chosen_File > 0;
-   --  Whether a command that writes a file or the trusted certificates can run.
-   function Saving_Enabled (Op : Command) return Boolean is
-     (case Op is
-         when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
-         when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
-         when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
-         when Trust_Certificate => Can_Write,
-         when Trusted_List => Persistent,
-         when Forget_Trust => Can_Write and then not Anchors.Is_Empty,
-         when others => False);
-   function Enabled (Op : Command) return Boolean is
-     (case Op is
-         when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
-         when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
-         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
-         when Recent_Files => not Settings.Recent.Is_Empty,
-         when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
-         when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
-         when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
-         when Browse_Marks => Has_State,
-         when Export_JSON .. Forget_Trust => Saving_Enabled (Op),
-         when others => Document_Enabled (Op));
+   --  Whether a command can run now.
+   function Enabled (Op : Command) return Boolean is separate;
    Limit : constant Time := Clock + Seconds (30);
    Status : Pdflib.Status;
    Has_Page, Waiting : Boolean := False;

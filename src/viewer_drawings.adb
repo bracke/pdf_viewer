@@ -140,4 +140,132 @@ package body Viewer_Drawings is
          end if;
       end;
    end Outline;
+   function Extent (Item : Viewer_State.Mark) return Rectangle is
+      Low : Point := Item.Strokes (1) (1);
+      High : Point := Low;
+   begin
+      for S of Item.Strokes loop
+         for P of S loop
+            Low := (Long_Float'Min (Low.X, P.X), Long_Float'Min (Low.Y, P.Y));
+            High := (Long_Float'Max (High.X, P.X), Long_Float'Max (High.Y, P.Y));
+         end loop;
+      end loop;
+      return (Low, High);
+   end Extent;
+
+   --  A corner of a rectangle, in the order of Grip.
+   function Corner_Of (Box : Rectangle; Which : Corner) return Point is
+     (case Which is
+         when Lower_Left => Box.Lower_Left, when Upper_Right => Box.Upper_Right,
+         when Lower_Right => (Box.Upper_Right.X, Box.Lower_Left.Y),
+         when Upper_Left => (Box.Lower_Left.X, Box.Upper_Right.Y));
+
+   --  The corner across from another.
+   function Opposite (Which : Corner) return Corner is
+     (case Which is
+         when Lower_Left => Upper_Right, when Upper_Right => Lower_Left,
+         when Lower_Right => Upper_Left, when Upper_Left => Lower_Right);
+
+   function Grip_At (Item : Viewer_State.Mark; At_Point : Point; Reach : Long_Float) return Grip is
+      Box : Rectangle;
+   begin
+      if Item.Kind not in Viewer_State.Drawing_Kind or else Item.Strokes.Is_Empty
+        or else Item.Strokes (1).Is_Empty
+      then
+         return None;
+      end if;
+      Box := Extent (Item);
+      for C in Corner loop
+         if Viewer_Measure.Distance (Corner_Of (Box, C), At_Point) <= Reach then
+            return C;
+         end if;
+      end loop;
+      return (if At_Point.X in Box.Lower_Left.X - Reach .. Box.Upper_Right.X + Reach
+                and then At_Point.Y in Box.Lower_Left.Y - Reach .. Box.Upper_Right.Y + Reach
+              then Inside else None);
+   end Grip_At;
+
+   function Drawing_At
+     (Marks : Viewer_State.Marks.Vector; Page : Positive; At_Point : Point; Reach : Long_Float) return Natural
+   is
+   begin
+      for I in reverse 1 .. Marks.Last_Index loop
+         if Marks (I).Page = Page and then Grip_At (Marks (I), At_Point, Reach) /= None then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Drawing_At;
+
+   function Adjusted (Item : Viewer_State.Mark; Held : Grip; From, To : Point) return Viewer_State.Mark is
+      Result : Viewer_State.Mark := Item;
+      Box : constant Rectangle := Extent (Item);
+      --  Map one axis so Old_Low stays and Old_End moves to New_End, keeping at least a point across.
+      function Scaled (Value, Fixed, Old_End, New_End : Long_Float) return Long_Float is
+         Old_Span : constant Long_Float := Old_End - Fixed;
+         New_Span : Long_Float := New_End - Fixed;
+      begin
+         if abs Old_Span < 1.0 then
+            return Value;
+         elsif abs New_Span < 1.0 then
+            New_Span := (if New_Span < 0.0 then -1.0 else 1.0);
+         end if;
+         return Fixed + (Value - Fixed) * New_Span / Old_Span;
+      end Scaled;
+      function Moved (P : Point) return Point is
+        (if Held = Inside or else Held = None then (P.X + (To.X - From.X), P.Y + (To.Y - From.Y))
+         else (Scaled (P.X, Corner_Of (Box, Opposite (Held)).X, Corner_Of (Box, Held).X,
+                       Corner_Of (Box, Held).X + To.X - From.X),
+               Scaled (P.Y, Corner_Of (Box, Opposite (Held)).Y, Corner_Of (Box, Held).Y,
+                       Corner_Of (Box, Held).Y + To.Y - From.Y)));
+   begin
+      if Held = None then
+         return Item;
+      end if;
+      for S of Result.Strokes loop
+         for P of S loop
+            P := Moved (P);
+         end loop;
+      end loop;
+      Result.Anchor := Moved (Item.Anchor);
+      return Result;
+   end Adjusted;
+
+   function Wrap (Value : String; Columns : Positive) return Line_Lists.Vector is
+      Result : Line_Lists.Vector;
+      Start : Positive := Value'First;
+      --  Characters in Value (A .. B): bytes that do not continue a UTF-8 sequence.
+      function Count (A, B : Integer) return Natural is
+        (if B < A then 0
+         else [for I in A .. B => (if Character'Pos (Value (I)) in 16#80# .. 16#BF# then 0 else 1)]'Reduce ("+", 0));
+   begin
+      while Start <= Value'Last loop
+         declare
+            Stop : Natural := Start - 1;
+            Space : Natural := 0;
+         begin
+            --  Take characters while they fit and no line end comes.
+            while Stop < Value'Last and then Value (Stop + 1) /= ASCII.LF
+              and then (Count (Start, Stop + 1) <= Columns
+                        or else Character'Pos (Value (Stop + 1)) in 16#80# .. 16#BF#)
+            loop
+               Stop := Stop + 1;
+               if Value (Stop) = ' ' then
+                  Space := Stop;
+               end if;
+            end loop;
+            if Stop < Value'Last and then Value (Stop + 1) /= ASCII.LF and then Value (Stop + 1) /= ' '
+              and then Space > Start
+            then
+               Stop := Space;
+            end if;
+            Result.Append (Value (Start .. (if Stop > Start and then Value (Stop) = ' ' then Stop - 1 else Stop)));
+            Start := Stop + 1;
+            if Start <= Value'Last and then Value (Start) in ASCII.LF | ' ' then
+               Start := Start + 1;
+            end if;
+         end;
+      end loop;
+      return Result;
+   end Wrap;
 end Viewer_Drawings;

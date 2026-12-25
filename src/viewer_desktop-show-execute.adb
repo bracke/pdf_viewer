@@ -209,6 +209,18 @@ procedure Execute (Op : Command) is
    end Preferences;
 
    --  Choose a drawing tool, or put it down when it is chosen again.
+   --  Change the pen's colour or width and remember it with the preferences.
+   procedure Pen_Command is
+   begin
+      Pen.Color := (if Op = Pen_Color then (Pen.Color + 1) mod 6 else Pen.Color);
+      Pen.Width := (if Op = Pen_Width then Viewer_Drawings.Next_Width (Pen.Width) else Pen.Width);
+      Settings.Pen_Color := Pen.Color;
+      Settings.Pen_Width := Pen.Width;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      Message := To_Unbounded_String (Text ("pen_style") & " " & Color_Name (Pen.Color) & ","
+                                      & Pen.Width'Image & " pt");
+   end Pen_Command;
+
    procedure Draw_Command is
       Tool : constant Local.Drawing_Kind :=
         (case Op is when Draw_Rectangle => Local.Rectangle, when Draw_Ellipse => Local.Ellipse,
@@ -216,26 +228,22 @@ procedure Execute (Op : Command) is
                     when others => Local.Ink);
    begin
       if Op in Pen_Color | Pen_Width then
-         Pen.Color := (if Op = Pen_Color then (Pen.Color + 1) mod 6 else Pen.Color);
-         Pen.Width := (if Op = Pen_Width then Viewer_Drawings.Next_Width (Pen.Width) else Pen.Width);
-         Settings.Pen_Color := Pen.Color;
-         Settings.Pen_Width := Pen.Width;
-         Settings_Dirty := Can_Write and then Settings.Writable;
-         Message := To_Unbounded_String (Text ("pen_style") & " " & Color_Name (Pen.Color) & ","
-                                         & Pen.Width'Image & " pt");
+         Pen_Command;
          return;
       end if;
-      Pen := (Active => not Pen.Active or else Pen.Tool /= Tool, Tool => Tool, Color => Pen.Color,
-              Width => Pen.Width, others => <>);
+      Pen := (Active => not Pen.Active or else Pen.Tool /= Tool or else Pen.Adjusting /= (Op = Adjust_Drawings),
+              Adjusting => Op = Adjust_Drawings, Tool => Tool, Color => Pen.Color, Width => Pen.Width, others => <>);
       Win.Pen := Pen.Active;
       Message := To_Unbounded_String
-        (Text (if Pen.Active then "draw_hint_" & Ada.Characters.Handling.To_Lower (Tool'Image) else "draw_off"));
+        (Text (if not Pen.Active then "draw_off" elsif Pen.Adjusting then "adjust_hint"
+               else "draw_hint_" & Ada.Characters.Handling.To_Lower (Tool'Image)));
    end Draw_Command;
 
    --  Undo or redo the last change to the current tab's marks.
    procedure History_Command is
       S : Record_State renames States (Tabs (Current).Slot);
    begin
+      Pen.Chosen := 0;
       if (if Op = Undo_Mark then Local.Undo (S.Data) else Local.Redo (S.Data)) then
          S.Due := Time_First;
          Message := To_Unbounded_String (Text (if Op = Undo_Mark then "undone" else "redone"));

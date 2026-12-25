@@ -715,6 +715,8 @@ procedure Desktop_Checks is
    --  saved file holds its decoded bytes.
    procedure Attachment_Check is separate;
    procedure Drawing_Check is separate;
+   --  A rectangle drawn on the second page of a continuous layout lands on that page.
+   procedure Continuous_Drawing_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -932,4 +934,5 @@ begin
    Signature_Check;
    Attachment_Check;
    Drawing_Check;
+   Continuous_Drawing_Check;
 end Desktop_Checks;

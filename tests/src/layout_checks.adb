@@ -421,9 +421,49 @@ procedure Layout_Checks is
               and then Viewer_Drawings.Next_Width (8) = 1, "pen widths in turn");
    end Check_Drawings;
 
+   --  A drawing is held by a corner or inside, moves and resizes, and text box text wraps.
+   procedure Check_Adjusting is
+      use Viewer_Drawings;
+      Box : Viewer_State.Mark := (Kind => Viewer_State.Rectangle, Page => 1, Anchor => (10.0, 10.0), others => <>);
+      Ink : Viewer_State.Mark := (Kind => Viewer_State.Ink, Page => 2, others => <>);
+      Marks : Viewer_State.Marks.Vector;
+      Lines : Line_Lists.Vector;
+      Corners : Viewer_State.Point_Lists.Vector;
+      Moved : Viewer_State.Mark;
+   begin
+      Corners.Append (Pdflib.Geometry.Point'(10.0, 10.0));
+      Corners.Append (Pdflib.Geometry.Point'(40.0, 30.0));
+      Box.Strokes.Append (Corners);
+      Ink.Strokes.Append (Viewer_State.Point_Lists.To_Vector ((15.0, 15.0), 1));
+      Assert (Grip_At (Box, (40.5, 30.5), 2.0) = Upper_Right and then Grip_At (Box, (25.0, 20.0), 2.0) = Inside
+              and then Grip_At (Box, (25.0, 31.5), 2.0) = Inside and then Grip_At (Box, (50.0, 50.0), 2.0) = None,
+              "corners, inside and outside");
+      Moved := Adjusted (Box, Inside, (25.0, 20.0), (35.0, 25.0));
+      Assert (Moved.Strokes (1) (2) = (50.0, 35.0) and then Moved.Anchor = (20.0, 15.0), "moved");
+      Moved := Adjusted (Box, Upper_Right, (40.0, 30.0), (70.0, 50.0));
+      Assert (Moved.Strokes (1) (1) = (10.0, 10.0) and then Moved.Strokes (1) (2) = (70.0, 50.0),
+              "resized from the opposite corner");
+      Moved := Adjusted (Box, Upper_Right, (40.0, 30.0), (10.0, 30.0));
+      Assert (Moved.Strokes (1) (2).X = 11.0, "at least a point across");
+      Moved := Adjusted (Box, Upper_Right, (40.0, 30.0), (0.0, 0.0));
+      Assert (Extent (Moved).Upper_Right.X >= 9.0, "dragged past the opposite corner");
+      Marks.Append (Box);
+      Marks.Append (Ink);
+      Marks.Append (Box);
+      Assert (Drawing_At (Marks, 1, (25.0, 20.0), 2.0) = 3 and then Drawing_At (Marks, 2, (15.0, 15.0), 2.0) = 2
+              and then Drawing_At (Marks, 2, (25.0, 20.0), 2.0) = 0, "the topmost drawing on the page");
+      Lines := Wrap ("one two three" & ASCII.LF & "fourfivesix", 7);
+      Assert (Lines.Last_Index = 4 and then Lines (1) = "one two" and then Lines (2) = "three"
+              and then Lines (3) = "fourfiv" and then Lines (4) = "esix",
+              "wrapped at spaces, line ends and long words");
+      Lines := Wrap ("Ærø ø", 3);
+      Assert (Lines.Last_Index = 2 and then Lines (1) = "Ærø", "UTF-8 counts characters");
+   end Check_Adjusting;
+
 begin
    Check_Measure;
    Check_Drawings;
+   Check_Adjusting;
    Check_Magnifier;
    Check_Speech;
    Check_Snapshot;

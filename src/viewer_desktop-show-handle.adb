@@ -69,7 +69,8 @@ procedure Handle (E : Event) is
          Config.Copy_Region => Copy_Region,
          Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
          Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
-         Config.Draw_Arrow => Draw_Arrow, Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
+         Config.Draw_Arrow => Draw_Arrow, Config.Adjust_Drawings => Adjust_Drawings,
+         Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
          Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
@@ -685,9 +686,11 @@ procedure Handle (E : Event) is
       if Snapping then
          Execute (Copy_Region);
       elsif Pen.Active then
-         Execute ((case Pen.Tool is when Local.Rectangle => Draw_Rectangle, when Local.Ellipse => Draw_Ellipse,
-                                    when Local.Text_Box => Add_Text_Box, when Local.Line => Draw_Line,
-                                    when Local.Arrow => Draw_Arrow, when others => Draw_Ink));
+         Execute ((if Pen.Adjusting then Adjust_Drawings
+                   else (case Pen.Tool is
+                            when Local.Rectangle => Draw_Rectangle, when Local.Ellipse => Draw_Ellipse,
+                            when Local.Text_Box => Add_Text_Box, when Local.Line => Draw_Line,
+                            when Local.Arrow => Draw_Arrow, when others => Draw_Ink)));
       elsif Measuring then
          Execute (Measure);
       elsif Focused then
@@ -761,39 +764,16 @@ procedure Handle (E : Event) is
       end if;
    end Text_Input;
 
-   --  With a drawing tool a press on the page starts a drawing, drags extend
-   --  it and the release keeps it; a text box then asks for its text.
+   --  With a drawing tool a press on any shown page starts a drawing, drags
+   --  extend it and the release keeps it; a text box then asks for its text.
+   --  With the adjusting tool a press holds a drawing, drags move or resize
+   --  it, the release keeps the change and Delete removes it.
    function Draw_Event return Boolean is
-     (Pen.Active and then Tab.Mapping.Width > 0 and then Info.Pages > 0
-      and then ((E.Click and then On_Canvas) or else (Pen.Page /= 0 and then (E.Dragging or else E.Released))));
+     (Pen.Active and then Info.Pages > 0
+      and then ((E.Click and then On_Canvas) or else (Pen.Page /= 0 and then (E.Dragging or else E.Released))
+                or else (Pen.Adjusting and then Pen.Chosen > 0 and then Key = K.Delete)));
 
-   procedure Draw_Input is
-      P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
-      M : Local.Mark;
-      Ready : Boolean;
-   begin
-      if E.Click then
-         Viewer_Drawings.Press (Pen, Tab.Page, P);
-      elsif Pen.Page /= Tab.Page then
-         Pen.Page := 0;
-      elsif E.Dragging then
-         Viewer_Drawings.Drag (Pen, P, Viewer_Measure.Distance
-                                 (P, Inverse (Tab.Mapping, (Long_Float (Page_X + 2), Long_Float (Y)))));
-      else
-         Viewer_Drawings.Release (Pen, P, M, Ready);
-         if not Ready then
-            Message := To_Unbounded_String (Text ("draw_hint_" & Ada.Characters.Handling.To_Lower (Pen.Tool'Image)));
-         elsif Pen.Tool = Local.Text_Box then
-            Execute (Add_Note);
-            Pen.Boxing := Dialog = Edit_Note;
-         elsif Local.Put (States (Tab.Slot).Data, M) then
-            States (Tab.Slot).Due := Time_First;
-            Message := To_Unbounded_String (Text ("mark_added"));
-         else
-            Message := To_Unbounded_String (Text ("limit"));
-         end if;
-      end if;
-   end Draw_Input;
+   procedure Draw_Input is separate;
 
    procedure Page_Input is
    begin

@@ -133,18 +133,27 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Z : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, M.Strokes (1) (2));
          Left : constant Long_Float := Long_Float'Min (A.X, Z.X);
          Upper : constant Long_Float := Long_Float'Min (A.Y, Z.Y);
+         Wide : constant Natural := Natural (abs (Z.X - A.X));
+         --  Labels are about 11 framebuffer pixels a character and 22 a line.
+         Lines : constant Viewer_Drawings.Line_Lists.Vector :=
+           Viewer_Drawings.Wrap (To_String (M.Body_Text), Integer'Max (1, (Wide - 8) / 11));
+         Room : constant Positive := Integer'Max (1, Natural (abs (Z.Y - A.Y)) / 22);
       begin
          if Length (M.Body_Text) > 0 and then Left in Long_Float (Clip.X) .. Long_Float (Clip.X + Clip.Width) - 1.0
            and then Upper in Long_Float (Clip.Y) .. Long_Float (Clip.Y + Clip.Height) - 1.0
          then
-            Label (Natural (Left) + 4, Natural (Upper) + 2, Natural (abs (Z.X - A.X)) - 4, To_String (M.Body_Text));
+            for I in 1 .. Natural'Min (Lines.Last_Index, Room) loop
+               Label (Natural (Left) + 4, Natural (Upper) + 2 + 22 * (I - 1), Integer'Max (1, Wide - 4), Lines (I));
+            end loop;
          end if;
       end Box_Label;
 
-      --  Drawings on this page as bars along their lines, the one being drawn last.
+      --  Drawings on this page as bars along their lines, the one being drawn
+      --  last; a drawing being adjusted shows where it goes and its corners.
       procedure Draw_Drawings is
          Boxes : VT.Regions.Vector;
          Colors : Viewer_Highlights.Colors (1 .. 4096);
+         Mine : constant Boolean := Index = Current;
          --  Framebuffer pixels in a point at this zoom.
          Per_Point : constant Long_Float :=
            Viewer_Measure.Distance (Viewer_Layout.Forward (P, (0.0, 0.0)), Viewer_Layout.Forward (P, (1.0, 0.0)));
@@ -159,18 +168,46 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Colors'Last - Boxes.Last_Index, Long_Float (Width));
             Colors (First .. Boxes.Last_Index) := [others => Color];
          end Add;
+         --  The I-th mark as it is shown: moved while it is dragged.
+         function Shown (I : Positive) return Local.Mark is
+           (if Mine and then Pen.Adjusting and then Pen.Chosen = I and then Pen.Page = Number then Pen.Moved
+            else States (Tab.Slot).Data.Entries (I));
+         --  Small squares at the corners of the drawing being adjusted.
+         procedure Add_Handles (M : Local.Mark) is
+            type Corners is array (1 .. 4) of Pdflib.Geometry.Point;
+            Box : constant Pdflib.Geometry.Rectangle := Viewer_Drawings.Extent (M);
+            --  Half a handle's side, in canonical units.
+            Half : constant Long_Float := 4.0 / Long_Float'Max (0.01, Per_Point);
+         begin
+            for C of Corners'[Box.Lower_Left, (Box.Upper_Right.X, Box.Lower_Left.Y), Box.Upper_Right,
+                              (Box.Lower_Left.X, Box.Upper_Right.Y)]
+            loop
+               if Boxes.Last_Index < Colors'Last then
+                  Boxes.Append (VT.Region'(Number, Viewer_Measure.Bar (P, (C.X - Half, C.Y), (C.X + Half, C.Y), 4.0)));
+                  Colors (Boxes.Last_Index) := 5;
+               end if;
+            end loop;
+         end Add_Handles;
+         function Entries return Natural is (if Has_State then States (Tab.Slot).Data.Entries.Last_Index else 0);
+         --  The I-th mark's bars when it is a drawing on this page, with handles while it is adjusted.
+         procedure Add_Mark (I : Positive) is
+            M : constant Local.Mark := Shown (I);
+         begin
+            if M.Kind in Local.Drawing_Kind and then M.Page = Number then
+               Add (M.Kind, M.Strokes, M.Color, M.Width);
+               if Mine and then Pen.Adjusting and then Pen.Chosen = I then
+                  Add_Handles (M);
+               end if;
+            end if;
+         end Add_Mark;
       begin
          if Images.Last_Index = Before then
             return;
          end if;
-         if Has_State then
-            for M of States (Tab.Slot).Data.Entries loop
-               if M.Kind in Local.Drawing_Kind and then M.Page = Number then
-                  Add (M.Kind, M.Strokes, M.Color, M.Width);
-               end if;
-            end loop;
-         end if;
-         if Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
+         for I in 1 .. Entries loop
+            Add_Mark (I);
+         end loop;
+         if Mine and then not Pen.Adjusting and then Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
             Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Pen.Width);
          end if;
          if not Boxes.Is_Empty then
@@ -185,13 +222,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                end if;
             end;
          end if;
-         if Has_State then
-            for M of States (Tab.Slot).Data.Entries loop
-               if M.Kind = Local.Text_Box and then M.Page = Number then
-                  Box_Label (M);
-               end if;
-            end loop;
-         end if;
+         for I in 1 .. Entries loop
+            if Shown (I).Kind = Local.Text_Box and then Shown (I).Page = Number then
+               Box_Label (Shown (I));
+            end if;
+         end loop;
       end Draw_Drawings;
 
       procedure Draw_Overlays is

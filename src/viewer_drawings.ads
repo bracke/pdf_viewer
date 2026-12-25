@@ -3,9 +3,20 @@ with Viewer_Highlights;
 with Viewer_Layout;
 with Viewer_State;
 with Viewer_Text;
---  Ink, rectangles, ellipses and text boxes drawn with the pointer, and the
---  bars that show them over the page.
+with Ada.Containers.Indefinite_Vectors;
+--  Ink, rectangles, ellipses, text boxes, lines and arrows drawn with the
+--  pointer, moved and resized afterwards, and the bars that show them over the page.
 package Viewer_Drawings is
+   --  Where a drawing is held while it is adjusted.
+   --  @enum None Not on the drawing.
+   --  @enum Inside On the drawing or within reach of it: dragging moves it.
+   --  @enum Lower_Left The lower left corner of its extent: dragging resizes it from the opposite corner.
+   --  @enum Lower_Right The lower right corner.
+   --  @enum Upper_Right The upper right corner.
+   --  @enum Upper_Left The upper left corner.
+   type Grip is (None, Inside, Lower_Left, Lower_Right, Upper_Right, Upper_Left);
+   --  The corners that resize, in the order of Grip.
+   subtype Corner is Grip range Lower_Left .. Upper_Left;
    --  The drawing tool and the stroke or shape being drawn.
    --  @field Active A drawing tool is chosen.
    --  @field Tool The kind of drawing it makes.
@@ -14,6 +25,13 @@ package Viewer_Drawings is
    --  @field Boxing The note dialog is open for a new text box with these Points.
    --  @field Color The palette slot of new drawings.
    --  @field Width The line width of new drawings, in points.
+   --  @field Mapping The placement of Page when the button went down.
+   --  @field Box_Page The page of the text box the note dialog is open for.
+   --  @field Adjusting The adjusting tool is chosen instead of a drawing tool.
+   --  @field Chosen The mark being adjusted, or zero.
+   --  @field Held Where it is held while the button is down.
+   --  @field From Where the button went down, in canonical page space.
+   --  @field Moved The mark as the drag has moved or resized it so far.
    type Draft is record
       Active : Boolean := False;
       Tool : Viewer_State.Drawing_Kind := Viewer_State.Ink;
@@ -22,7 +40,52 @@ package Viewer_Drawings is
       Boxing : Boolean := False;
       Color : Viewer_Highlights.Ink := 4;
       Width : Natural range 1 .. 12 := 2;
+      Mapping : Viewer_Layout.Placement;
+      Box_Page : Positive := 1;
+      Adjusting : Boolean := False;
+      Chosen : Natural := 0;
+      Held : Grip := None;
+      From : Pdflib.Geometry.Point := (0.0, 0.0);
+      Moved : Viewer_State.Mark;
    end record;
+   --  The bounds of a drawing's points, in canonical page space.
+   --  @param Item A drawing with at least one point.
+   --  @return The smallest rectangle around its points.
+   function Extent (Item : Viewer_State.Mark) return Pdflib.Geometry.Rectangle
+     with Pre => not Item.Strokes.Is_Empty and then not Item.Strokes (1).Is_Empty;
+   --  Where a point holds a drawing: a corner within Reach, else inside its extent widened by Reach.
+   --  @param Item A drawing.
+   --  @param At_Point A point in canonical page space.
+   --  @param Reach How far from the drawing still holds it, in canonical units.
+   --  @return The grip, or None.
+   function Grip_At (Item : Viewer_State.Mark; At_Point : Pdflib.Geometry.Point; Reach : Long_Float) return Grip;
+   --  The topmost drawing on Page that a point holds.
+   --  @param Marks A document's marks.
+   --  @param Page The page.
+   --  @param At_Point A point in canonical page space.
+   --  @param Reach How far from a drawing still holds it, in canonical units.
+   --  @return Its index, or zero.
+   function Drawing_At
+     (Marks : Viewer_State.Marks.Vector; Page : Positive; At_Point : Pdflib.Geometry.Point; Reach : Long_Float)
+      return Natural;
+   --  A drawing moved by To - From when held Inside, or resized so the held corner follows the pointer and the
+   --  opposite corner stays. Each way stays at least a point across unless the drawing was flat that way.
+   --  @param Item A drawing.
+   --  @param Held Where it is held.
+   --  @param From Where the drag started, in canonical page space.
+   --  @param To Where the pointer is now.
+   --  @return The moved or resized drawing.
+   function Adjusted
+     (Item : Viewer_State.Mark; Held : Grip; From, To : Pdflib.Geometry.Point) return Viewer_State.Mark
+     with Pre => not Item.Strokes.Is_Empty and then not Item.Strokes (1).Is_Empty;
+   --  Lines of text.
+   package Line_Lists is new Ada.Containers.Indefinite_Vectors (Positive, String);
+   --  Break UTF-8 text into lines of at most Columns characters, at spaces where one is near enough and at
+   --  line ends; a longer word is cut.
+   --  @param Value The text.
+   --  @param Columns The most characters in a line.
+   --  @return The lines.
+   function Wrap (Value : String; Columns : Positive) return Line_Lists.Vector;
    --  The next pen width: 1, 2, 4 and 8 points in turn.
    --  @param Width A line width.
    --  @return The width after it.

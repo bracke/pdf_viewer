@@ -232,7 +232,8 @@ procedure Handle_Dialog (E : Event) is
                declare
                   M : Local.Mark := (if Editing > 0 then V.Entries (Editing)
                                      elsif Pen.Boxing then
-                                       (Kind => Local.Text_Box, Page => T.Page, Anchor => Pen.Points.First_Element,
+                                       (Kind => Local.Text_Box, Page => Pen.Box_Page,
+                                        Anchor => Pen.Points.First_Element, Color => Pen.Color, Width => Pen.Width,
                                         Strokes => Local.Stroke_Lists.To_Vector (Pen.Points, 1), others => <>)
                                      else (Kind => Local.Note, Page => T.Page, Anchor => Position_Of (T).Anchor,
                                            others => <>));

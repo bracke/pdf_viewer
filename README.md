@@ -217,12 +217,20 @@ removing or resetting them, and drawing) and Ctrl+Y makes it again, up to
 
 F1 also has six drawing tools: Draw freehand, Draw a rectangle, Draw an
 ellipse, Add a text box, Draw a line and Draw an arrow. With one chosen,
-drag on the page: ink follows the pointer, a shape or line spans from where
-the button went down to where it came up (an arrow points to the latter),
-and a text box then asks for its text. Choosing the tool again or Esc puts
-it down. Change the pen colour cycles amber, green, blue, pink, red and
-black, and Change the pen width cycles 1, 2, 4 and 8 points; new drawings
-take both, and the pen is remembered with the preferences. Drawings are marks like the others, listed in local annotations,
+drag on any page in view, in continuous layouts too: ink follows the
+pointer, a shape or line spans from where the button went down to where it
+came up (an arrow points to the latter), and a text box then asks for its
+text, which wraps inside the box. Choosing the tool again or Esc puts it
+down. Change the pen colour cycles amber, green, blue, pink, red and black,
+and Change the pen width cycles 1, 2, 4 and 8 points; new drawings take
+both, and the pen is remembered with the preferences.
+
+Move or resize drawings is a seventh tool. With it, drag a drawing to move
+it or one of its corners to resize it from the opposite corner; the held
+drawing shows four corner handles, and Delete removes it. Ctrl+U undoes a
+move, resize or removal like any other change.
+
+Drawings are marks like the others, listed in local annotations,
 where C cycles their colour too, and the annotated PDF copy carries them as
 ink, square, circle, free text and line annotations.
 

@@ -122,6 +122,33 @@ procedure Drawing_Check is
             Stage := 19;
       end case;
    end Arrow_Steps;
+   --  Move the rectangle right, remove the text box and undo the removal.
+   procedure Adjust_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 30 =>
+            Assert (Shows (Text ("adjust_hint")), "adjusting tool chosen");
+            Point (Viewer_Desktop.Down, -10, -40, Send);
+         when 31 =>
+            Assert (Shows (Text ("adjust_held")), "rectangle held");
+            Point (Viewer_Desktop.Move, 20, -40, Send);
+         when 32 => Point (Viewer_Desktop.Up, 50, -40, Send);
+         when 33 =>
+            Assert (Shows (Text ("drawing_changed")), "rectangle moved");
+            Point (Viewer_Desktop.Down, -30, 25, Send);
+         when 34 => Point (Viewer_Desktop.Up, -30, 25, Send);
+         when 35 =>
+            Send := (Key => K.Delete, others => <>);
+            Stage := 36;
+         when 36 =>
+            Assert (Shows (Text ("drawing_removed")), "text box removed");
+            Send := (Key => K.U, Primary => True, others => <>);
+            Stage := 37;
+         when others =>
+            Assert (Shows (Text ("undone")), "removal undone");
+            Run ("export_pdf", Send, 20);
+      end case;
+   end Adjust_Steps;
    procedure Inspect_Drawn
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -138,7 +165,7 @@ procedure Drawing_Check is
          when 11 .. 18 => Arrow_Steps (Send);
          when 19 =>
             Assert (Shows (Text ("redone")), "text box redone");
-            Run ("export_pdf", Send, 20);
+            Run ("adjust_drawings", Send, 30);
          when 20 => Type_In (Target, Send, 21);
          when 21 =>
             if Shows (Text ("exported")) then
@@ -149,6 +176,7 @@ procedure Drawing_Check is
             Assert (Shows (Text ("draw_off")), "Esc puts the tool down");
             Send.Stop := True;
             Stage := 23;
+         when 30 .. 37 => Adjust_Steps (Send);
          when others => null;
       end case;
    end Inspect_Drawn;
@@ -188,6 +216,9 @@ begin
               "a square and a free text in the copy, the arrow undone" & List.Length'Image);
       Assert (List.Element (1).Rect.Upper_Right.X - List.Element (1).Rect.Lower_Left.X > 20.0,
               "the rectangle's width");
+      --  Drawn from 60 pixels left of the page's centre, then moved 60 pixels right.
+      Assert (List.Element (1).Rect.Lower_Left.X > 190.0,
+              "the rectangle moved" & List.Element (1).Rect.Lower_Left.X'Image);
    end;
    declare
       Store : Viewer_Files.Owner;
