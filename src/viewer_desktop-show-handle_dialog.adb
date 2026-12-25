@@ -182,7 +182,8 @@ procedure Handle_Dialog (E : Event) is
                   end if;
                end;
             elsif Dialog = Export_Path then
-               Pending_Write := (Kind => (if Intent = Export_JSON then Write_JSON else Write_MD),
+               Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
+                                          when others => Write_MD),
                                  Slot => T.Slot, Source => T.Source, Target => To_Unbounded_String (Input_Value),
                                  Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
                Queued := True;

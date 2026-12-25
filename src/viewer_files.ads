@@ -36,6 +36,15 @@ package Viewer_Files is
    --  @param Replace Allow replacing a regular file.
    --  @return Whether all supported operations succeeded.
    function Write (Path, Data : String; Replace : Boolean := False) return Boolean;
+   --  Like Write, with the bytes produced in parts.
+   --  @param Path Destination.
+   --  @param Replace Allow replacing a regular file.
+   --  @param Fill Calls Put with each part in order, then sets Ok; nothing is published unless Ok is True.
+   --  @return Whether Fill succeeded and all supported operations succeeded.
+   function Write_Parts
+     (Path : String; Replace : Boolean;
+      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean))
+      return Boolean;
    --  File access or identifier generation failed.
    File_Error : exception;
 private

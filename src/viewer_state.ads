@@ -115,6 +115,16 @@ package Viewer_State is
    --  @param Value Verified identity.
    --  @return Deletion outcome for private state and backup only.
    function Delete (Store : Viewer_Files.Owner; Value : Snapshot) return Outcome;
+   --  Check a user-selected output path: a regular file or a new name outside the private store,
+   --  with the extension, that is not the source itself.
+   --  @param Store Private directory to protect.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output.
+   --  @param Extension Required extension without the dot.
+   --  @param Replace Explicit overwrite approval.
+   --  @return Ready to write, Exists without approval, Refused or Failed.
+   function Target
+     (Store : Viewer_Files.Owner; Source, Path, Extension : String; Replace : Boolean) return Outcome;
    --  Write a user-authorized export outside the private store.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state.

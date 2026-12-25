@@ -18,6 +18,7 @@ procedure Handle (E : Event) is
          Config.Show_Marks => Browse_Marks,
          Config.Export_JSON => Export_JSON,
          Config.Export_MD => Export_MD,
+         Config.Export_PDF => Export_PDF,
          Config.Information => Show_Info,
          Config.Actual_Size => Actual_Size,
          Config.Zoom_Percent => Zoom_Percent,

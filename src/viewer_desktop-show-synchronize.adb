@@ -47,7 +47,7 @@ procedure Synchronize is
                Settings_Dirty := True;
                Error (0);
             end if;
-         when Write_JSON | Write_MD =>
+         when Write_JSON | Write_MD | Write_PDF =>
             if Item.Result = Local.Exists then
                Pending_Write := Item;
                Dialog := Confirm_Overwrite;

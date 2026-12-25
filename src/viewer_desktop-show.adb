@@ -40,7 +40,7 @@ is
       end loop;
       return Start;
    end First_Tab;
-   type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD);
+   type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -223,6 +223,10 @@ is
          when Go_Forward => Tabs (Current).Future.Count > 0,
          when Reload => Allowed (App, Tabs (Current).Id, Reopen),
          when others => Allowed (App, Tabs (Current).Id, Read_Page));
+   --  Exports need state and the document's permission; a PDF copy also an unprotected document.
+   function Export_Enabled (Op : Command) return Boolean is
+     (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
+      and then (Op /= Export_PDF or else not States (Tabs (Current).Slot).Data.Encrypted));
    function Enabled (Op : Command) return Boolean is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
@@ -232,7 +236,7 @@ is
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
          when Browse_Marks => Has_State,
-         when Export_JSON | Export_MD => Has_State and then Allowed (App, Tabs (Current).Id, Export_Text),
+         when Export_JSON | Export_MD | Export_PDF => Export_Enabled (Op),
          when others => Document_Enabled (Op));
    Limit : constant Time := Clock + Seconds (30);
    Status : Pdflib.Status;

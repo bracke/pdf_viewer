@@ -10,6 +10,13 @@ with Viewer_Settings;
 with Viewer_State; use Viewer_State;
 with Viewer_Sessions;
 with Pdflib;
+with Pdflib.Annotation_Copies;
+with Pdflib.Annotations;
+with Pdflib.Diagnostics;
+with Pdflib.Documents;
+with Pdflib.Geometry;
+with Pdflib.Limits;
+with Viewer_Copies;
 procedure State_Checks is
    package D renames Ada.Directories;
    package F renames Viewer_Files;
@@ -118,6 +125,69 @@ procedure State_Checks is
       Assert (Inspect (Original).Digest = Value.Digest, "unchanged source");
    end Check_Exports;
 
+   --  A highlight over two pages becomes one annotation per page; bookmarks have none.
+   procedure Check_Markups is
+      package Copies renames Pdflib.Annotation_Copies;
+      use type Copies.Markup_Kind;
+      use type Pdflib.Geometry.Point;
+      Marks : Snapshot;
+      H : Mark := (Kind => Highlight, Color => 2, Modified => "2026-12-25 12:34:56", others => <>);
+      Items : Copies.Markup_Vectors.Vector;
+   begin
+      H.Boxes.Append (Viewer_Text.Region'(1, [(1.0, 1.0), (2.0, 1.0), (2.0, 2.0), (1.0, 2.0)]));
+      H.Boxes.Append (Viewer_Text.Region'(1, [(3.0, 1.0), (4.0, 1.0), (4.0, 2.0), (3.0, 2.0)]));
+      H.Boxes.Append (Viewer_Text.Region'(2, [(1.0, 9.0), (2.0, 9.0), (2.0, 8.0), (1.0, 8.0)]));
+      Marks.Entries.Append (H);
+      Marks.Entries.Append (Mark'(Kind => Bookmark, others => <>));
+      Marks.Entries.Append (Mark'(Kind => Note, Page => 2, Anchor => (5.0, 6.0),
+                                  Body_Text => To_Unbounded_String ("n"), others => <>));
+      Items := Viewer_Copies.Markups (Marks);
+      Assert (Natural (Items.Length) = 3, "two highlight pages and a note");
+      Assert (Items (1).Kind = Copies.Highlight and then Items (1).Page = 1
+              and then Natural (Items (1).Quads.Length) = 2 and then Items (2).Page = 2
+              and then Natural (Items (2).Quads.Length) = 1, "split by page");
+      Assert (Items (1).Modified = "20261225123456" and then abs (Items (1).Colour.Blue - 1.0) < 0.001,
+              "time and palette colour");
+      Assert (Items (3).Kind = Copies.Note and then Items (3).Page = 2 and then Items (3).Anchor = (5.0, 6.0)
+              and then Items (3).Modified = "              ", "note without a time");
+   end Check_Markups;
+
+   --  The copy carries the marks as annotations; the source stays as it was.
+   procedure Check_PDF_Copy is
+      Copy : constant String := Temp & "/annotated.pdf";
+      Marked : Snapshot := Value;
+      function Count (Path : String) return Natural is
+         Doc : Pdflib.Documents.Document;
+         List : Pdflib.Annotations.Annotation_List;
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+      begin
+         Pdflib.Documents.Open_File (Doc, Path, Pdflib.Limits.Default_Profile, Code, Repair => False);
+         Assert (Code = Pdflib.Success, "open " & Path & Code'Image);
+         Pdflib.Annotations.Get_Annotations (Doc, 1, List, Log, Code);
+         return List.Length;
+      end Count;
+      Before : constant Natural := Count (Original);
+   begin
+      Assert (Put (Marked, Mark'(Kind => Note, Page => 1, Anchor => (20.0, 30.0),
+                                 Body_Text => To_Unbounded_String ("note"), others => <>)), "note");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, False, True) = Ready, "pdf copy");
+      Assert (Count (Copy) = Before + 2, "highlight and note added");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, False, True) = Exists, "pdf overwrite");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Ready, "pdf confirmed");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Original, True, True) = Refused, "never the source");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Temp & "/x.json", True, True) = Refused, "extension");
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, False) = Refused, "permission");
+      Marked.Encrypted := True;
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "protected state");
+      Marked := Value;
+      Marked.Digest (1) := (if Marked.Digest (1) = '0' then '1' else '0');
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "another file");
+      Marked := Value;
+      Marked.Entries.Clear;
+      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "nothing to add");
+      Assert (Inspect (Original).Digest = Value.Digest and then Count (Original) = Before, "source unchanged");
+   end Check_PDF_Copy;
+
    procedure Check_Recovery is
    begin
       declare
@@ -167,6 +237,8 @@ begin
    Again := Inspect (Root & "tests/fixtures/mixed.pdf");
    Assert (Load (Store, Again) = Missing and then Again.Entries.Is_Empty, "changed bytes");
    Check_Exports;
+   Check_Markups;
+   Check_PDF_Copy;
 
    Check_Recovery;
    Config.Recent.Append (Original);

@@ -86,6 +86,13 @@ F10 splits the view: two tabs side by side, or, with one tab open, the
 same document twice, so two places can be read at once. A click in a pane
 makes it the one that keys act on; F10 again returns to one pane.
 
+"Save a copy with marks as PDF annotations" (command menu, or a bound key)
+writes a new PDF holding the original bytes unchanged followed by one
+incremental update: each highlight becomes a highlight annotation on every
+page it covers and each note a note annotation, so other PDF readers show
+them. The source is never written. Encrypted and repaired documents, and
+documents that forbid copying text, are refused.
+
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux
 uses wl-copy on Wayland and xclip on X11; macOS uses osascript. Windows is

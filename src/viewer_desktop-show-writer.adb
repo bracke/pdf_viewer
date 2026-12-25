@@ -33,6 +33,9 @@ begin
             when Write_JSON | Write_MD =>
                Request.Result := Local.Export (Store, Request.Data, To_String (Request.Source),
                  To_String (Request.Target), Request.Kind = Write_MD, Request.Replace, Request.Permitted);
+            when Write_PDF =>
+               Request.Result := Viewer_Copies.Save (Store, Request.Data, To_String (Request.Source),
+                 To_String (Request.Target), Request.Replace, Request.Permitted);
          end case;
       exception
          when others =>  --  AQ: audited exception boundary. Return failure through Finish and keep serving requests.

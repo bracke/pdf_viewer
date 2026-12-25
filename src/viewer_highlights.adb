@@ -12,8 +12,9 @@ package body Viewer_Highlights is
       Limited_Output : out Boolean; Budget : Natural := 20; Tints : Colors := [])
    is
       type RGBA is array (1 .. 4) of Interfaces.Unsigned_8;
-      Palette : constant array (Ink) of RGBA :=
-        [[255, 185, 32, 105], [52, 200, 105, 105], [75, 135, 255, 105], [244, 98, 166, 105]];
+      Shown : constant array (Ink) of RGBA :=
+        [for I in Ink => [Interfaces.Unsigned_8 (Palette (I) (1)), Interfaces.Unsigned_8 (Palette (I) (2)),
+                          Interfaces.Unsigned_8 (Palette (I) (3)), 105]];
       Tint : RGBA := [52, 181, 240, 96];
       type Patch is record
          X, Y : Integer := 0;
@@ -109,7 +110,7 @@ package body Viewer_Highlights is
       for I in 1 .. Boxes.Last_Index loop
          if Boxes (I).Page = Page then
             if Tints'Length /= 0 then
-               Tint := Palette (Tints (Tints'First + (I - 1)));
+               Tint := Shown (Tints (Tints'First + (I - 1)));
             end if;
             Raster (Boxes (I).Box);
             exit when Limited_Output;

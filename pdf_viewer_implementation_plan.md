@@ -55,6 +55,11 @@ state are not a catalogue. There is no folder scanning, network synchronization,
 
 ### 1.2 Deliberate exclusions and boundaries
 
+User decision 2026-12-25: one exception to the following list. "Save a copy with marks as PDF annotations"
+writes a new, user-chosen file holding the source's bytes unchanged plus one incremental update with the
+local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never written; encrypted and repaired
+documents are refused.
+
 No PDF authoring, editing, flattening, redaction, embedded annotation creation, digital-signature
 verification, signing, form filling/submission, password retention, decrypted copies, attachment
 extraction, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
@@ -506,7 +511,8 @@ canonical point or oriented quads, optional text-order extraction profile/caret 
 quote/note, color. Quote/context used only for unambiguous recovery within identical digest if
 extraction algorithm changes; if unresolved, preserve mark visibly and do not silently relocate.
 Store geometry in canonical physical points, never view/device coords; cross-page marks contain
-bounded per-page segments. No mark writes into PDF. Existing document annotations are read-only and
+bounded per-page segments. No mark writes into the source PDF; a copy with the marks as annotations is the
+exception in §1.2. Existing document annotations are read-only and
 kept distinct from local marks.
 
 Single nonblocking writer lock; second instance read-only state mode if lock unavailable. Frozen save

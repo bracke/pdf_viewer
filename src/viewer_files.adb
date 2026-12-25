@@ -100,17 +100,37 @@ package body Viewer_Files is
    end Read;
 
    function Write (Path, Data : String; Replace : Boolean := False) return Boolean is
+      procedure Whole (Put : not null access procedure (Part : String); Ok : out Boolean) is
+      begin
+         Put (Data);
+         Ok := True;
+      end Whole;
+   begin
+      return Write_Parts (Path, Replace, Whole'Access);
+   end Write;
+
+   function Write_Parts
+     (Path : String; Replace : Boolean;
+      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean))
+      return Boolean
+   is
       function Publish return Boolean is
          Dir : constant String := Ada.Directories.Containing_Directory (Path);
          Temp : constant String := Dir & "/.pdf_viewer-" & Random_ID;
          FD : OS.File_Descriptor := Hostkit.Regular_Files.Create_New (Temp, 8#600#);
-         Written, Closed : Boolean;
+         Written : Boolean := True;
+         Filled, Closed : Boolean;
          Published : Boolean := False;
+         procedure Put (Data : String) is
+         begin
+            Written := Written and then OS.Write (FD, Data'Address, Data'Length) = Data'Length;
+         end Put;
       begin
          if FD = OS.Invalid_FD then
             return False;
          end if;
-         Written := OS.Write (FD, Data'Address, Data'Length) = Data'Length
+         Fill (Put'Access, Filled);
+         Written := Written and then Filled
            and then Hostkit.Durability.Sync_Descriptor (Integer (FD)) = Hostkit.Durability.Synced;
          OS.Close (FD, Closed);
          FD := OS.Invalid_FD;
@@ -138,5 +158,5 @@ package body Viewer_Files is
    exception
       when File_Error | Ada.Directories.Name_Error | Ada.Directories.Use_Error | Ada.IO_Exceptions.Device_Error =>
          return False;
-   end Write;
+   end Write_Parts;
 end Viewer_Files;

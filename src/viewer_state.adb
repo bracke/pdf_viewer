@@ -240,4 +240,6 @@ package body Viewer_State is
    function Export
      (Store : Files.Owner; Value : Snapshot; Source, Path : String;
       Markdown, Replace, Copy_Allowed : Boolean) return Outcome is separate;
+   function Target
+     (Store : Files.Owner; Source, Path, Extension : String; Replace : Boolean) return Outcome is separate;
 end Viewer_State;
