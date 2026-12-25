@@ -231,8 +231,8 @@ procedure Execute (Op : Command) is
       if Persistent then
          Exiting := True;
          if Can_Write and then Settings.Writable then
-            Settings.Width := Integer'Max (320, Integer'Min (16384, Width));
-            Settings.Height := Integer'Max (240, Integer'Min (16384, Height));
+            Settings.Width := Integer'Max (320, Integer'Min (16384, Window_Width));
+            Settings.Height := Integer'Max (240, Integer'Min (16384, Window_Height));
             Settings.Mode := Mode'Pos (Tab.Layout);
             Settings_Dirty := True;
          end if;

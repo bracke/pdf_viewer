@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Fixed a failed thumbnail or details request hiding the whole document, tile jobs
+  escaping the worker memory budget, Shift+Right at the end of a page clearing the
+  selection, a crash on ../ at a drive root, the window growing on HiDPI restarts
+  and repeated settings writes when no state slot is free.
+
 * Render saved mark colors and allow changing them with C in the mark list.
 * Defer file drops and native open events during dialogs. Preserve interrupted
   edits while resolving a background save error.

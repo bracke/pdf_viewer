@@ -19,7 +19,7 @@ package Viewer_Text is
    type Operation is (Find, Select_Range, Read_Aloud);
    --  Caret or canonical hit location.
    --  @field Page Physical page.
-   --  @field Position Caret, or zero for end of page.
+   --  @field Position Caret, or zero or past the text for end of page.
    --  @field Hit Resolve Point instead of Position.
    --  @field Point Canonical hit position.
    --  @field Distance Maximum hit distance.

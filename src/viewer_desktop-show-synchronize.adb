@@ -115,9 +115,15 @@ procedure Synchronize is
             States (Free) := (Data => V, others => <>);
             Send ((Kind => Restore, Slot => Free, Data => V, others => <>));
          end if;
+         --  Without a free slot this runs again on later ticks, so only a
+         --  change to the recent list may cause a settings write.
          if Can_Write and then Settings.Writable then
-            Viewer_Settings.Remember (Settings, To_String (T.Source));
-            Settings_Dirty := True;
+            declare
+               Changed : Boolean;
+            begin
+               Viewer_Settings.Remember (Settings, To_String (T.Source), Changed);
+               Settings_Dirty := Settings_Dirty or else Changed;
+            end;
          end if;
       end;
    end Attach_State;

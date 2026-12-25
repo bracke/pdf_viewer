@@ -9,10 +9,17 @@ with Tomllib.Serializers;
 
 package body Viewer_Settings is
    procedure Remember (Value : in out Config; Path : String) is
+      Ignored : Boolean;
+   begin
+      Remember (Value, Path, Ignored);
+   end Remember;
+
+   procedure Remember (Value : in out Config; Path : String; Changed : out Boolean) is
       Name : constant String := Ada.Directories.Full_Name (Path);
       Index : constant Natural := Value.Recent.Find_Index (Name);
    begin
-      if Name'Length > 4096 or else not Guikit.Utf8.Is_Valid (Name) then
+      Changed := False;
+      if Name'Length > 4096 or else not Guikit.Utf8.Is_Valid (Name) or else Index = 1 then
          return;
       elsif Index > 0 then
          Value.Recent.Delete (Index);
@@ -20,6 +27,7 @@ package body Viewer_Settings is
          Value.Recent.Delete_Last;
       end if;
       Value.Recent.Prepend (Name);
+      Changed := True;
    end Remember;
 
    Unknown_Schema : exception;

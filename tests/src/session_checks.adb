@@ -148,6 +148,40 @@ procedure Session_Checks is
       Drain;
       Assert (Inspect (App, Id).Pages = 0 and then Inspect (App, Id).Result /= Success, "empty file");
       Cleanup;
+      declare
+         W : Pdflib.Testing.Writer.Writer;
+         Missed : Natural := 0;
+         Code : Status;
+         procedure Missing (Version : Stamp; Page : Positive; Panel : Boolean) is
+         begin
+            Assert (Version.Id = Id and then Page = 2 and then not Panel, "sidebar failure reported");
+            Missed := Missed + 1;
+         end Missing;
+         Deadline : constant Time := Clock + Seconds (30);
+      begin
+         W.Header;
+         W.Object (1, "<< /Type /Catalog /Pages 2 0 R >>");
+         W.Object (2, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>");
+         W.Object (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>");
+         W.Object (4, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Contents 5 0 R >>");
+         W.Object (5, "<< /Length 4 /Filter /Unrecognized >>" & ASCII.LF & "stream" & ASCII.LF & "q Q" & ASCII.LF
+                   & "endstream");
+         W.Classic_Xref ("<< /Size 6 /Root 1 0 R >>");
+         Write (W.Text);
+         Open (App, Name.all, Id, Result);
+         Drain;
+         Assert (Inspect (App, Id).Result = Success and then Inspect (App, Id).Pages = 2, "two-page sample");
+         Preview (App, Id, 2, 32, Code);
+         Assert (Code = Success, "sidebar preview admitted");
+         while Pending (App) > 0 loop
+            Poll (App, Unavailable => Missing'Access);
+            Assert (Clock < Deadline, "bounded preview");
+            delay 0.001;
+         end loop;
+         Assert (Missed = 1, "broken page preview fails");
+         Assert (Inspect (App, Id).Result = Success, "tab result kept " & Inspect (App, Id).Result'Image);
+         Cleanup;
+      end;
       Write ("broken beyond repair");
       Open (App, Name.all, Id, Result);
       Drain;
@@ -241,6 +275,8 @@ procedure Session_Checks is
       Assert (Result = Success, "reserve full preview budget");
       Preview (App, First, 1, 32, Result);
       Assert (Result = Resource_Limit_Exceeded, "memory denied");
+      Request_Tile (App, First, (others => <>), Result);
+      Assert (Result = Resource_Limit_Exceeded, "tile counted against the budget");
       declare
          Deadline : constant Time := Clock + Seconds (10);
       begin

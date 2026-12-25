@@ -59,6 +59,14 @@ procedure Limit_Checks is
       end loop;
       Settings.Remember (Config, Dir & " 5");
       Assert (Config.Recent.Last_Index = 20 and then Settings.Save (Store, Config), "recent limit");
+      declare
+         Changed : Boolean;
+      begin
+         Settings.Remember (Config, Dir & " 5", Changed);
+         Assert (not Changed and then Config.Recent.Last_Index = 20, "repeat leaves the list unchanged");
+         Settings.Remember (Config, Dir & " 6", Changed);
+         Assert (Changed, "moved to the top");
+      end;
       Config.Bindings (1 .. 2) := [others => Settings.Search];
       Assert (not Settings.Save (Store, Config), "reject duplicate keys");
       Config.Bindings := [others => Settings.Unassigned];
@@ -125,7 +133,8 @@ begin
    Assert (Value.Code = Invalid_Argument, "empty query");
    Viewer_Text.Run (Doc, (Kind => Viewer_Text.Select_Range, First => (Position => 2, others => <>),
                     others => <>), True, Token'Unchecked_Access, Value);
-   Assert (Value.Code = Invalid_Argument, "invalid caret");
+   Assert (Value.Code = Success and then Value.First.Position = Value.Last.Position
+           and then Ada.Strings.Unbounded.Length (Value.Content) = 0, "caret past the end clamps to the end");
    Cancellation.Request (Token);
    Viewer_Text.Run (Doc, (Kind => Viewer_Text.Select_Range, others => <>), True, Token'Unchecked_Access, Value);
    Assert (Value.Code = Cancelled, "cancel extraction");
@@ -142,6 +151,13 @@ begin
            and then Viewer_Chooser.Resolve (Folder, "view.PDF") = Dir & "/view.PDF"
            and then Viewer_Chooser.Resolve (Folder, "") = ""
            and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
+   --  A root has no parent: Ada.Directories raises Use_Error for one.
+   Folder.Folder := To_Unbounded_String ("\\server\share\");
+   Assert (Viewer_Chooser.Resolve (Folder, "../") = "\\server\share\", "share has no parent");
+   Folder.Folder := To_Unbounded_String ("/");
+   Assert (Viewer_Chooser.Resolve (Folder, "../") = "/", "root has no parent");
+   Viewer_Chooser.Browse (Folder, "/");
+   Assert (not Folder.Names.Contains ("../"), "no parent entry at the root");
    D.Delete_Tree (Dir);
 exception
    when others =>  --  AQ: audited exception boundary. Stop workers and remove test data before propagating.

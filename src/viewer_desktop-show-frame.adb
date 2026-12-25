@@ -124,7 +124,8 @@ function Frame return GPU.Submission_Batch is
                Has_Page := Has_Page or else Code in Success | Incomplete_Rendering;
                if Code = Invalid_State and then not Tab.Failed then
                   Request_Tile (App, Tab.Id, Request, Code);
-                  if Code = Success then
+                  --  A full work budget frees up as running jobs finish.
+                  if Code = Success or else (Code = Resource_Limit_Exceeded and then Pending (App) > 0) then
                      Waiting := True;
                   else
                      Message := To_Unbounded_String (Text ("limit"));

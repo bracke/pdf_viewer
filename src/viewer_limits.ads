@@ -29,4 +29,12 @@ package Viewer_Limits with Pure, SPARK_Mode is
    --  @return Reservation in bytes.
    function Preview (Edge : Edge_Size) return Charge is (8 * Edge * Edge)
      with Post => Preview'Result / 8 = Edge * Edge;
+   --  Edge of one square render tile in pixels.
+   Tile_Edge : constant := 512;
+   --  Bound one tile job: its RGBA surface, and a display list when it compiles one.
+   --  @param Compiles True when the job builds a new display list.
+   --  @return Reservation in bytes.
+   function Tile (Compiles : Boolean) return Charge is
+     (4 * Tile_Edge * Tile_Edge + (if Compiles then 1_048_576 else 0))
+     with Post => Tile'Result >= 4 * Tile_Edge * Tile_Edge;
 end Viewer_Limits;

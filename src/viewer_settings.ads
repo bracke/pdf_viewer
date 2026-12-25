@@ -98,6 +98,11 @@ package Viewer_Settings is
    --  @param Value Preferences.
    --  @param Path User-opened file.
    procedure Remember (Value : in out Config; Path : String);
+   --  Insert or move a recent path to the top, and say whether that changed the list.
+   --  @param Value Preferences.
+   --  @param Path User-opened file.
+   --  @param Changed False when Path already headed the list or was not accepted.
+   procedure Remember (Value : in out Config; Path : String; Changed : out Boolean);
    --  Read compatible preferences or recover their backup.
    --  @param Store Viewer directory.
    --  @param Value Decoded preferences.

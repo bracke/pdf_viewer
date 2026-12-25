@@ -94,10 +94,10 @@ package body Viewer_Text is
                   C.Position := H.Position;
                   C.Hit := False;
                end;
-            elsif C.Position = 0 then
+            elsif C.Position = 0 or else C.Position > Data.Length + 1 then
+               --  Past the end is the end: a caret moved on from the last
+               --  character stays there rather than failing the selection.
                C.Position := Data.Length + 1;
-            elsif C.Position > Data.Length + 1 then
-               Code := Invalid_Argument;
             end if;
          end Resolve;
          procedure Check_Appearance is

@@ -12,11 +12,15 @@ package body Viewer_Chooser is
    function First (Value : Listing; Height : Positive) return Positive is
      (Integer'Max (1, Value.Selected - Integer'Max (0, (Height - 164) / 28)));
 
+   --  Whether Folder is a root ("/", "C:\", a share) and has no parent.
+   function Is_Root (Folder : String) return Boolean is
+     (Folder /= "" and then Hostkit.Path_Text.Root_Length (Folder) = Folder'Length);
+
    function Resolve (Value : Listing; Name : String) return String is
       Folder : constant String := To_String (Value.Folder);
    begin
       if Name = "../" then
-         return D.Containing_Directory (Folder);
+         return (if Is_Root (Folder) then Folder else D.Containing_Directory (Folder));
       elsif Folder = "" or else Name = "" or else Hostkit.Path_Text.Root_Length (Name) > 0 then
          return Name;
       end if;
@@ -63,7 +67,7 @@ package body Viewer_Chooser is
       Started := False;
       Sorting.Sort (Folders);
       Sorting.Sort (Files);
-      if Value.Folder /= "/" then
+      if not Is_Root (To_String (Value.Folder)) then
          Value.Names.Append ("../");
       end if;
       Value.Names.Append (Folders);

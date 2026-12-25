@@ -19,6 +19,10 @@ is
    Started, Watching, Presented, Verified, Done : Boolean := False;
    Width : Positive := 1024;
    Height : Positive := 768;
+   --  The window's size in screen coordinates, as W.Init takes it and the
+   --  settings keep it. Width and Height are the framebuffer's pixels.
+   Window_Width : Positive := 1024;
+   Window_Height : Positive := 768;
    Scale : Density := 1.0;
    Tabs : Views;
    Current : Positive := 1;
@@ -468,6 +472,8 @@ is
             Can_Write := Init.Locked;
             Width := Settings.Width;
             Height := Settings.Height;
+            Window_Width := Settings.Width;
+            Window_Height := Settings.Height;
             if not Can_Write then
                Message := To_Unbounded_String (Text ("read_only"));
             end if;

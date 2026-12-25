@@ -65,6 +65,9 @@ begin
          J.Content_Item := new Content;
          J.Content_Item.Key := Key;
       end if;
+      --  A cached tile allocates nothing; a new one owns its surface and,
+      --  without a reusable display list, the list it compiles.
+      J.Charge := Viewer_Limits.Tile (Compiles => not J.Reuse);
    end if;
    Submit (S, J, Result);
 exception

@@ -883,22 +883,30 @@ package body Viewer_Sessions is
          end Accept_Tile;
 
          procedure Accept_View is
+            Outcome : constant Pdflib.Status := J.Info.Result;
+            --  Thumbnails and the details panel belong to the sidebar. Their
+            --  failures reach Unavailable only, so one broken page never marks
+            --  the whole tab as failed.
+            Sidebar : constant Boolean := J.Tile = null and then (J.Full or else not J.Describing);
+
             procedure Deliver_Description is
             begin
-               if Info.Result = Success and then Geometry /= null then
+               if Outcome = Success and then Geometry /= null then
                   Geometry (J.Version, J.Descriptor);
                end if;
-               if Info.Result = Success and then J.Full and then Details /= null then
+               if Outcome = Success and then J.Full and then Details /= null then
                   Details (J.Version, J.Panel);
                end if;
             end Deliver_Description;
 
          begin
-            Info.Result := J.Info.Result;
-            Info.Diagnostic := J.Info.Diagnostic;
+            if not Sidebar then
+               Info.Result := Outcome;
+               Info.Diagnostic := J.Info.Diagnostic;
+            end if;
             Info.Repaired := Info.Repaired or else J.Info.Repaired;
             Info.Repairs := Info.Repairs or J.Info.Repairs;
-            if Info.Result /= Success and then J.Tile = null and then (J.Full or else not J.Describing) then
+            if Outcome /= Success and then Sidebar then
                if Unavailable /= null then
                   Unavailable (J.Version, J.Page, J.Full);
                end if;
@@ -908,7 +916,7 @@ package body Viewer_Sessions is
                Deliver_Description;
             elsif J.Tile /= null then
                Accept_Tile;
-            elsif Info.Result = Success and then Receive /= null then
+            elsif Outcome = Success and then Receive /= null then
                Receive (J.Version, J.Page, J.Image.Width, J.Image.Height, J.Image.Bytes);
             end if;
          end Accept_View;

@@ -201,6 +201,8 @@ begin
             Win.Dirty := True;
             Move_View (App, Tabs (Current).Id);
          end if;
+         Window_Width := Positive (X);
+         Window_Height := Integer'Max (1, Integer (Y));
          Scale := Long_Float'Max (Density'First, Long_Float'Min (Density'Last, Long_Float (FW) / Long_Float (X)));
       end;
    end if;
