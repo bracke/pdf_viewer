@@ -65,10 +65,10 @@ begin
          J.Content_Item := new Content;
          J.Content_Item.Key := Key;
       end if;
-      --  A cached tile allocates nothing; a new one owns its surface and,
-      --  without a reusable display list, the list it compiles.
-      J.Charge := Viewer_Limits.Tile (Compiles => not J.Reuse);
    end if;
+   --  Every delivery copies the tile on the frame thread; a new tile also owns
+   --  its raster and, without a reusable display list, the list it compiles.
+   J.Charge := Viewer_Limits.Tile (Cached => J.Cached, Compiles => not J.Cached and then not J.Reuse);
    Submit (S, J, Result);
 exception
    when Storage_Error =>

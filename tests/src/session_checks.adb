@@ -271,12 +271,17 @@ procedure Session_Checks is
       Preview (App, First, 1, 128, Result);
       Drain;
       Assert (Received = 1, "preview delivered " & Inspect (App, First).Result'Image);
+      Request_Tile (App, First, (others => <>), Result);
+      Drain;
+      Assert (Result = Success and then Resources (App).Resident_Tiles > 0, "tile cached");
       Preview (App, First, 1, 2048, Result);
       Assert (Result = Success, "reserve full preview budget");
       Preview (App, First, 1, 32, Result);
       Assert (Result = Resource_Limit_Exceeded, "memory denied");
       Request_Tile (App, First, (others => <>), Result);
-      Assert (Result = Resource_Limit_Exceeded, "tile counted against the budget");
+      Assert (Result = Resource_Limit_Exceeded, "cached tile delivery counted against the budget");
+      Request_Tile (App, First, (Factor => 2.0, others => <>), Result);
+      Assert (Result = Resource_Limit_Exceeded, "new tile counted against the budget");
       declare
          Deadline : constant Time := Clock + Seconds (10);
       begin
