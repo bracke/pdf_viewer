@@ -1,0 +1,98 @@
+separate (Viewer_Desktop.Show.Frame)
+procedure Draw_Sidebar is
+   Y : Natural := 114;
+   procedure User_Rows is
+   begin
+      if Row_Count = 0 then
+         Label (10, Y, Side - 14, Text (if Panel_Mode = Results and then Reader.Scanning then "searching"
+                                      else "empty_list"));
+      end if;
+      Tab.Row := Integer'Max (1, Integer'Min (Tab.Row, Row_Count));
+      for I in Integer'Max (1, Tab.Row - 4) .. Row_Count loop
+         exit when Y + 26 > Top + CH;
+         if I = Tab.Row then
+            Rect (4, Y - 2, Side - 8, 26, Selected_Item_Color);
+         end if;
+         if Panel_Mode = Marks then
+            declare
+               M : Local.Mark renames States (Tab.Slot).Data.Entries (I);
+            begin
+               Label (10, Y, Side - 14, Text (Ada.Characters.Handling.To_Lower (M.Kind'Image))
+                      & "  " & Color_Name (M.Color)
+                      & M.Page'Image & "  " & To_String (M.Body_Text) & "  " & To_String (M.Quote));
+            end;
+         else
+            Label (10, Y, Side - 14, Text ("page") & Reader.Hits (I).Span.Page'Image & "  "
+                   & To_String (Reader.Hits (I).Snippet));
+         end if;
+         Y := Y + 28;
+      end loop;
+   end User_Rows;
+
+   procedure Document_Rows is
+   begin
+      if Tab.Panel.Page /= Tab.Page then
+         Label (10, Y, Side - 14, Text ("loading"));
+         return;
+      end if;
+      if Row_Count = 0 then
+         Label (10, Y, Side - 14, Text ("empty_list"));
+      end if;
+      for I in Integer'Max (1, Tab.Row - 4) .. Row_Count loop
+         exit when Y + 26 > Top + CH;
+         declare
+            R : Viewer_Details.Row renames Tab.Panel.Entries (Source_Row (I));
+            X : constant Natural := 10 + 12 * Natural'Min (6, R.Level - 1);
+         begin
+            if I = Tab.Row then
+               Rect (4, Y - 2, Side - 8, 26, Selected_Item_Color);
+            end if;
+            Label (X, Y, Side - X - 4,
+                   (if R.Withheld then Text ("withheld") & "  " & To_String (R.Caption)
+                    elsif Length (R.Caption) > 0 then To_String (R.Caption)
+                    else Text (Ada.Characters.Handling.To_Lower (R.Category'Image))));
+            Y := Y + 28;
+         end;
+      end loop;
+   end Document_Rows;
+
+   procedure Preview_Rows is
+   begin
+      for I in Integer'Max (1, Tab.Page - 2) .. Info.Pages loop
+         exit when Y + 100 > Top + CH or else I - Integer'Max (1, Tab.Page - 2) >= Thumbs'Length;
+         declare
+            T : Thumb renames Thumbs (1 + I mod Thumbs'Length);
+         begin
+            if I = Tab.Page then
+               Rect (4, Y, Side - 8, 118, Selected_Item_Color);
+            end if;
+            if T.Version.Id = Tab.Id and then T.Version.Document = Info.Version.Document and then T.Page = I then
+               if T.Width = 0 then
+                  Label (8, Y, Side - 12, Text ("incomplete"));
+               else
+                  Images.Append (Image_Quad'(T.Bytes, T.Width, T.Height,
+                              ((if RTL then CW else 0) + (Side - T.Width) / 2, Y, T.Width, T.Height),
+                              ((if RTL then CW else 0), Top, Side, CH)));
+               end if;
+            elsif not Tab.Failed then
+               Preview (App, Tab.Id, I, 96, Status, Background => True);
+               Label (8, Y, Side - 12, Text (if Status = Success then "loading" else "limit"));
+            end if;
+            Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
+            Y := Y + 122;
+         end;
+      end loop;
+   end Preview_Rows;
+
+begin
+   Label (10, 82, Side - 14, Text (Section_Key) & "   F4");
+   if Info.Pages = 0 then
+      return;
+   elsif Panel_Mode in Marks | Results then
+      User_Rows;
+   elsif Panel_Mode /= Thumbnails then
+      Document_Rows;
+   else
+      Preview_Rows;
+   end if;
+end Draw_Sidebar;

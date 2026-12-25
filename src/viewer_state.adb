@@ -1,0 +1,243 @@
+with Ada.Calendar.Formatting;
+with Ada.Directories;
+with Ada.IO_Exceptions;
+with Ada.Strings.Fixed;
+with Guikit.Utf8;
+with Hostkit.Durability;
+with Hostkit.Fs;
+with Hostkit.Metadata;
+with Jsonlib.Documents; use Jsonlib.Documents;
+with Jsonlib.Errors;
+with Jsonlib.Parsers;
+with Jsonlib.Serializers;
+with Pdflib.Diagnostics;
+package body Viewer_State is
+   use Ada.Strings.Unbounded;
+   package Files renames Viewer_Files;
+   package FS renames Hostkit.Fs;
+   package Meta renames Hostkit.Metadata;
+   package Geo renames Pdflib.Geometry;
+   package Dirs renames Ada.Directories;
+   use type Meta.Entry_Identity, FS.Entry_Kind, Hostkit.Durability.Outcome;
+   Maximum : constant := 4_194_304;
+   Basis : constant String := "pdflib-canonical-v1";
+   Bad : exception;
+   function Initial (Info : Viewer_Sessions.Snapshot) return Snapshot is
+     ((Digest => Info.Digest, Pages => Info.Pages, Repair => Info.Repair_Mode,
+       Rebuilt => Info.Repairs (Pdflib.Diagnostics.Page_Tree_Rebuilt), Encrypted => Info.Security.Encrypted,
+       others => <>));
+   function Hex (S : String) return Boolean is (for all C of S => C in '0' .. '9' | 'a' .. 'f');
+   function Valid (P : Geo.Point) return Boolean is (P.X in -1.0E10 .. 1.0E10 and then P.Y in -1.0E10 .. 1.0E10);
+   function Valid_Date (Stamp : String) return Boolean is
+      package Time_Format renames Ada.Calendar.Formatting;
+   begin
+      return Time_Format.Image (Ada.Calendar.Time'(Time_Format.Value (Stamp))) = Stamp;
+   exception
+      when Constraint_Error | Ada.Calendar.Time_Error => return False;
+   end Valid_Date;
+
+   function Valid_Text (M : Mark; Protected_File : Boolean) return Boolean is
+     (Length (M.Label) <= 640 and then Length (M.Body_Text) <= 4096 and then Length (M.Quote) <= 512
+      and then Guikit.Utf8.Is_Valid (To_String (M.Body_Text))
+      and then Guikit.Utf8.Is_Valid (To_String (M.Quote))
+      and then Guikit.Utf8.Is_Valid (To_String (M.Label))
+      and then (not Protected_File or else (Length (M.Label) = 0 and then Length (M.Quote) = 0)));
+
+   function Valid_Mark (M : Mark; Value : Snapshot; Index : Positive) return Boolean is
+     (Hex (M.Id) and then M.Page <= Value.Pages and then Valid (M.Anchor)
+      and then Valid_Text (M, Value.Encrypted)
+      and then (M.Kind /= Highlight or else not M.Boxes.Is_Empty)
+      and then (for all J in 1 .. Index - 1 => M.Id /= Value.Entries (J).Id)
+      and then Valid_Date (M.Created) and then Valid_Date (M.Modified));
+
+   function Valid (Value : Snapshot) return Boolean is
+      Count : Natural := 0;
+   begin
+      if not Hex (Value.Digest) or else Value.Pages not in 1 .. 50_000 or else Value.Place.Page > Value.Pages
+        or else not Valid (Value.Place.Anchor) or else Value.Entries.Last_Index > 256
+      then
+         return False;
+      end if;
+      for I in 1 .. Value.Entries.Last_Index loop
+         declare
+            M : Mark renames Value.Entries (I);
+         begin
+            if not Valid_Mark (M, Value, I) then
+               return False;
+            end if;
+            Count := Count + M.Boxes.Last_Index;
+            if Count > 8192 then
+               return False;
+            end if;
+            for B of M.Boxes loop
+               if B.Page > Value.Pages or else (for some P of B.Box => not Valid (P)) then
+                  return False;
+               end if;
+            end loop;
+         end;
+      end loop;
+      return True;
+   end Valid;
+   function Put (Value : in out Snapshot; Item : Mark; Index : Natural := 0) return Boolean is
+      M : Mark := Item;
+      Old : Mark;
+   begin
+      if Index > Value.Entries.Last_Index or else (Index = 0 and then Value.Entries.Last_Index = 256) then
+         return False;
+      end if;
+      M.Modified := Ada.Calendar.Formatting.Image (Ada.Calendar.Clock);
+      if Value.Encrypted then
+         M.Quote := Null_Unbounded_String;
+         M.Label := Null_Unbounded_String;
+      end if;
+      if Index = 0 then
+         M.Created := M.Modified;
+         M.Id := Files.Random_ID;
+         Value.Entries.Append (M);
+      else
+         Old := Value.Entries (Index);
+         M.Id := Old.Id;
+         M.Created := Old.Created;
+         Value.Entries.Replace_Element (Index, M);
+      end if;
+      if not Valid (Value) then
+         if Index = 0 then
+            Value.Entries.Delete_Last;
+         else
+            Value.Entries.Replace_Element (Index, Old);
+         end if;
+         return False;
+      end if;
+      Value.Revision := Value.Revision + 1;
+      return True;
+   end Put;
+   procedure Remove (Value : in out Snapshot; Index : Positive) is
+   begin
+      if Index <= Value.Entries.Last_Index then
+         Value.Entries.Delete (Index);
+         Value.Revision := Value.Revision + 1;
+      end if;
+   end Remove;
+   procedure Acknowledge (Value : in out Snapshot; Revision : Natural) is
+   begin
+      if Revision in Value.Saved .. Value.Revision then
+         Value.Saved := Revision;
+      end if;
+   end Acknowledge;
+   function Encode (Value : Snapshot) return String is separate;
+   function Decode (Data : String; Value : in out Snapshot) return Outcome is separate;
+   function Name (Store : Files.Owner; Value : Snapshot) return String is
+   begin
+      if Files.Folder (Store) = "" or else not Hex (Value.Digest) then
+         raise Bad;
+      end if;
+      return Files.Folder (Store) & Value.Digest & ".json";
+   end Name;
+   function Restore (Path : String; Value : in out Snapshot) return Outcome is
+   begin
+      if FS.Entry_Is_Absent (Path) then
+         return Missing;
+      elsif FS.Is_Link (Path) then
+         return Refused;
+      end if;
+      return Decode (To_String (Files.Read (Path, Maximum)), Value);
+   exception
+      when Files.File_Error => return Failed;
+   end Restore;
+   function Load (Store : Files.Owner; Value : in out Snapshot) return Outcome is
+   begin
+      declare
+         Path : constant String := Name (Store, Value);
+         Code : constant Outcome := Restore (Path, Value);
+         Backup : Outcome;
+      begin
+         if Code in Missing | Damaged then
+            Backup := Restore (Path & ".bak", Value);
+            if Backup = Ready then
+               if Files.Writable (Store) and then not Files.Write (Path, Encode (Value), True) then
+                  return Failed;
+               end if;
+               return Recovered;
+            elsif Backup /= Missing then
+               return Backup;
+            end if;
+         end if;
+         return Code;
+      end;
+   exception
+      when Bad | Files.File_Error | Dirs.Name_Error | Dirs.Use_Error | Ada.IO_Exceptions.Device_Error => return Failed;
+   end Load;
+   function Room (Store : Files.Owner; Path : String; Bytes : Natural) return Boolean is
+      use type Dirs.File_Size;
+      Total : Dirs.File_Size := Dirs.File_Size (Bytes);
+      Count : Natural := 0;
+      procedure Measure (Entry_Info : Dirs.Directory_Entry_Type) is
+         P : constant String := Dirs.Full_Name (Entry_Info);
+      begin
+         Count := Count + 1;
+         if Count > 2048 or else FS.Is_Link (P) then
+            raise Bad;
+         elsif Dirs.Simple_Name (Entry_Info) /= Dirs.Simple_Name (Path) & ".bak" then
+            Total := Total + Dirs.Size (Entry_Info);
+         end if;
+      end Measure;
+   begin
+      Dirs.Search (Files.Folder (Store), "*", [Dirs.Ordinary_File => True, others => False], Measure'Access);
+      return Total <= 128 * 1024 * 1024;
+   end Room;
+   function Save (Store : Files.Owner; Value : Snapshot) return Outcome is
+      Old : Snapshot := Value;
+      Code : Outcome;
+      function Missing_Base (Path : String) return Boolean is
+        (Value.Saved /= 0 or else not FS.Entry_Is_Absent (Path & ".bak"));
+      function Already_Committed (Data : String) return Boolean is
+        (Old.Revision = Value.Revision and then Encode (Old) = Data);
+   begin
+      if not Files.Writable (Store) then
+         return Read_Only;
+      elsif not Valid (Value) then
+         return Refused;
+      end if;
+      declare
+         Path : constant String := Name (Store, Value);
+         Data : constant String := Encode (Value);
+      begin
+         if Data'Length > Maximum or else not Room (Store, Path, Data'Length) then
+            return Refused;
+         end if;
+         Code := Restore (Path, Old);
+         if Code not in Ready | Missing then
+            return Code;
+         elsif Code = Ready and then Old.Revision /= Value.Saved then
+            return (if Already_Committed (Data) then Ready else Conflict);
+         elsif Code = Missing and then Missing_Base (Path) then
+            return Conflict;
+         elsif Code = Ready and then not Files.Write (Path & ".bak", Encode (Old), True) then
+            return Failed;
+         end if;
+         return (if Files.Write (Path, Data, Code = Ready) then Ready else Failed);
+      end;
+   exception
+      when Bad | Files.File_Error | Dirs.Name_Error | Dirs.Use_Error | Ada.IO_Exceptions.Device_Error => return Failed;
+   end Save;
+   function Delete (Store : Files.Owner; Value : Snapshot) return Outcome is
+   begin
+      if not Files.Writable (Store) then
+         return Read_Only;
+      end if;
+      declare
+         Path : constant String := Name (Store, Value);
+         function Clear (P : String) return Boolean is
+           (FS.Entry_Is_Absent (P) or else (not FS.Is_Link (P) and then FS.Delete_File (P)));
+      begin
+         return (if Clear (Path & ".bak") and then Clear (Path)
+                 and then Hostkit.Durability.Sync_Directory (Files.Folder (Store)) /= Hostkit.Durability.Failed
+                 then Ready else Failed);
+      end;
+   exception
+      when Bad | Files.File_Error | Dirs.Name_Error | Dirs.Use_Error | Ada.IO_Exceptions.Device_Error => return Failed;
+   end Delete;
+   function Export
+     (Store : Files.Owner; Value : Snapshot; Source, Path : String;
+      Markdown, Replace, Copy_Allowed : Boolean) return Outcome is separate;
+end Viewer_State;

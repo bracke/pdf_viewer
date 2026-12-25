@@ -1,0 +1,116 @@
+separate (Viewer_State)
+function Decode (Data : String; Value : in out Snapshot) return Outcome is
+   D : Document;
+   Error : Jsonlib.Errors.Error_Info;
+   Root, List : Node;
+   V : Snapshot := Value;
+   Count : Natural := 0;
+   function Member (Obj : Node; Key : String; Kind : Value_Kind) return Node is
+      N : constant Node := D.Member (Obj, Key);
+   begin
+      if not Is_Present (N) or else D.Kind (N) /= Kind then
+         raise Bad;
+      end if;
+      return N;
+   end Member;
+   function Number (Obj : Node; Key : String) return Natural is
+     (Natural (D.As_Integer (Member (Obj, Key, Integer_Value))));
+   function Text (Obj : Node; Key : String) return String is (D.As_String (Member (Obj, Key, String_Value)));
+   function Flag (Key : String) return Boolean is (D.As_Boolean (Member (Root, Key, Boolean_Value)));
+   function Real (N : Node) return Long_Float is
+   begin
+      if not Is_Present (N) or else D.Kind (N) not in Integer_Value | Float_Value then
+         raise Bad;
+      end if;
+      return D.As_Float (N);
+   end Real;
+   function Anchor (Obj : Node) return Geo.Point is (Real (D.Member (Obj, "x")), Real (D.Member (Obj, "y")));
+   procedure Read_Boxes (Boxes : Node; M : in out Mark) is
+   begin
+      Count := Count + D.Length (Boxes);
+      if Count > 8192 then
+         raise Bad;
+      end if;
+      for J in 1 .. D.Length (Boxes) loop
+         declare
+            Q : constant Node := D.Element (Boxes, J);
+            B : Viewer_Text.Region;
+         begin
+            if D.Kind (Q) /= Array_Value or else D.Length (Q) /= 9 or else D.Kind (D.Element (Q, 1)) /= Integer_Value
+            then
+               raise Bad;
+            end if;
+            B.Page := Positive (D.As_Integer (D.Element (Q, 1)));
+            for K in 1 .. 4 loop
+               B.Box (K) := (Real (D.Element (Q, 2 * K)), Real (D.Element (Q, 2 * K + 1)));
+            end loop;
+            M.Boxes.Append (B);
+         end;
+      end loop;
+   end Read_Boxes;
+
+   procedure Read_Mark (Obj : Node) is
+      M : Mark;
+   begin
+      M.Id := Text (Obj, "id");
+      M.Created := Text (Obj, "created");
+      M.Modified := Text (Obj, "modified");
+      M.Kind := Mark_Kind'Value (Text (Obj, "kind"));
+      M.Anchor := Anchor (Obj);
+      M.Page := Number (Obj, "page");
+      M.Color := Number (Obj, "color");
+      M.Body_Text := To_Unbounded_String (Text (Obj, "note"));
+      if not V.Encrypted then
+         M.Label := To_Unbounded_String (Text (Obj, "label"));
+         M.Quote := To_Unbounded_String (Text (Obj, "quote"));
+      elsif Is_Present (D.Member (Obj, "quote")) or else Is_Present (D.Member (Obj, "label")) then
+         raise Bad;
+      end if;
+      Read_Boxes (Member (Obj, "quads", Array_Value), M);
+      V.Entries.Append (M);
+   end Read_Mark;
+
+   function Read_Rotation return Viewer_Layout.Rotation is
+      Turn : constant Natural := Number (Root, "rotation");
+   begin
+      if Turn not in Viewer_Layout.Rotation then
+         raise Bad;
+      end if;
+      return Turn;
+   end Read_Rotation;
+begin
+   Jsonlib.Parsers.Parse (Data, D, Error, (Max_Depth => 8, Max_Length => Maximum, others => <>));
+   if Jsonlib.Errors.Failed (Error) or else D.Kind (D.Root) /= Object_Value then
+      return Damaged;
+   end if;
+   Root := D.Root;
+   if Number (Root, "schema") /= 1 or else Text (Root, "fingerprint") /= V.Digest
+     or else Text (Root, "basis") /= Basis or else Number (Root, "pages") /= V.Pages
+     or else Flag ("repair") /= V.Repair or else Flag ("rebuilt") /= V.Rebuilt
+     or else Flag ("encrypted") /= V.Encrypted
+   then
+      return Incompatible;
+   end if;
+   V.Revision := Number (Root, "revision");
+   if V.Revision > Natural'Last - 1_000_000 then
+      return Damaged;
+   end if;
+   V.Saved := V.Revision;
+   V.Place := (Page => Number (Root, "page"), Anchor => Anchor (Root), Factor => Real (D.Member (Root, "zoom")),
+               Turn => Read_Rotation, Mode => Number (Root, "mode"), Fit => Number (Root, "fit"));
+   List := Member (Root, "marks", Array_Value);
+   if D.Length (List) > 256 then
+      return Damaged;
+   end if;
+   V.Entries.Clear;
+   for I in 1 .. D.Length (List) loop
+      Read_Mark (D.Element (List, I));
+   end loop;
+   if not Valid (V) then
+      return Damaged;
+   end if;
+   Value := V;
+   return Ready;
+exception
+   when Bad | Kind_Error | Constraint_Error => return Damaged;
+end Decode;

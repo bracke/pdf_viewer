@@ -1,0 +1,67 @@
+separate (Viewer_Desktop.Show)
+procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
+   T : View renames Tabs (Current);
+   procedure Pick_Item (A : Binding) is
+   begin
+      if Dialog in Mark_List | Recent_List | Bind_Keys then
+         Mark_Index := A.Index;
+      elsif Choosing then
+         Folder.Selected := A.Index;
+      else
+         Pick_Row (A.Index, Kind = A11y.Hosts.Activate_Request or else Panel_Mode = Thumbnails);
+         return;
+      end if;
+      if Kind = A11y.Hosts.Activate_Request and then Dialog /= Bind_Keys then
+         Handle ((Key => K.Enter, others => <>));
+      end if;
+   end Pick_Item;
+   procedure Apply (A : Binding) is
+   begin
+      case A.Kind is
+         when Invoke =>
+            if Kind = A11y.Hosts.Activate_Request then
+               Palette := False;
+               Execute (Command'Val (A.Index));
+            end if;
+         when Switch_Tab =>
+            if Tabs (A.Index).Id /= 0 then
+               Select_Tab (A.Index);
+            end if;
+         when Open_Link =>
+            if Kind = A11y.Hosts.Activate_Request and then T.Panel.Page = T.Page
+              and then A.Index <= T.Panel.Entries.Last_Index
+            then
+               Follow (T.Panel.Entries (A.Index).Target);
+            end if;
+         when Pick =>
+            Pick_Item (A);
+         when Read_Document =>
+            if Kind = A11y.Hosts.Select_Request then
+               Execute (Select_Page);
+            end if;
+         when Passive => null;
+      end case;
+   end Apply;
+begin
+   if Queued or else Writing_Action or else Closing or else Exiting then
+      return;
+   end if;
+   if Published_Tab /= T.Id or else Index not in 1 .. Tree.Last_Index or else not Tree (Index).Enabled then
+      return;
+   end if;
+   declare
+      A : constant Binding := Actions (Index);
+   begin
+      --  An activation can replace the entire tree. Never transfer its
+      --  numeric node index to the next dialog or tab.
+      Access_Focus := (if Kind = A11y.Hosts.Focus_Request then Index else 0);
+      Win.Dirty := True;
+      if Kind = A11y.Hosts.Focus_Request then
+         if A.Kind = Invoke and then Palette then
+            Highlight := Command'Val (A.Index);
+         end if;
+         return;
+      end if;
+      Apply (A);
+   end;
+end Dispatch;

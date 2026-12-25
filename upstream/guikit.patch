@@ -1,0 +1,700 @@
+From d644c800e1545897e260d84608b50b3b84ec80c9 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Fri, 25 Dec 2026 00:01:56 +0100
+Subject: [PATCH] Add clipped RGBA quads, headless Vulkan presentation and
+ accessibility roles
+
+---
+ README.md                                     |  31 +++++
+ src/guikit-accessibility.adb                  |   5 +-
+ src/guikit-draw.ads                           |  25 +++-
+ ...lkan-build_submission-build_icon_atlas.adb |   7 +
+ src/guikit-vulkan-build_submission.adb        |  94 +++++++++++++-
+ src/guikit-vulkan-initialize.adb              |  10 +-
+ src/guikit-vulkan-present.adb                 |   8 +-
+ src/guikit-vulkan-shutdown.adb                |   1 +
+ src/guikit-vulkan-upload_icon_atlas.adb       |   3 +
+ src/guikit-vulkan.adb                         |  58 ++++++++-
+ src/guikit-vulkan.ads                         |  31 ++++-
+ .../tests/src/guikit_suite-accessibility.adb  |   3 +
+ tests/tests/src/guikit_suite-images.adb       | 120 ++++++++++++++++++
+ tests/tests/src/guikit_suite-images.ads       |   9 ++
+ tests/tests/src/guikit_suite.adb              |   2 +
+ 15 files changed, 391 insertions(+), 16 deletions(-)
+ create mode 100644 tests/tests/src/guikit_suite-images.adb
+ create mode 100644 tests/tests/src/guikit_suite-images.ads
+
+diff --git a/README.md b/README.md
+index 2223744..02d4510 100644
+--- a/README.md
++++ b/README.md
+@@ -172,3 +172,34 @@ Vulkan/GLFW crates resolve from the Alire index.
+ ## License
+ 
+ MIT OR Apache-2.0 WITH LLVM-exception.
++
++### Clipped image quads
++
++Pass `Guikit.Draw.Image_Quad_Vectors.Vector` as Images to Vulkan.Build_Submission.
++Each source is shared immutable top-down straight RGBA8, up to 2048 by 2048.
++Destination and Clip are half-open framebuffer rectangles. Signed origins allow
++offscreen panning. A zero clip draws nothing. Images draw above body rectangles
++and triangles, behind controls, glyphs and overlays. Keep the same Shared_Bytes
++object when only placement changes. The atlas signature excludes the destination
++and clip, so panning with the same set of images reuses the upload.
++
++The exact-image path uses the bounded icon texture, nearest sampling and the
++existing in-flight fence before texture replacement. The 32 MiB atlas limit
++includes shelf padding and ordinary icons. Staging is bounded separately to
++32 MiB. Check the returned Images field. No_Images includes wholly clipped
++frames. Image_Ready means that all visible quads fit at full source resolution.
++Invalid_Image and Image_Budget_Exceeded return an empty submission. Reduce the
++visible working set after exhaustion. An upload failure on a frame requiring
++images fails presentation. Ordinary icon-only frames retain their fallback.
++
++Accessibility nodes can identify document containers, links and images with
++Role_Document, Role_Link and Role_Image. Use ordered Role_Static_Text children
++for reading content and a meaningful alternative for an image.
++
++For display-independent tests on drivers offering VK_EXT_headless_surface,
++Initialize_Headless creates a device, surface and swapchain without GLFW. Use
++Set_Readback_Enabled, Present_Frame, Settle_Readback and Readback_Pixel to
++check the rendered pixels. Atlas_Transfer_Count counts staging operations
++for the image and icon texture during the device lifetime. Shutdown releases
++the surface and resets the count. Window creation and input still require
++separate testing.
+diff --git a/src/guikit-accessibility.adb b/src/guikit-accessibility.adb
+index e4a8c41..61c234d 100644
+--- a/src/guikit-accessibility.adb
++++ b/src/guikit-accessibility.adb
+@@ -27,6 +27,9 @@ package body Guikit.Accessibility is
+          when Guikit.Draw.Role_Static_Text   => A11y.Roles.Static_Text,
+          when Guikit.Draw.Role_Text_Area     => A11y.Roles.Text_Field,
+          when Guikit.Draw.Role_Progress_Bar  => A11y.Roles.Progress_Bar,
++         when Guikit.Draw.Role_Document      => A11y.Roles.Document,
++         when Guikit.Draw.Role_Link          => A11y.Roles.Link,
++         when Guikit.Draw.Role_Image         => A11y.Roles.Image,
+          when Guikit.Draw.Role_Combo_Box     => A11y.Roles.Combo_Box);
+ 
+    function States_Of (Node : Guikit.Draw.Accessibility_Node) return A11y.States.State_Set is
+@@ -73,7 +76,7 @@ package body Guikit.Accessibility is
+    function Holds_No_Nodes (Role : Guikit.Draw.Accessibility_Role) return Boolean is
+      (Role in Guikit.Draw.Role_Text_Input | Guikit.Draw.Role_Text_Area | Guikit.Draw.Role_Static_Text
+             | Guikit.Draw.Role_Status | Guikit.Draw.Role_Heading | Guikit.Draw.Role_Progress_Bar
+-            | Guikit.Draw.Role_Combo_Box);
++            | Guikit.Draw.Role_Combo_Box | Guikit.Draw.Role_Link | Guikit.Draw.Role_Image);
+ 
+    function Tree_Of (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) return A11y.Hosts.Tree is
+       Flat   : A11y.Hosts.Node_Vectors.Vector;
+diff --git a/src/guikit-draw.ads b/src/guikit-draw.ads
+index 9caf29a..38c8548 100644
+--- a/src/guikit-draw.ads
++++ b/src/guikit-draw.ads
+@@ -281,6 +281,26 @@ package Guikit.Draw is
+       Theme : Theme_Kind := Theme_Dark)
+       return Icon_Rgb;
+ 
++   --  A half-open rectangle in framebuffer pixels. An image may extend
++   --  outside the framebuffer on any side. An empty clip draws nothing.
++   type Image_Rectangle is record
++      X, Y          : Integer := 0;
++      Width, Height : Natural := 0;
++   end record;
++
++   --  Immutable, tightly packed top-down RGBA8 with straight alpha. The
++   --  full image maps to Destination. Clip and framebuffer bounds trim
++   --  that mapping without changing its scale. Reuse Pixels when moving
++   --  an image to retain its upload identity.
++   type Image_Quad is record
++      Pixels        : Guikit.Shared_Bytes.Bytes;
++      Width, Height : Positive;
++      Destination   : Image_Rectangle;
++      Clip          : Image_Rectangle;
++   end record;
++
++   package Image_Quad_Vectors is new Ada.Containers.Vectors (Positive, Image_Quad);
++
+    type Icon_Command is record
+       X          : Natural := 0;
+       Y          : Natural := 0;
+@@ -344,7 +364,10 @@ package Guikit.Draw is
+       Role_Static_Text,
+       Role_Text_Area,
+       Role_Progress_Bar,
+-      Role_Combo_Box);
++      Role_Combo_Box,
++      Role_Document,
++      Role_Link,
++      Role_Image);
+ 
+    --  A region a frame shows, for the screen reader: its role, its rectangle
+    --  in framebuffer pixels, its name and description, and its state.
+diff --git a/src/guikit-vulkan-build_submission-build_icon_atlas.adb b/src/guikit-vulkan-build_submission-build_icon_atlas.adb
+index f6d5a2d..2fb7029 100644
+--- a/src/guikit-vulkan-build_submission-build_icon_atlas.adb
++++ b/src/guikit-vulkan-build_submission-build_icon_atlas.adb
+@@ -335,6 +335,10 @@ procedure Build_Icon_Atlas is
+    begin
+       loop
+          Layout_Tiles (Cap, Atlas_W, Atlas_H, Fits);
++         --  Never shrink a frame carrying exact image tiles.
++         if not Fits and then not Visible.Is_Empty then
++            return;
++         end if;
+          exit when Fits or else Cap <= Tile_Size;
+          Cap := Natural'Max (Tile_Size, (Cap * 3) / 4);
+       end loop;
+@@ -440,6 +444,9 @@ begin
+    end if;
+ 
+    Size_Atlas;
++   if not Result.Icon_Atlas_Dirty then
++      return;
++   end if;
+ 
+    --  The same atlas as the last one built is not rebuilt (no parsing, no
+    --  copying pictures in), and a renderer that has it uploads nothing.
+diff --git a/src/guikit-vulkan-build_submission.adb b/src/guikit-vulkan-build_submission.adb
+index 7428d75..f32c8fd 100644
+--- a/src/guikit-vulkan-build_submission.adb
++++ b/src/guikit-vulkan-build_submission.adb
+@@ -6,7 +6,8 @@ function Build_Submission
+    Overlay_Rectangles : Guikit.Draw.Rectangle_Command_Vectors.Vector;
+    Layout             : Guikit.Draw.Layout_Metrics;
+    Theme              : Guikit.Draw.Theme_Kind;
+-   Text               : Guikit.Draw.Text_Render_Result)
++   Text               : Guikit.Draw.Text_Render_Result;
++   Images             : Guikit.Draw.Image_Quad_Vectors.Vector := Guikit.Draw.Image_Quad_Vectors.Empty_Vector)
+    return Submission_Batch
+ is
+    --  A glyph's texture coordinates from its pixel rectangle and the atlas
+@@ -133,11 +134,58 @@ is
+             Texture  => Texture_None));
+    end Append_Triangle;
+ 
+-   --  The icons to draw, plus the colour glyphs the text layer could not draw
+-   --  as glyphs. An emoji is a picture, so it arrives here rather than in the
+-   --  glyph quads, and from this point on it is an icon like any other.
+-   All_Icons : constant Guikit.Draw.Icon_Command_Vectors.Vector :=
+-     (if Text.Colour_Icons.Is_Empty then Icons else Icons & Text.Colour_Icons);
++   --  The visible image tiles precede ordinary icons. Texture placement
++   --  depends on pixel identity and extent alone, independent of clipping.
++   All_Icons : Guikit.Draw.Icon_Command_Vectors.Vector;
++   subtype Wide is Long_Long_Integer;
++   type Mapping is record
++      Left, Top, Right, Bottom : Wide;
++      Target : Guikit.Draw.Image_Rectangle;
++   end record;
++   package Mappings is new Ada.Containers.Vectors (Positive, Mapping);
++   Visible : Mappings.Vector;
++
++   procedure Prepare_Images is
++      Bytes : Natural := 0;
++   begin
++      for Image of Images loop
++         declare
++            D : Guikit.Draw.Image_Rectangle renames Image.Destination;
++            C : Guikit.Draw.Image_Rectangle renames Image.Clip;
++            L : constant Wide := Wide'Max (0, Wide'Max (Wide (D.X), Wide (C.X)));
++            T : constant Wide := Wide'Max (0, Wide'Max (Wide (D.Y), Wide (C.Y)));
++            R : constant Wide := Wide'Min (Wide (Layout.Width), Wide'Min
++              (Wide (D.X) + Wide (D.Width), Wide (C.X) + Wide (C.Width)));
++            B : constant Wide := Wide'Min (Wide (Layout.Height), Wide'Min
++              (Wide (D.Y) + Wide (D.Height), Wide (C.Y) + Wide (C.Height)));
++         begin
++            if Image.Width > Max_Overlay_Tile or else Image.Height > Max_Overlay_Tile
++              or else Image.Pixels.Length /= Image.Width * Image.Height * 4
++            then
++               Result.Images := Invalid_Image;
++               return;
++            elsif L < R and then T < B then
++               if Visible.Last_Index >= Max_Icon_Atlas_Tiles
++                 or else Image.Pixels.Length > Max_Icon_Atlas_Bytes - Bytes
++               then
++                  Result.Images := Image_Budget_Exceeded;
++                  return;
++               end if;
++               Bytes := Bytes + Image.Pixels.Length;
++               Visible.Append (Mapping'(L, T, R, B, D));
++               All_Icons.Append
++                 (Guikit.Draw.Icon_Command'
++                    (Size => Image.Width, Thumbnail_Width => Image.Width, Thumbnail_Height => Image.Height,
++                     Thumbnail_Pixels => Image.Pixels, others => <>));
++            end if;
++         end;
++      end loop;
++      if not Visible.Is_Empty then
++         Result.Images := Image_Ready;
++      end if;
++      All_Icons.Append (Icons);
++      All_Icons.Append (Text.Colour_Icons);
++   end Prepare_Images;
+ 
+    --  Atlas tile placement, filled by Build_Icon_Atlas and read by the main
+    --  and overlay icon vertex passes. Indexed by tile, not by icon: icons
+@@ -233,6 +281,25 @@ is
+       end loop;
+    end Emit_Triangles;
+ 
++   procedure Emit_Image (Index : Positive; Tile : Icon_Tile_Rect) is
++      M : constant Mapping := Visible.Element (Index);
++      D : Guikit.Draw.Image_Rectangle renames M.Target;
++      function U (X : Wide) return Float is
++        (Float ((Long_Float (Tile.X) + Long_Float (X - Wide (D.X)) * Long_Float (Tile.W) / Long_Float (D.Width))
++                / Long_Float (Result.Icon_Atlas_Width)));
++      function V (Y : Wide) return Float is
++        (Float ((Long_Float (Tile.Y) + Long_Float (Y - Wide (D.Y)) * Long_Float (Tile.H) / Long_Float (D.Height))
++                / Long_Float (Result.Icon_Atlas_Height)));
++   begin
++      if Natural (Result.Vertices.Length) > Max_Batch_Vertices - 6 then
++         Result.Images := Image_Budget_Exceeded;
++         return;
++      end if;
++      Append_Quad
++        (Float (M.Left), Float (M.Top), Float (M.Right - M.Left), Float (M.Bottom - M.Top),
++         U (M.Left), V (M.Top), U (M.Right), V (M.Bottom), Guikit.Draw.Icon_Document_Color, True, Texture_Icon_Atlas);
++   end Emit_Image;
++
+    --  One atlas icon as a quad textured with its tile; Atlas_Icon is its
+    --  1-based place among the atlas icons, which picks the tile.
+    procedure Emit_Atlas_Icon
+@@ -255,7 +322,10 @@ is
+          else Icon.Clip_Bottom - Icon.Y);
+       Kept    : constant Float := (if Full_H = 0 then 0.0 else Float (Draw_H) / Float (Full_H));
+    begin
+-      if Draw_H = 0 then
++      if Atlas_Icon <= Visible.Last_Index then
++         Emit_Image (Atlas_Icon, Tile);
++         return;
++      elsif Draw_H = 0 then
+          return;
+       end if;
+       Append_Quad
+@@ -356,13 +426,23 @@ is
+       end loop;
+    end Emit_Glyphs;
+ begin
++   Prepare_Images;
++   if Result.Images in Invalid_Image | Image_Budget_Exceeded then
++      return (Images => Result.Images, others => <>);
++   end if;
+    Describe_Textures;
++   if not Visible.Is_Empty and then not Result.Icon_Atlas_Dirty then
++      return (Images => Image_Budget_Exceeded, others => <>);
++   end if;
+ 
+    --  The main layer, back to front: rectangles, triangles, icons, glyphs.
+    Emit_Rectangles (Rectangles, Result.Rectangle_Vertex_Count);
+    Emit_Triangles;
+    if Result.Icon_Atlas_Dirty then
+       Emit_Main_Icons;
++      if Result.Images = Image_Budget_Exceeded then
++         return (Images => Image_Budget_Exceeded, others => <>);
++      end if;
+    end if;
+ 
+    --  Glyphs only when the text was built: a failed build's glyphs index
+diff --git a/src/guikit-vulkan-initialize.adb b/src/guikit-vulkan-initialize.adb
+index c83034a..8457350 100644
+--- a/src/guikit-vulkan-initialize.adb
++++ b/src/guikit-vulkan-initialize.adb
+@@ -1,11 +1,15 @@
+ separate (Guikit.Vulkan)
+ function Initialize
+-  (Renderer : in out Vulkan_Renderer)
++  (Renderer : in out Vulkan_Renderer; Headless : Boolean)
+    return Vulkan_Status
+ is
+-   Extension_Count : Interfaces.Unsigned_32 := 0;
++   Surface_Name : aliased Interfaces.C.char_array := Interfaces.C.To_C ("VK_KHR_surface");
++   Headless_Name : aliased Interfaces.C.char_array := Interfaces.C.To_C ("VK_EXT_headless_surface");
++   Offscreen : aliased Address_Array (1 .. 2) :=
++     [Surface_Name (0)'Address, Headless_Name (0)'Address];
++   Extension_Count : Interfaces.Unsigned_32 := (if Headless then 2 else 0);
+    Extension_Names : constant System.Address :=
+-     Glfw.Windows.Vulkan.Required_Instance_Extensions (Extension_Count);
++     (if Headless then Offscreen'Address else Glfw.Windows.Vulkan.Required_Instance_Extensions (Extension_Count));
+ 
+    Instance_Handle : aliased Vk.Instance_T := System.Null_Address;
+    Instance_Result : Vk.Result_T;
+diff --git a/src/guikit-vulkan-present.adb b/src/guikit-vulkan-present.adb
+index af8b569..b5fbd15 100644
+--- a/src/guikit-vulkan-present.adb
++++ b/src/guikit-vulkan-present.adb
+@@ -49,7 +49,9 @@ is
+    --  (skipped, or the swapchain is to be made again at the batch's size).
+    function Ready_To_Draw return Boolean is
+    begin
+-      if not Renderer.Device_Live or else not Renderer.Surface_Live then
++      if Batch.Images in Invalid_Image | Image_Budget_Exceeded then
++         Renderer.Last_Status := Vulkan_Atlas_Texture_Create_Failed;
++      elsif not Renderer.Device_Live or else not Renderer.Surface_Live then
+          Renderer.Last_Status := Vulkan_Present_Skipped;
+       elsif not Renderer.Swapchain_Configured
+         or else not Renderer.Swapchain_Live
+@@ -109,6 +111,10 @@ is
+       --  changed, not only when text shares the frame.
+       Renderer.Icon_Atlas_Failed :=
+         Batch.Icon_Atlas_Dirty and then not Upload_Icon_Atlas (Renderer, Batch);
++      if Renderer.Icon_Atlas_Failed and then Batch.Images = Image_Ready then
++         Renderer.Last_Status := Vulkan_Atlas_Texture_Create_Failed;
++         return False;
++      end if;
+ 
+       --  Icons are drawn only from the atlas this frame uploaded or kept:
+       --  not after a failed upload (a texture left from an earlier frame
+diff --git a/src/guikit-vulkan-shutdown.adb b/src/guikit-vulkan-shutdown.adb
+index 7fa9129..2c97df6 100644
+--- a/src/guikit-vulkan-shutdown.adb
++++ b/src/guikit-vulkan-shutdown.adb
+@@ -22,6 +22,7 @@ begin
+    Renderer.Pending_Width_Value := 0;
+    Renderer.Pending_Height_Value := 0;
+    Renderer.Presented_Frames := 0;
++   Renderer.Atlas_Transfers := 0;
+    Renderer.Skipped_Frames := 0;
+    Renderer.Failed_Frames := 0;
+    Renderer.Last_Vertex_Count := 0;
+diff --git a/src/guikit-vulkan-upload_icon_atlas.adb b/src/guikit-vulkan-upload_icon_atlas.adb
+index 3d3e8fe..850cdfc 100644
+--- a/src/guikit-vulkan-upload_icon_atlas.adb
++++ b/src/guikit-vulkan-upload_icon_atlas.adb
+@@ -45,6 +45,9 @@ begin
+       return False;
+    end if;
+ 
++   if Renderer.Atlas_Transfers < Natural'Last then
++      Renderer.Atlas_Transfers := Renderer.Atlas_Transfers + 1;
++   end if;
+    Renderer.Uploaded_Icon_Signature := Batch.Icon_Atlas_Signature;
+    return True;
+ exception
+diff --git a/src/guikit-vulkan.adb b/src/guikit-vulkan.adb
+index ffb92d8..b0beedf 100644
+--- a/src/guikit-vulkan.adb
++++ b/src/guikit-vulkan.adb
+@@ -1,3 +1,4 @@
++with Ada.Unchecked_Conversion;
+ with Guikit.Errors;
+ with Ada.Containers.Hashed_Maps;
+ with Ada.Numerics.Elementary_Functions;
+@@ -1010,10 +1011,62 @@ package body Guikit.Vulkan is
+    end Offers_Extension;
+ 
+    function Initialize
+-     (Renderer : in out Vulkan_Renderer)
++     (Renderer : in out Vulkan_Renderer; Headless : Boolean)
+       return Vulkan_Status
+    is separate;
+ 
++   function Initialize (Renderer : in out Vulkan_Renderer) return Vulkan_Status is
++     (Initialize (Renderer, Headless => False));
++
++   function Atlas_Transfer_Count (Renderer : Vulkan_Renderer) return Natural is (Renderer.Atlas_Transfers);
++
++   function Initialize_Headless
++     (Renderer : in out Vulkan_Renderer; Width, Height : Positive) return Vulkan_Status
++   is
++      --  An optional extension entry point belongs to its enabled instance.
++      type Create_Function is access function
++        (Instance, Info, Allocator, Surface : System.Address) return Vk.Result_T with Convention => C;
++      function Resolve is new Ada.Unchecked_Conversion (System.Address, Create_Function);
++      Name : aliased Interfaces.C.char_array := Interfaces.C.To_C ("vkCreateHeadlessSurfaceEXT");
++      Create : Create_Function;
++      Info : aliased Vk.Headless_Surface_Create_Info_EXT_T :=
++        (s_Type => 1_000_256_000, p_Next => System.Null_Address, flags => 0);
++      Surface : aliased Vk.Surface_KHR_T := System.Null_Address;
++      Status : Vulkan_Status;
++   begin
++      Shutdown (Renderer);
++      if not Offers_Extension (System.Null_Address, "VK_EXT_headless_surface") then
++         Renderer.Last_Status := Vulkan_Surface_Unsupported;
++         return Renderer.Last_Status;
++      end if;
++      Status := Initialize (Renderer, Headless => True);
++      if Status /= Vulkan_Ready then
++         return Status;
++      end if;
++      Create := Resolve (Vk.Get_Instance_Proc_Addr (Renderer.Instance, Name (0)'Address));
++      if Create = null
++        or else Create (Renderer.Instance, Info'Address, System.Null_Address, Surface'Address) /= Vk.SUCCESS
++        or else Surface = System.Null_Address
++      then
++         Status := Vulkan_Surface_Create_Failed;
++      else
++         Renderer.Surface := Surface;
++         Renderer.Surface_Live := True;
++         Renderer.Init_Attempted := True;
++         Renderer.Surface_Attempted := True;
++         Status := Configure_Swapchain (Renderer, Width, Height);
++      end if;
++      if Status /= Vulkan_Swapchain_Ready then
++         Shutdown (Renderer);
++         Renderer.Last_Status := Status;
++      end if;
++      return Status;
++   exception
++      when others =>
++         Shutdown (Renderer);
++         raise;
++   end Initialize_Headless;
++
+    procedure Shutdown
+      (Renderer : in out Vulkan_Renderer) is separate;
+ 
+@@ -1185,7 +1238,8 @@ package body Guikit.Vulkan is
+       Overlay_Rectangles : Guikit.Draw.Rectangle_Command_Vectors.Vector;
+       Layout             : Guikit.Draw.Layout_Metrics;
+       Theme              : Guikit.Draw.Theme_Kind;
+-      Text               : Guikit.Draw.Text_Render_Result)
++      Text               : Guikit.Draw.Text_Render_Result;
++      Images             : Guikit.Draw.Image_Quad_Vectors.Vector := Guikit.Draw.Image_Quad_Vectors.Empty_Vector)
+       return Submission_Batch is separate;
+ 
+    --  A frame was abandoned after its image was acquired: the acquire left
+diff --git a/src/guikit-vulkan.ads b/src/guikit-vulkan.ads
+index 6fe1371..3fc72ec 100644
+--- a/src/guikit-vulkan.ads
++++ b/src/guikit-vulkan.ads
+@@ -66,7 +66,13 @@ package Guikit.Vulkan is
+      (Index_Type   => Positive,
+       Element_Type => Vertex);
+ 
++   --  An image frame is all or nothing. Image_Ready means all visible
++   --  images fit without resampling the source texture. On either failure
++   --  no partial batch is returned and Present refuses the frame.
++   type Image_Status is (No_Images, Image_Ready, Invalid_Image, Image_Budget_Exceeded);
++
+    type Submission_Batch is record
++      Images                 : Image_Status := No_Images;
+       Vertices               : Vertex_Vectors.Vector;
+       Palette_Theme          : Guikit.Draw.Theme_Kind := Guikit.Draw.Theme_Dark;
+       Rectangle_Vertex_Count : Natural := 0;
+@@ -235,6 +241,23 @@ package Guikit.Vulkan is
+      (Renderer : Vulkan_Renderer)
+       return Interfaces.Unsigned_32;
+ 
++   --  Successful icon and image atlas transfers staged since initialization.
++   --  Reusing a resident texture does not increase this count.
++   --  @param Renderer Renderer to inspect.
++   --  @return Number of transfers, saturating at Natural'Last.
++   function Atlas_Transfer_Count (Renderer : Vulkan_Renderer) return Natural;
++
++   --  Initialize a device and a VK_EXT_headless_surface swapchain without GLFW.
++   --  Use Present_Frame and Shutdown as for a window. An unavailable extension
++   --  returns Vulkan_Surface_Unsupported. Creation and presentation failures
++   --  remain distinct from that result.
++   --  @param Renderer Renderer to initialize or replace.
++   --  @param Width Surface width in pixels.
++   --  @param Height Surface height in pixels.
++   --  @return Vulkan_Swapchain_Ready or a failure status.
++   function Initialize_Headless
++     (Renderer : in out Vulkan_Renderer; Width, Height : Positive) return Vulkan_Status;
++
+    --  Create a Vulkan window surface for Renderer.
+    --
+    --  @param Renderer Renderer with a live Vulkan instance.
+@@ -340,6 +363,10 @@ package Guikit.Vulkan is
+    --  @param Layout Frame layout geometry used to normalize coordinates.
+    --  @param Theme Palette theme recorded on the batch for downstream color.
+    --  @param Text Text render result containing glyph commands.
++   --  @param Images Quads behind chrome icons and text, above body rectangles.
++   --    Each source is at most 2048 pixels per side. Visible sources share
++   --    a 32 MiB RGBA atlas and equally bounded staging with icons. Inspect
++   --    the returned Images status before accepting an image frame.
+    --  @return Submission batch containing quad vertices.
+    function Build_Submission
+      (Rectangles         : Guikit.Draw.Rectangle_Command_Vectors.Vector;
+@@ -348,7 +375,8 @@ package Guikit.Vulkan is
+       Overlay_Rectangles : Guikit.Draw.Rectangle_Command_Vectors.Vector;
+       Layout             : Guikit.Draw.Layout_Metrics;
+       Theme              : Guikit.Draw.Theme_Kind;
+-      Text               : Guikit.Draw.Text_Render_Result)
++      Text               : Guikit.Draw.Text_Render_Result;
++      Images             : Guikit.Draw.Image_Quad_Vectors.Vector := Guikit.Draw.Image_Quad_Vectors.Empty_Vector)
+       return Submission_Batch;
+ 
+    --  Enable or disable framebuffer readback diagnostics.
+@@ -565,6 +593,7 @@ private
+       Uploaded_Vertices_Valid : Boolean := False;
+       --  The last frame's icon atlas upload failed, so its icons were not
+       --  drawn (Renderer_Diagnostics.Icon_Atlas_Upload_Failed).
++      Atlas_Transfers : Natural := 0;
+       Icon_Atlas_Failed       : Boolean := False;
+       --  The text atlas version and icon atlas signature this renderer's
+       --  textures hold, cleared when a present fails.
+diff --git a/tests/tests/src/guikit_suite-accessibility.adb b/tests/tests/src/guikit_suite-accessibility.adb
+index 0afae2a..7f880d9 100644
+--- a/tests/tests/src/guikit_suite-accessibility.adb
++++ b/tests/tests/src/guikit_suite-accessibility.adb
+@@ -107,6 +107,9 @@ package body Guikit_Suite.Accessibility is
+    begin
+       Assert (GA.Role_Of (Guikit.Draw.Role_Text_Input) = A11y.Roles.Text_Field, "a text input is a text field");
+       Assert (GA.Role_Of (Guikit.Draw.Role_Pane) = A11y.Roles.Group, "a pane is a group");
++      Assert (GA.Role_Of (Guikit.Draw.Role_Document) = A11y.Roles.Document, "document container");
++      Assert (GA.Role_Of (Guikit.Draw.Role_Link) = A11y.Roles.Link, "link action");
++      Assert (GA.Role_Of (Guikit.Draw.Role_Image) = A11y.Roles.Image, "image alternative");
+       Assert (GA.Role_Of (Guikit.Draw.Role_Table_Row) = A11y.Roles.Row, "a table row is a row");
+       Assert (GA.Role_Of (Guikit.Draw.Role_Menu_Item) = A11y.Roles.Menu_Item, "a menu item is a menu item");
+       Assert (GA.Role_Of (Guikit.Draw.Role_Text_Area) = A11y.Roles.Text_Field, "a text area is a text field");
+diff --git a/tests/tests/src/guikit_suite-images.adb b/tests/tests/src/guikit_suite-images.adb
+new file mode 100644
+index 0000000..e7ff598
+--- /dev/null
++++ b/tests/tests/src/guikit_suite-images.adb
+@@ -0,0 +1,120 @@
++with AUnit.Assertions; use AUnit.Assertions;
++with AUnit.Test_Cases;
++with Ada.Strings.Unbounded;
++with Guikit.Draw; use Guikit.Draw;
++with Guikit.Shared_Bytes;
++with Guikit.Vulkan; use Guikit.Vulkan;
++with Interfaces;
++
++package body Guikit_Suite.Images is
++   use type Ada.Strings.Unbounded.Unbounded_String;
++   use type Interfaces.Unsigned_8;
++
++   type Image_Case is new AUnit.Test_Cases.Test_Case with null record;
++
++   overriding function Name (T : Image_Case) return AUnit.Message_String;
++   overriding procedure Register_Tests (T : in out Image_Case);
++
++   overriding function Name (T : Image_Case) return AUnit.Message_String is
++      pragma Unreferenced (T);
++   begin
++      return AUnit.Format ("guikit image quads");
++   end Name;
++
++   function Build (Images : Image_Quad_Vectors.Vector) return Submission_Batch is
++     (Build_Submission
++        (Rectangle_Command_Vectors.Empty_Vector, Triangle_Command_Vectors.Empty_Vector,
++         Icon_Command_Vectors.Empty_Vector, Rectangle_Command_Vectors.Empty_Vector,
++         (Width => 128, Height => 128, others => <>), Theme_Dark, (others => <>), Images));
++
++   function Sample return Image_Quad is
++      Pixels : Byte_Vectors.Vector;
++   begin
++      for I in 1 .. 8 * 4 loop
++         Pixels.Append (Interfaces.Unsigned_8 (I));
++         Pixels.Append (128);
++         Pixels.Append (255);
++         Pixels.Append (127);
++      end loop;
++      return (Guikit.Shared_Bytes.To_Shared (Pixels), 8, 4, (-16, -8, 128, 64), (16, 8, 64, 32));
++   end Sample;
++
++   procedure Test_Clipping (T : in out AUnit.Test_Cases.Test_Case'Class) is
++      pragma Unreferenced (T);
++      Item : Image_Quad := Sample;
++      Batch : constant Submission_Batch := Build ([Item]);
++      A : constant Vertex := Batch.Vertices (1);
++      B : constant Vertex := Batch.Vertices (3);
++      W : constant Float := Float (Batch.Icon_Atlas_Width);
++      H : constant Float := Float (Batch.Icon_Atlas_Height);
++   begin
++      Assert (Batch.Images = Image_Ready and then Batch.Icon_Quad_Count = 1, "one clipped tile");
++      Assert (A.X = -0.75 and then A.Y = 0.875 and then B.X = 0.25 and then B.Y = 0.375, "four edges");
++      Assert (A.U * W = 2.0 and then A.V * H = 1.0 and then B.U * W = 6.0 and then B.V * H = 3.0, "UV");
++      Assert (Batch.Icon_Atlas_Pixels.Element (1) = 1 and then Batch.Icon_Atlas_Pixels.Element (2) = 128
++              and then Batch.Icon_Atlas_Pixels.Element (3) = 255 and then Batch.Icon_Atlas_Pixels.Element (4) = 127
++              and then Batch.Icon_Atlas_Pixels.Element (Batch.Icon_Atlas_Width * 4 + 1) = 9, "straight RGBA rows");
++      Item.Destination.X := Integer'Last;
++      Assert (Build ([Item]).Images = No_Images, "wide arithmetic off screen");
++      Item.Destination := (0, 0, 128, 128);
++      Item.Clip.Width := 0;
++      Assert (Build ([Item]).Icon_Quad_Count = 0, "empty clip");
++   end Test_Clipping;
++
++   procedure Test_Reuse (T : in out AUnit.Test_Cases.Test_Case'Class) is
++      pragma Unreferenced (T);
++      Left : Image_Quad := Sample;
++      Right : Image_Quad := Sample;
++   begin
++      Left.Destination := (0, 0, 16, 8);
++      Right.Destination := (16, 0, 16, 8);
++      Left.Clip := (0, 0, 128, 128);
++      Right.Clip := Left.Clip;
++      declare
++         A : constant Submission_Batch := Build ([Left, Right]);
++      begin
++         Assert (A.Icon_Quad_Count = 2 and then A.Vertices (2).X = A.Vertices (7).X
++                 and then A.Vertices (2).U = A.Vertices (7).U, "adjacent 2x tiles");
++         Left.Destination.Y := 5;
++         Right.Destination.Y := 5;
++         declare
++            B : constant Submission_Batch := Build ([Left, Right]);
++            C : constant Submission_Batch := Build ([Right]);
++         begin
++            Assert (A.Icon_Atlas_Signature = B.Icon_Atlas_Signature
++                    and then A.Icon_Atlas_Pixels.Serial = B.Icon_Atlas_Pixels.Serial, "reuse across pan");
++            Assert (B.Icon_Atlas_Signature /= C.Icon_Atlas_Signature and then C.Icon_Quad_Count = 1, "remove");
++            Assert (A.Icon_Atlas_Pixels.Element (1) = 1, "previous batch retained");
++         end;
++      end;
++   end Test_Reuse;
++
++   procedure Test_Limits (T : in out AUnit.Test_Cases.Test_Case'Class) is
++      pragma Unreferenced (T);
++      Item : Image_Quad := Sample;
++      Items : Image_Quad_Vectors.Vector;
++   begin
++      Items.Append (Item, 257);
++      Assert (Build (Items).Images = Image_Budget_Exceeded and then Build (Items).Vertices.Is_Empty,
++              "reject over-budget frame without publishing partial pixels");
++      Item.Width := 9;
++      Assert (Build ([Item]).Images = Invalid_Image, "short input");
++      Item.Width := Positive'Last;
++      Assert (Build ([Item]).Images = Invalid_Image, "bounded product");
++   end Test_Limits;
++
++   overriding procedure Register_Tests (T : in out Image_Case) is
++      use AUnit.Test_Cases.Registration;
++   begin
++      Register_Routine (T, Test_Clipping'Access, "A01-01 four-edge clip and RGBA");
++      Register_Routine (T, Test_Reuse'Access, "A01-02 adjacent scaled tiles and reuse");
++      Register_Routine (T, Test_Limits'Access, "A01-03 invalid and exhausted images");
++   end Register_Tests;
++
++   function Suite return AUnit.Test_Suites.Access_Test_Suite is
++      Result : constant AUnit.Test_Suites.Access_Test_Suite := new AUnit.Test_Suites.Test_Suite;
++   begin
++      Result.Add_Test (AUnit.Test_Cases.Test_Case_Access'(new Image_Case));
++      return Result;
++   end Suite;
++end Guikit_Suite.Images;
+diff --git a/tests/tests/src/guikit_suite-images.ads b/tests/tests/src/guikit_suite-images.ads
+new file mode 100644
+index 0000000..e166be7
+--- /dev/null
++++ b/tests/tests/src/guikit_suite-images.ads
+@@ -0,0 +1,9 @@
++with AUnit.Test_Suites;
++
++--  Tests of framebuffer image placement and lifetime.
++package Guikit_Suite.Images is
++   --  Return the image-quad regression suite.
++   --
++   --  @return Tests of clipping, reuse, removal and admission failure.
++   function Suite return AUnit.Test_Suites.Access_Test_Suite;
++end Guikit_Suite.Images;
+diff --git a/tests/tests/src/guikit_suite.adb b/tests/tests/src/guikit_suite.adb
+index 5e5bff6..3f85afc 100644
+--- a/tests/tests/src/guikit_suite.adb
++++ b/tests/tests/src/guikit_suite.adb
+@@ -1,3 +1,4 @@
++with Guikit_Suite.Images;
+ with Guikit_Suite.Widgets;
+ with Guikit_Suite.Layout;
+ with Guikit_Suite.Utf8;
+@@ -29,6 +30,7 @@ package body Guikit_Suite is
+       Result : constant AUnit.Test_Suites.Access_Test_Suite := new AUnit.Test_Suites.Test_Suite;
+    begin
+       Result.Add_Test (Guikit_Suite.Widgets.Suite);
++      Result.Add_Test (Guikit_Suite.Images.Suite);
+       Result.Add_Test (Guikit_Suite.Layout.Suite);
+       Result.Add_Test (Guikit_Suite.Utf8.Suite);
+       Result.Add_Test (Guikit_Suite.Input.Suite);
+-- 
+2.56.1
+

@@ -1,0 +1,49 @@
+name = "pdf_viewer"
+description = "Native fixed-layout PDF viewer"
+version = "0.1.0-dev"
+authors = ["Bent Bracke"]
+maintainers = ["Bent Bracke <bent@bracke.dk>"]
+maintainers-logins = ["bracke"]
+project-files = ["pdf_viewer.gpr"]
+licenses = "MIT OR Apache-2.0 WITH LLVM-exception"
+website = "https://github.com/bracke/pdf_viewer"
+executables = ["pdf_viewer"]
+
+[[depends-on]]
+pdflib = "~0.1.0-dev"
+gnat_native = "=15.2.1"
+jsonlib = "*"
+tomllib = "*"
+guikit = "*"
+hostkit = "*"
+df_vulkan = "~0.1.0"
+openglada_glfw = "~0.9.0"
+zlib = "^0.1.0"
+cryptolib = "*"
+messages = "*"
+i18n = "*"
+
+[[pins]]
+pdflib = { path = "../pdflib" }
+jpeglib = { path = "../jpeglib" }
+giflib = { path = "../giflib" }
+imagelib = { path = "../imagelib" }
+tomllib = { path = "../tomllib" }
+jsonlib = { path = "../jsonlib" }
+textrender = { path = "../textrender" }
+guikit = { path = "../guikit" }
+hostkit = { path = "../hostkit" }
+humanize = { path = "../humanize" }
+a11y = { path = "../a11ykit" }
+zlib = { path = "../zlib" }
+cryptolib = { path = "../cryptolib" }
+messages = { path = "../messages" }
+i18n = { path = "../i18n" }
+
+[build-profiles]
+"*" = "development"
+
+[[actions]]
+type = "test"
+directory = "tests"
+command = ["alr", "-n", "run", "pdf_viewer_tests"]

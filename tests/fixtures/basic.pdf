@@ -1,0 +1,48 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Outlines 6 0 R /AcroForm << /Fields [9 0 R] /DR << /Font << /Helv 5 0 R >> >> /DA (/Helv 12 Tf 0 g) >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] /Resources << /Font << /Helv 5 0 R >> >> /Contents 4 0 R /Annots [8 0 R 9 0 R] >>
+endobj
+4 0 obj
+<<  /Length 39 >>
+stream
+BT /Helv 16 Tf 10 120 Td (Reader) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Outlines /First 7 0 R /Last 7 0 R /Count 1 >>
+endobj
+7 0 obj
+<< /Title (Start) /Parent 6 0 R /Dest [3 0 R /Fit] >>
+endobj
+8 0 obj
+<< /Type /Annot /Subtype /Link /Rect [10 115 70 138] /Dest [3 0 R /Fit] >>
+endobj
+9 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Tx /Rect [10 20 130 50] /T (Name) /V (Ada) /P 3 0 R >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000162 00000 n 
+0000000219 00000 n 
+0000000369 00000 n 
+0000000459 00000 n 
+0000000529 00000 n 
+0000000600 00000 n 
+0000000669 00000 n 
+0000000759 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R >>
+startxref
+867
+%%EOF

@@ -1,0 +1,35 @@
+# Changes
+
+## Unreleased
+
+* Render saved mark colors and allow changing them with C in the mark list.
+* Defer file drops and native open events during dialogs. Preserve interrupted
+  edits while resolving a background save error.
+
+* Added zoom entry and presets, separate cover control, filtered sidebar lists,
+  individual recent removal, Alt shortcuts and editable text selections.
+* Added confirmed web dispatch for macOS and Windows, earlier Finder registration
+  and an installed desktop verification command.
+
+* Added the empty English and German desktop, headless checks and a live Vulkan readback test.
+* Added checked file input and regression tests for mutation, replacement and reopening.
+* Added public PDF rendering and text probes, native dependency checks and integration
+  bundles for pdflib and Guikit.
+* Added staged authentication, bounded workers, strict structural checks,
+  repair diagnostics, indexed geometry and rendering caches.
+* Added the PDF reader window with tabs, drag and drop, a background file
+  picker, masked password entry, zoom, rotation and three reading modes.
+* Added page labels, navigation history, thumbnails, read-only properties,
+  outline and link navigation, and a confirmation dialog for web addresses.
+* Added cancellable Unicode search, reading-order selection, oriented
+  highlights and permission-checked clipboard copy.
+* Added private reading state, bookmarks, notes, highlights, recent files,
+  conflict detection, backup recovery and explicit JSON and Markdown export.
+* Added Danish, mirrored controls, high contrast, shortcut editing and
+  accessible document, link, menu, tab and selection nodes.
+* Added page and text corpus checks, strict and repair regressions, stress
+  testing, gcov measurement and a SPARK audit of reservation arithmetic.
+* Added Linux prefix packaging, platform installer tooling and a release
+  report that fails when required evidence is absent.
+* Kept the active tab visible on overflow and isolated failed saves so
+  discarding one document cannot discard another document's changes.

@@ -1,0 +1,49 @@
+name = "pdf_viewer_tools"
+description = "Native fixed-layout PDF viewer"
+version = "0.1.0-dev"
+authors = ["Bent Bracke"]
+maintainers = ["Bent Bracke <bent@bracke.dk>"]
+maintainers-logins = ["bracke"]
+project-files = ["pdf_viewer_tools.gpr"]
+executables = ["check_all", "probe_pdf", "probe_vulkan", "make_fixture", "soak", "check_coverage",
+               "package_release", "pdf_viewer_setup", "release_report", "release_check", "package_installers"]
+licenses = "MIT OR Apache-2.0 WITH LLVM-exception"
+
+[[depends-on]]
+pdflib = "~0.1.0-dev"
+pdf_viewer = "*"
+gnat_native = "=15.2.1"
+jsonlib = "*"
+tomllib = "*"
+guikit = "*"
+hostkit = "*"
+df_vulkan = "~0.1.0"
+openglada_glfw = "~0.9.0"
+project_tools = "*"
+imagelib = "*"
+zlib = "^0.1.0"
+cryptolib = "*"
+messages = "*"
+i18n = "*"
+
+[[pins]]
+pdflib = { path = "../../pdflib" }
+jpeglib = { path = "../../jpeglib" }
+giflib = { path = "../../giflib" }
+imagelib = { path = "../../imagelib" }
+tomllib = { path = "../../tomllib" }
+jsonlib = { path = "../../jsonlib" }
+guikit = { path = "../../guikit" }
+hostkit = { path = "../../hostkit" }
+humanize = { path = "../../humanize" }
+a11y = { path = "../../a11ykit" }
+project_tools = { path = "../../project_tools" }
+textrender = { path = "../../textrender" }
+pdf_viewer = { path = ".." }
+zlib = { path = "../../zlib" }
+cryptolib = { path = "../../cryptolib" }
+messages = { path = "../../messages" }
+i18n = { path = "../../i18n" }
+
+[build-profiles]
+"*" = "development"

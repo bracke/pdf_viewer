@@ -1,0 +1,252 @@
+separate (Viewer_Desktop.Show)
+procedure Handle_Dialog (E : Event) is
+   T : View renames Tabs (Current);
+   Key : constant K.Key := E.Key;
+   function Input_Value return String is (UTF.Encode (Wide.To_Wide_Wide_String (Field)));
+   procedure Finish is
+   begin
+      if Dialog = Save_Error then
+         Dialog := Interrupted;
+         Interrupted := Reading_Page;
+         Message := Null_Unbounded_String;
+         return;
+      end if;
+      Dialog := Reading_Page;
+      Field := Wide.Null_Unbounded_Wide_Wide_String;
+   end Finish;
+   procedure Move (Last : Natural) is
+   begin
+      if Key = K.Up then
+         Mark_Index := Integer'Max (1, Mark_Index - 1);
+      elsif Key = K.Down then
+         Mark_Index := Integer'Max (1, Integer'Min (Last, Mark_Index + 1));
+      end if;
+   end Move;
+
+   procedure Resolve_Save is
+   begin
+      if Key = K.Escape then
+         Exiting := False;
+         Closing := False;
+         if Failed_Slot = 0 then
+            Preferences_Paused := True;
+         else
+            States (Failed_Slot).Due := Time_Last;
+         end if;
+         Finish;
+      elsif Key = K.D then
+         if Failed_Slot = 0 then
+            Settings_Dirty := False;
+         else
+            if T.Slot = Failed_Slot then
+               Interrupted := Reading_Page;
+               Pending_Write := (others => <>);
+               Queued := False;
+            end if;
+            --  Forget only the failed revision. Tabs sharing this digest must
+            --  reload from disk before further changes can be accepted.
+            for Tab of Tabs loop
+               if Tab.Slot = Failed_Slot then
+                  Tab.Slot := 0;
+                  Tab.Restored := False;
+               end if;
+            end loop;
+            States (Failed_Slot) := (others => <>);
+         end if;
+         Finish;
+      elsif Key = K.R then
+         if Failed_Slot = 0 then
+            Preferences_Paused := False;
+         else
+            States (Failed_Slot).Due := Time_First;
+         end if;
+         Finish;
+      end if;
+   end Resolve_Save;
+
+   procedure Assign_Key is
+   begin
+      Move (Edit_Keys'Last);
+      declare
+         A : Config.Action renames Edit_Keys (Mark_Index);
+      begin
+         if Key = K.Delete then
+            A := Config.Unassigned;
+         elsif Key = K.Right then
+            A := (if A = Config.Action'Last then Config.Action'First else Config.Action'Succ (A));
+         elsif Key = K.Left then
+            A := (if A = Config.Action'First then Config.Action'Last else Config.Action'Pred (A));
+         elsif Key = K.Enter then
+            for I in Edit_Keys'Range loop
+               if Edit_Keys (I) /= Config.Unassigned
+                 and then (for some J in 1 .. I - 1 => Edit_Keys (I) = Edit_Keys (J))
+               then
+                  Message := To_Unbounded_String (Text ("duplicate_key"));
+                  return;
+               end if;
+            end loop;
+            Settings.Bindings := Edit_Keys;
+            Settings_Dirty := Can_Write and then Settings.Writable;
+            Message := Null_Unbounded_String;
+            Finish;
+         end if;
+      end;
+   end Assign_Key;
+
+   procedure Open_Recent is
+   begin
+      Move (Settings.Recent.Last_Index);
+      if Key = K.Delete and then Can_Write and then Settings.Writable
+        and then Mark_Index <= Settings.Recent.Last_Index
+      then
+         Pending_Recent := To_Unbounded_String (Settings.Recent (Mark_Index));
+         Intent := Recent_Files;
+         Dialog := Confirm_Action;
+      elsif Key = K.Enter and then Mark_Index <= Settings.Recent.Last_Index then
+         Add (Settings.Recent (Mark_Index));
+         Finish;
+      end if;
+   end Open_Recent;
+
+   procedure Remove_Recent is
+   begin
+      if Key = K.Enter then
+         declare
+            Index : constant Natural := Settings.Recent.Find_Index (To_String (Pending_Recent));
+         begin
+            if Index /= 0 then
+               Settings.Recent.Delete (Index);
+               Settings_Dirty := True;
+            end if;
+         end;
+         Finish;
+      end if;
+   end Remove_Recent;
+
+   procedure Document_Dialog is
+      S : Record_State renames States (T.Slot);
+      V : Local.Snapshot renames S.Data;
+      procedure Manage_Mark is
+      begin
+         Move (V.Entries.Last_Index);
+         if Mark_Index <= V.Entries.Last_Index then
+            declare
+               M : Local.Mark := V.Entries (Mark_Index);
+            begin
+               if Key = K.Enter then
+                  Jump (M.Page);
+                  T.Anchor_Point := M.Anchor;
+                  T.Target := (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0);
+                  T.Pinned := True;
+                  Finish;
+               elsif Key = K.C and then not E.Primary and then Can_Edit then
+                  M.Color := (M.Color + 1) mod 4;
+                  if Local.Put (V, M, Mark_Index) then
+                     S.Due := Time_First;
+                     Message := To_Unbounded_String (Color_Name (M.Color));
+                  else
+                     Message := To_Unbounded_String (Text ("limit"));
+                  end if;
+               elsif Key = K.E and then Can_Edit then
+                  Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (To_String (M.Body_Text)));
+                  Caret := Wide.Length (Field);
+                  Origin := Caret;
+                  Editing := Mark_Index;
+                  Dialog := Edit_Note;
+               elsif Key = K.Delete and then Can_Edit then
+                  Intent := Browse_Marks;
+                  Dialog := Confirm_Action;
+               end if;
+            end;
+         end if;
+      end Manage_Mark;
+
+      procedure Accept_Field is
+      begin
+         if Key = K.Enter and then (Wide.Length (Field) > 0 or else Editing > 0) then
+            if Dialog = Edit_Note and then Can_Edit then
+               declare
+                  M : Local.Mark := (if Editing > 0 then V.Entries (Editing)
+                                     else (Kind => Local.Note, Page => T.Page, Anchor => Position_Of (T).Anchor,
+                                           others => <>));
+               begin
+                  if T.Panel.Page = M.Page and then not V.Encrypted then
+                     M.Label := T.Panel.Label;
+                  end if;
+                  M.Body_Text := To_Unbounded_String (Input_Value);
+                  if Local.Put (V, M, Editing) then
+                     S.Due := Time_First;
+                     Finish;
+                  else
+                     Message := To_Unbounded_String (Text ("limit"));
+                  end if;
+               end;
+            elsif Dialog = Export_Path then
+               Pending_Write := (Kind => (if Intent = Export_JSON then Write_JSON else Write_MD),
+                                 Slot => T.Slot, Source => T.Source, Target => To_Unbounded_String (Input_Value),
+                                 Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
+               Queued := True;
+               Finish;
+            end if;
+         else
+            Edit (Field, E, 4096);
+         end if;
+      end Accept_Field;
+
+      procedure Confirm_Change is
+      begin
+         if Key = K.Enter and then Can_Edit then
+            if Intent = Forget_State then
+               Pending_Write := (Kind => Erase, Slot => T.Slot, Data => V, others => <>);
+               Queued := True;
+            elsif Intent = Reset_Marks then
+               V.Entries.Clear;
+               V.Revision := V.Revision + 1;
+            else
+               Local.Remove (V, Mark_Index);
+            end if;
+            S.Due := Time_First;
+            Finish;
+         end if;
+      end Confirm_Change;
+
+   begin
+      case Dialog is
+         when Mark_List => Manage_Mark;
+         when Edit_Note | Export_Path => Accept_Field;
+         when Confirm_Action => Confirm_Change;
+         when Confirm_Overwrite =>
+            if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
+              and then Allowed (App, T.Id, Export_Text)
+            then
+               Pending_Write.Replace := True;
+               Queued := True;
+               Finish;
+            end if;
+         when others => null;
+      end case;
+   end Document_Dialog;
+begin
+   if Dialog = Save_Error then
+      Resolve_Save;
+   elsif Key = K.Escape then
+      Pending_Write := (others => <>);
+      Finish;
+   elsif Dialog = Bind_Keys then
+      Assign_Key;
+   elsif Dialog = Recent_List then
+      Open_Recent;
+   elsif Dialog = Confirm_Action and then Intent = Recent_Files then
+      Remove_Recent;
+   elsif Dialog = Confirm_Action and then Intent = Clear_Recent then
+      if Key = K.Enter then
+         Settings.Recent.Clear;
+         Settings_Dirty := True;
+         Finish;
+      end if;
+   elsif not Has_State then
+      Finish;
+   else
+      Document_Dialog;
+   end if;
+end Handle_Dialog;

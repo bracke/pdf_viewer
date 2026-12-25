@@ -1,0 +1,298 @@
+separate (Viewer_Desktop.Show)
+procedure Execute (Op : Command) is
+   Tab : View renames Tabs (Current);
+   R : Reading renames Tab.Reader;
+   Info : constant Snapshot := Inspect (App, Tab.Id);
+   procedure Cycle (Step : Integer) is
+   begin
+      for I in Tabs'Range loop
+         declare
+            Target : constant Positive := (Current - 1 + I * Step) mod Tabs'Length + 1;
+         begin
+            if Tabs (Target).Id /= 0 then
+               Select_Tab (Target);
+               exit;
+            end if;
+         end;
+      end loop;
+   end Cycle;
+   procedure Change_Cover is
+   begin
+      Settings.Separate_Cover := not Settings.Separate_Cover;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      for T of Tabs loop
+         if T.Id /= 0 and then T.Layout = Spread then
+            T.Page := Spread_Start (T.Page);
+            T.X := 0.0;
+            T.Y := 0.0;
+            T.Pinned := False;
+            Move_View (App, T.Id);
+         end if;
+      end loop;
+      Message := To_Unbounded_String
+        (Text ("toggle_cover") & "  " & Text (if Settings.Separate_Cover then "on_state" else "off_state"));
+   end Change_Cover;
+
+   procedure Move_Match is
+   begin
+      R.Notice := Null_Unbounded_String;
+      if Op = Next_Match and then R.Chosen < R.Hits.Last_Index then
+         R.Chosen := R.Chosen + 1;
+      elsif Op = Previous_Match and then R.Chosen > 1 then
+         R.Chosen := R.Chosen - 1;
+      elsif Op = Next_Match and then R.More then
+         R.Hits.Clear;
+         R.Chosen := 0;
+         R.More := False;
+         R.Partial := True;
+         R.Scanning := True;
+         return;
+      elsif R.Complete then
+         R.Chosen := (if Op = Next_Match then 1 else R.Hits.Last_Index);
+         R.Notice := To_Unbounded_String (Text ("wrapped"));
+      else
+         R.Notice := To_Unbounded_String (Text (if R.Scanning then "searching" else "partial_text"));
+         return;
+      end if;
+      R.Reveal := True;
+   end Move_Match;
+
+   procedure History_Move is
+   begin
+      declare
+         procedure Restore (From, Into : in out History) is
+         begin
+            if From.Count > 0 then
+               Push (Into, Here (Tab));
+               declare
+                  L : Location renames From.Items (From.Count);
+               begin
+                  Tab.Page := L.Page;
+                  Tab.X := L.X;
+                  Tab.Y := L.Y;
+                  Tab.Factor := L.Factor;
+                  Tab.Sizing := L.Sizing;
+                  Tab.Layout := L.Layout;
+                  Tab.Turn := L.Turn;
+                  Tab.Pinned := False;
+                  Tab.Failed := False;
+                  From.Count := From.Count - 1;
+                  Move_View (App, Tab.Id);
+               end;
+            end if;
+         end Restore;
+      begin
+         if Op = Go_Back then
+            Restore (Tab.Past, Tab.Future);
+         else
+            Restore (Tab.Future, Tab.Past);
+         end if;
+      end;
+   end History_Move;
+
+   procedure Step_Page is
+   begin
+      Push (Tab.Past, Here (Tab));
+      Tab.Future.Count := 0;
+      if Op = Next_Page then
+         declare
+            Step : constant Positive := (if Tab.Layout = Spread and then Paired (Tab.Page) then 2 else 1);
+         begin
+            if Tab.Page + Step <= Info.Pages then
+               Tab.Page := Tab.Page + Step;
+            end if;
+         end;
+      else
+         Tab.Page := Integer'Max (1, Tab.Page - (if Tab.Layout = Spread then 2 else 1));
+      end if;
+      Tab.Warnings := Diagnostics.No_Flags;
+      Tab.X := 0.0;
+      Tab.Y := 0.0;
+   end Step_Page;
+
+   procedure Zoom_Or_Rotate is
+   begin
+      if Tab.Mapping.Width > 0 then
+         Tab.Target := (Long_Float (Win.X) * Scale, Long_Float (Win.Y) * Scale);
+         if Win.Y < 76 then
+            Tab.Target := (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0);
+         end if;
+         Tab.Anchor_Point := Inverse (Tab.Mapping, Tab.Target);
+         Tab.Pinned := True;
+      end if;
+      if Op in Smaller | Larger then
+         Tab.Sizing := Free;
+         Tab.Factor := Long_Float'Max (Zoom'First, Long_Float'Min
+           (Zoom'Last, Tab.Factor * (if Op = Larger then 1.2 else 1.0 / 1.2)));
+      else
+         Tab.Turn := (Tab.Turn + (if Op = Rotate_Left then 270 else 90)) mod 360;
+      end if;
+   end Zoom_Or_Rotate;
+
+   procedure Fit_Or_Switch is
+   begin
+      if Op = Switch_Mode then
+         Tab.Layout := (if Tab.Layout = Continuous then Single else Mode'Succ (Tab.Layout));
+         if Tab.Layout = Spread then
+            Tab.Page := Spread_Start (Tab.Page);
+         end if;
+      end if;
+      Tab.Sizing := (if Op = Fit_Width then Across else Whole);
+      Tab.X := 0.0;
+      Tab.Y := 0.0;
+   end Fit_Or_Switch;
+
+   procedure Change_View is
+   begin
+      if not Allowed (App, Tab.Id, Read_Page) then
+         return;
+      end if;
+      Tab.Pinned := False;
+      case Op is
+         when Previous_Page | Next_Page =>
+            Step_Page;
+         when Smaller | Larger | Rotate_Left | Rotate_Right =>
+            Zoom_Or_Rotate;
+         when Fit_Page | Fit_Width | Switch_Mode =>
+            Fit_Or_Switch;
+         when others => raise Program_Error;
+      end case;
+      Tab.Failed := False;
+      Move_View (App, Tab.Id);
+   end Change_View;
+
+   procedure Preferences is
+   begin
+      case Op is
+         when Change_Theme =>
+            Settings.Theme := (if Settings.Theme = Theme_Kind'Last then Theme_Kind'First
+                               else Theme_Kind'Succ (Settings.Theme));
+            Message := To_Unbounded_String (Text (Ada.Characters.Handling.To_Lower (Settings.Theme'Image)));
+            Settings_Dirty := Can_Write and then Settings.Writable;
+         when Change_Language =>
+            Settings.Locale := (if Settings.Locale = Config.Language'Last then Config.Language'First
+                                else Config.Language'Succ (Settings.Locale));
+            Language;
+            Message := To_Unbounded_String (Text (Ada.Characters.Handling.To_Lower (Settings.Locale'Image)));
+            Settings_Dirty := Can_Write and then Settings.Writable;
+         when Shortcuts =>
+            Mark_Index := 1;
+            Edit_Keys := Settings.Bindings;
+            Dialog := Bind_Keys;
+         when others => raise Program_Error;
+      end case;
+   end Preferences;
+
+   procedure View_Options is
+   begin
+      case Op is
+         when Show_Results => Set_Section (Results);
+         when Show_Outline => Set_Section (Contents);
+         when Show_Annotations => Set_Section (Annotations);
+         when Show_Local => Set_Section (Marks);
+         when Show_Thumbnails => Set_Section (Thumbnails);
+         when Actual_Size => Set_Zoom (1.0);
+         when Toggle_Cover =>
+            Change_Cover;
+         when Go_To | Zoom_Percent =>
+            Entering := True;
+            Zooming := Op = Zoom_Percent;
+            Field := Wide.Null_Unbounded_Wide_Wide_String;
+            Caret := 0;
+            Origin := 0;
+         when others => Change_View;
+      end case;
+   end View_Options;
+
+   procedure Text_Command is
+   begin
+      case Op is
+         when Find_Text =>
+            Caret := 0;
+            Origin := 0;
+            Searching := True;
+            Draft := R.Query;
+            Draft.Query := Wide.Null_Unbounded_Wide_Wide_String;
+         when Next_Match | Previous_Match =>
+            Move_Match;
+         when Select_Page =>
+            Select_Text ((Page => Tab.Page, others => <>), (Page => Tab.Page, Position => 0, others => <>));
+         when Copy_Selection =>
+            if not Headless then
+               W.Clipboard.Set (Native, To_String (R.Selection.Content));
+               Message := To_Unbounded_String (Text ("copied"));
+            end if;
+         when others => raise Program_Error;
+      end case;
+   end Text_Command;
+
+   procedure Request_Quit is
+   begin
+      if Persistent then
+         Exiting := True;
+         if Can_Write and then Settings.Writable then
+            Settings.Width := Integer'Max (320, Integer'Min (16384, Width));
+            Settings.Height := Integer'Max (240, Integer'Min (16384, Height));
+            Settings.Mode := Mode'Pos (Tab.Layout);
+            Settings_Dirty := True;
+         end if;
+      else
+         Done := True;
+      end if;
+   end Request_Quit;
+
+   procedure Close_Current is
+   begin
+      if Persistent and then not Discarding then
+         Closing := True;
+         return;
+      end if;
+      Clear (Entry_Text);
+      Forget (Tab);
+      Close (App, Tab.Id);
+      Tab := (others => <>);
+      Cycle (1);
+   end Close_Current;
+
+   procedure Window_Command is
+   begin
+      case Op is
+         when Full_Screen =>
+            if not Headless then
+               if W.Full_Screen.Is_Full_Screen (Native) then
+                  W.Full_Screen.Leave (Native, Win.Saved);
+               else
+                  W.Full_Screen.Enter (Native, Win.Saved);
+               end if;
+            end if;
+         when Focus => Focused := not Focused;
+         when Toggle_Sidebar => Sidebar := not Sidebar;
+         when Next_Tab => Cycle (1);
+         when Previous_Tab => Cycle (-1);
+         when Close_Tab =>
+            Close_Current;
+         when Reload =>
+            Viewer_Sessions.Reload (App, Tab.Id, not Info.Repair_Mode, Status);
+         when others => raise Program_Error;
+      end case;
+   end Window_Command;
+begin
+   Win.Dirty := True;
+   if not Enabled (Op) then
+      return;
+   end if;
+   case Op is
+      when Menu => Palette := not Palette;
+      when Change_Theme | Change_Language | Shortcuts => Preferences;
+      when Find_Text .. Copy_Selection => Text_Command;
+      when Show_Info => Information := not Information;
+      when Go_Back | Go_Forward => History_Move;
+      when Choose =>
+         Browse (if Length (Folder.Folder) > 0 then To_String (Folder.Folder) else ".");
+      when Quit =>
+         Request_Quit;
+      when Bookmark_Page .. Recent_Files => Mark_Action (Op);
+      when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
+      when others => View_Options;
+   end case;
+end Execute;

@@ -1,0 +1,33 @@
+with Pdflib;
+--  Synthetic, single-page documents for the public API probes.
+package Fixture_PDFs is
+   --  Convert raw file contents without character transcoding.
+   function Bytes (Data : String) return Pdflib.Byte_Array;
+
+   --  A page with searchable text, an outline, a link and a widget without AP.
+   function Basic return Pdflib.Byte_Array;
+
+   --  Duplicate labels, nested destinations, actions and a protected field.
+   function Navigation_Sample return Pdflib.Byte_Array;
+
+   --  Invisible repeated characters exceeding the UI match window.
+   function Repeated return Pdflib.Byte_Array;
+
+   --  Repeated matches, accents, invisible and rotated text.
+   function Text_Pages return Pdflib.Byte_Array;
+
+   --  Invisible mapped text with a ligature, Hebrew and vertical CJK columns.
+   function Scripts return Pdflib.Byte_Array;
+
+   --  A red appearance with NoZoom and NoRotate on a rotated page.
+   function Fixed return Pdflib.Byte_Array;
+
+   --  Four page rotations with a negative box origin, cropping and UserUnit.
+   function Mixed return Pdflib.Byte_Array;
+
+   --  Wrap a grayscale scan with a fully opaque one-sample soft mask.
+   function Masked (Data : String) return Pdflib.Byte_Array;
+
+   --  Wrap a trusted compressed fixture at its native dimensions.
+   function Scan (Data : String; JPX : Boolean) return Pdflib.Byte_Array;
+end Fixture_PDFs;

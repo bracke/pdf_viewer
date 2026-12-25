@@ -1,0 +1,129 @@
+with Ada.Containers.Vectors;
+with Ada.Strings.Unbounded;
+with Pdflib.Geometry;
+with Viewer_Files;
+with Viewer_Layout;
+with Viewer_Sessions;
+with Viewer_Text;
+
+--  Local annotations and reading position for one verified source.
+package Viewer_State is
+   --  User-owned mark type.
+   --  @enum Bookmark Page anchor.
+   --  @enum Highlight Selected text geometry.
+   --  @enum Note User-authored note.
+   type Mark_Kind is (Bookmark, Highlight, Note);
+   --  Local annotation.
+   --  @field Id Stable random identifier.
+   --  @field Created Creation time in UTC.
+   --  @field Modified Last edit time in UTC.
+   --  @field Kind Mark type.
+   --  @field Page Physical page.
+   --  @field Anchor Canonical location.
+   --  @field Boxes Per-page highlight geometry.
+   --  @field Body_Text User text.
+   --  @field Label Optional label from an unencrypted page.
+   --  @field Quote Optional unencrypted excerpt.
+   --  @field Color Palette slot.
+   type Mark is record
+      Id : String (1 .. 32) := [others => ' '];
+      Created, Modified : String (1 .. 19) := [others => ' '];
+      Kind : Mark_Kind := Bookmark;
+      Page : Positive := 1;
+      Anchor : Pdflib.Geometry.Point := (0.0, 0.0);
+      Boxes : Viewer_Text.Regions.Vector;
+      Body_Text, Quote, Label : Ada.Strings.Unbounded.Unbounded_String;
+      Color : Natural range 0 .. 3 := 0;
+   end record;
+   --  Up to 256 marks per digest.
+   package Marks is new Ada.Containers.Vectors (Positive, Mark);
+   --  Restorable canonical reading location.
+   --  @field Page Physical page.
+   --  @field Anchor Canonical point at viewport center.
+   --  @field Factor Logical zoom.
+   --  @field Turn User rotation.
+   --  @field Mode Layout index.
+   --  @field Fit Sizing index.
+   type Position is record
+      Page : Positive := 1;
+      Anchor : Pdflib.Geometry.Point := (0.0, 0.0);
+      Factor : Viewer_Layout.Zoom := 1.0;
+      Turn : Viewer_Layout.Rotation := 0;
+      Mode, Fit : Natural range 0 .. 2 := 0;
+   end record;
+   --  Shared digest state with revision acknowledgements.
+   --  @field Digest Source fingerprint.
+   --  @field Pages Physical page count.
+   --  @field Repair Repair policy.
+   --  @field Rebuilt Page tree recovered.
+   --  @field Encrypted Source requires protected-state policy.
+   --  @field Place Reading position.
+   --  @field Entries Local marks.
+   --  @field Revision Latest in-memory edit.
+   --  @field Saved Last successful write.
+   type Snapshot is record
+      Digest : Viewer_Sessions.Fingerprint := [others => ' '];
+      Pages : Natural := 0;
+      Repair, Rebuilt, Encrypted : Boolean := False;
+      Place : Position;
+      Entries : Marks.Vector;
+      Revision, Saved : Natural := 0;
+   end record;
+   --  Storage result.
+   --  @enum Ready Current state or completed write.
+   --  @enum Missing No saved state.
+   --  @enum Recovered Restored from last good backup.
+   --  @enum Incompatible Different schema or mapping.
+   --  @enum Damaged Invalid contents.
+   --  @enum Read_Only Lock unavailable.
+   --  @enum Conflict Stale revision.
+   --  @enum Failed IO or serialization error.
+   --  @enum Refused Policy refusal.
+   --  @enum Exists Explicit replacement required.
+   type Outcome is (Ready, Missing, Recovered, Incompatible, Damaged, Read_Only, Conflict, Failed, Refused, Exists);
+   --  Derive the storage identity from a document session.
+   --  @param Info Authenticated open.
+   --  @return Initial state without any extracted text.
+   function Initial (Info : Viewer_Sessions.Snapshot) return Snapshot;
+   --  Create or update one mark.
+   --  @param Value State to edit.
+   --  @param Item Mark to add or edit.
+   --  @param Index Zero to append, otherwise existing mark index.
+   --  @return Whether committed in memory.
+   function Put (Value : in out Snapshot; Item : Mark; Index : Natural := 0) return Boolean;
+   --  Remove one mark.
+   --  @param Value State to edit.
+   --  @param Index Existing mark.
+   procedure Remove (Value : in out Snapshot; Index : Positive);
+   --  Record completion without losing newer edits.
+   --  @param Value Shared state.
+   --  @param Revision Successfully written revision.
+   procedure Acknowledge (Value : in out Snapshot; Revision : Natural);
+   --  Restore only a compatible source and mapping.
+   --  @param Store Private directory.
+   --  @param Value Initialized identity and returned state.
+   --  @return Restore status.
+   function Load (Store : Viewer_Files.Owner; Value : in out Snapshot) return Outcome;
+   --  Replace a revision and keep its last valid backup.
+   --  @param Store Writer lock.
+   --  @param Value Frozen state.
+   --  @return Commit result.
+   function Save (Store : Viewer_Files.Owner; Value : Snapshot) return Outcome;
+   --  Forget this digest without touching the document.
+   --  @param Store Writer lock.
+   --  @param Value Verified identity.
+   --  @return Deletion outcome for private state and backup only.
+   function Delete (Store : Viewer_Files.Owner; Value : Snapshot) return Outcome;
+   --  Write a user-authorized export outside the private store.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output.
+   --  @param Markdown Use escaped Markdown instead of JSON.
+   --  @param Replace Explicit overwrite approval.
+   --  @param Copy_Allowed Session export authorization.
+   --  @return Export result.
+   function Export
+     (Store : Viewer_Files.Owner; Value : Snapshot; Source, Path : String;
+      Markdown, Replace, Copy_Allowed : Boolean) return Outcome;
+end Viewer_State;

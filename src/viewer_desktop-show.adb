@@ -1,0 +1,565 @@
+separate (Viewer_Desktop)
+function Show
+  (Files : Viewer_Chooser.Paths.Vector; Text : not null access function (Key : String) return String;
+   Headless, Smoke : Boolean;
+      Observe : access procedure
+        (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input) := null;
+      State_Directory : String := "";
+      Set_Locale : access procedure (Code : String) := null;
+      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null)
+      return Boolean
+is
+   Finder_Test : constant Boolean := Smoke and then not Headless and then Hostkit.Host.Current = Hostkit.Host.MacOS;
+   App : Controller;
+   Pictures : Viewer_Images.Cache;
+   Font : Guikit.Text.Renderer;
+   Device : GPU.Vulkan_Renderer;
+   Win : aliased Window;
+   Native : constant W.Window_Reference := W.Window (Win)'Unchecked_Access;
+   Started, Watching, Presented, Verified, Done : Boolean := False;
+   Width : Positive := 1024;
+   Height : Positive := 768;
+   Scale : Density := 1.0;
+   Tabs : Views;
+   Current : Positive := 1;
+   Tab_Span : constant Positive := 154;
+   function First_Tab return Positive is
+      Start : Positive := Current;
+      Remaining : Natural := Integer'Max (0, Width / Tab_Span - 1);
+   begin
+      while Start > Tabs'First and then Remaining > 0 loop
+         Start := Start - 1;
+         if Tabs (Start).Id /= 0 then
+            Remaining := Remaining - 1;
+         end if;
+      end loop;
+      return Start;
+   end First_Tab;
+   type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD);
+   type Transfer is record
+      Kind : Request_Kind := Startup;
+      Slot : Natural := 0;
+      Data : Local.Snapshot;
+      Config : Viewer_Settings.Config;
+      Result : Local.Outcome := Local.Missing;
+      Source, Target : Unbounded_String;
+      Replace, Permitted, Locked : Boolean := False;
+   end record;
+   task Writer is
+      pragma Storage_Size (16 * 1024 * 1024);
+      entry Start_Work (Item : Transfer);
+      entry Finish (Item : out Transfer);
+   end Writer;
+   task body Writer is separate;
+   type Record_State is record
+      Data : Local.Snapshot;
+      Loaded, Blocked, Saving, Removed : Boolean := False;
+      Due : Time := Time_First;
+   end record;
+   States : array (1 .. 32) of Record_State;
+   Settings : Viewer_Settings.Config;
+   Tree : Accessibility_Node_Vectors.Vector;
+   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document);
+   type Binding is record
+      Kind : Binding_Kind := Passive;
+      Index : Natural := 0;
+   end record;
+   Actions : array (1 .. 512) of Binding;
+   Access_Focus : Natural := 0;
+   Published_Tab : Session_Id := 0;
+   Attached, Bridge_Failed, RTL : Boolean := False;
+   Edit_Keys : Viewer_Settings.Shortcuts;
+   procedure Language is
+      Code : constant String :=
+        (case Settings.Locale is
+            when Config.Automatic => "",
+            when Config.English => "en",
+            when Config.Danish => "da",
+            when Config.German => "de",
+            when Config.Arabic => "ar");
+      Locale : constant String :=
+        (if Code = "" then Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale) else Code);
+   begin
+      RTL := Locale'Length >= 2 and then Locale (Locale'First .. Locale'First + 1) in "ar" | "he" | "fa" | "ur";
+      if Set_Locale /= null then
+         Set_Locale (Code);
+      end if;
+   end Language;
+   Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
+   Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
+   type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Confirm_Action, Export_Path,
+                        Confirm_Overwrite, Save_Error, Bind_Keys);
+   Dialog, Interrupted : Dialog_Kind := Reading_Page;
+   Intent : Command := Bookmark_Page;
+   Mark_Index : Positive := 1;
+   function Color_Name (Index : Viewer_Highlights.Ink) return String is
+     (Text (case Index is
+               when 0 => "mark_amber", when 1 => "mark_green", when 2 => "mark_blue", when 3 => "mark_pink"));
+   Editing : Natural := 0;
+   Message : Unbounded_String;
+   Private_Clipboard : Unbounded_String;
+   Caret, Origin : Natural := 0;
+   Field : Wide.Unbounded_Wide_Wide_String;
+   Pending_Write : Transfer;
+   Pending_Recent : Unbounded_String;
+   Failed_Slot : Natural := 0;
+   Preferences_Paused : Boolean := False;
+   Queued, Writing_Action, Closing, Exiting, Discarding : Boolean := False;
+   function Dirty (S : Record_State) return Boolean is (S.Data.Revision > S.Data.Saved);
+   function Has_State return Boolean is
+     (Tabs (Current).Slot > 0 and then States (Tabs (Current).Slot).Loaded
+      and then not States (Tabs (Current).Slot).Blocked and then not States (Tabs (Current).Slot).Removed);
+   function Can_Edit return Boolean is (Can_Write and then Has_State);
+   Known : Descriptions;
+   Next : Positive := 1;
+   Controls : Buttons;
+   Count : Natural := 0;
+   Entry_Text : Secret;
+   Sidebar, Focused, Choosing, Browsing : Boolean := False;
+   Palette, Entering, Zooming, Information : Boolean := False;
+   Searching, Drag_Text : Boolean := False;
+   Draft : VT.Request;
+   Drag_Start : VT.Caret;
+   type Visible_Page is record
+      Id : Session_Id;
+      Page : Positive;
+      Mapping : Placement;
+   end record;
+   Visible : array (1 .. 41) of Visible_Page;
+   Visible_Count : Natural := 0;
+   Highlight : Command := Choose;
+   function Menu_First return Positive is
+     (Integer'Max (1, Command'Pos (Highlight) - Integer'Max (0, (Height - 162) / 26)));
+   Panel_Mode : Section := Thumbnails;
+   function Section_Key return String is
+     (case Panel_Mode is
+         when Thumbnails => "thumbnails", when Details => "details", when Contents => "outline",
+         when Annotations => "show_annotations", when Marks => "browse_marks", when Results => "show_results");
+   function Paired (Page : Positive) return Boolean is (Page > 1 or else not Settings.Separate_Cover);
+   function Spread_Start (Page : Positive) return Positive is
+     (if not Paired (Page) then 1 elsif Settings.Separate_Cover then Page - Page mod 2
+      else Page - (Page - 1) mod 2);
+   procedure Edit (Value : in out Wide.Unbounded_Wide_Wide_String; E : Event; Max : Positive;
+                   Numeric : Boolean := False) is separate;
+   function Display_Field (Value : Wide.Unbounded_Wide_Wide_String; Pixels : Natural) return String is
+      S : constant Wide_Wide_String := Wide.To_Wide_Wide_String (Value);
+      L : constant Natural := Natural'Min (S'Length, Natural'Min (Caret, Origin));
+      R : constant Natural := Natural'Min (S'Length, Natural'Max (Caret, Origin));
+      Span : constant Positive := Integer'Max (1, (Pixels - 80) / 18);
+      Left : constant Natural := Integer'Max (0, Integer'Min (Caret, S'Length) - Span);
+      Start : constant Natural := Natural'Max (Left, L);
+   begin
+      return UTF.Encode ((if Left > 0 then "..." else "") & S (Left + 1 .. Start)
+                         & (if L = R then "|" else "[" & S (Start + 1 .. R) & "]") & S (R + 1 .. S'Last));
+   end Display_Field;
+   Address : Unbounded_String;
+   Address_Shown : Boolean := False;
+   function Columns return Positive is (Integer'Max (1, (Width - 80) / 20));
+   function Address_Lines return Natural is ((Length (Address) + Columns - 1) / Columns);
+   function Can_Launch return Boolean is
+     (not Headless and then Hostkit.Host.Current /= Hostkit.Host.Unsupported and then Height >= 270
+      and then (Hostkit.Host.Current /= Hostkit.Host.Windows or else Length (Address) <= 259)
+      and then Width >= 320 and then 240 + 26 * Address_Lines <= Height);
+   type Thumb is record
+      Version : Stamp;
+      Page : Natural := 0;
+      Width, Height : Natural := 0;
+      Bytes : Guikit.Shared_Bytes.Bytes;
+   end record;
+   Thumbs : array (1 .. 12) of Thumb;
+   Side_Width : Integer range 150 .. 480 := 200;
+   Resize_Side : Boolean := False;
+   Folder : Viewer_Chooser.Listing;
+   function Document_Enabled (Op : Command) return Boolean is
+     (case Op is
+         when Mark_Text => Can_Edit and then not Tabs (Current).Reader.Selection.Boxes.Is_Empty,
+         when Copy_Selection => Allowed (App, Tabs (Current).Id, Copy_Text)
+           and then Length (Tabs (Current).Reader.Selection.Content) > 0,
+         when Next_Match | Previous_Match => not Tabs (Current).Reader.Hits.Is_Empty,
+         when Find_Text => Allowed (App, Tabs (Current).Id, Search_Page),
+         when Go_Back => Tabs (Current).Past.Count > 0,
+         when Go_Forward => Tabs (Current).Future.Count > 0,
+         when Reload => Allowed (App, Tabs (Current).Id, Reopen),
+         when others => Allowed (App, Tabs (Current).Id, Read_Page));
+   function Enabled (Op : Command) return Boolean is
+     (case Op is
+         when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
+         when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
+         when Change_Theme | Change_Language | Shortcuts => True,
+         when Recent_Files => not Settings.Recent.Is_Empty,
+         when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
+         when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
+         when Browse_Marks => Has_State,
+         when Export_JSON | Export_MD => Has_State and then Allowed (App, Tabs (Current).Id, Export_Text),
+         when others => Document_Enabled (Op));
+   Limit : constant Time := Clock + Seconds (30);
+   Status : Pdflib.Status;
+   Has_Page, Waiting : Boolean := False;
+
+   task Browser is
+      entry Start (Path : String);
+      entry Collect (Value : out Viewer_Chooser.Listing);
+   end Browser;
+   task body Browser is
+      Name : Unbounded_String;
+      Data : Viewer_Chooser.Listing;
+   begin
+      loop
+         select
+            accept Start (Path : String) do
+               Name := To_Unbounded_String (Path);
+            end Start;
+         or
+            terminate;
+         end select;
+         begin
+            Viewer_Chooser.Browse (Data, To_String (Name));
+         exception
+            when others =>  --  AQ: audited exception boundary. Return a failed listing through Collect.
+               Data := (Failed => True, others => <>);
+         end;
+         select
+            accept Collect (Value : out Viewer_Chooser.Listing) do
+               Value := Data;
+            end Collect;
+         or
+            terminate;
+         end select;
+      end loop;
+   end Browser;
+
+   procedure Select_Tab (I : Positive) is
+   begin
+      Clear (Entry_Text);
+      Searching := False;
+      Drag_Text := False;
+      Dialog := Reading_Page;
+      Current := I;
+      Address := Null_Unbounded_String;
+      Information := False;
+      Entering := False;
+      Zooming := False;
+      Win.Dirty := True;
+      Message := Null_Unbounded_String;
+   end Select_Tab;
+
+   procedure Add (Path : String) is
+      Id : Session_Id;
+   begin
+      Open (App, Path, Id, Status);
+      Win.Dirty := True;
+      if Status /= Success then
+         Message := To_Unbounded_String (Text ("limit"));
+         return;
+      end if;
+      for I in Tabs'Range loop
+         if Tabs (I).Id = Id then
+            Select_Tab (I);
+            return;
+         end if;
+      end loop;
+      for I in Tabs'Range loop
+         if Tabs (I).Id = 0 then
+            Tabs (I) := (Id => Id, Name => To_Unbounded_String (Ada.Directories.Simple_Name (Path)),
+                         Source => To_Unbounded_String (Path), Layout => Mode'Val (Settings.Mode), others => <>);
+            Select_Tab (I);
+            return;
+         end if;
+      end loop;
+   end Add;
+
+   procedure Geometry_Ready (Version : Stamp; Page : Pages.Page_Descriptor) is
+   begin
+      Known (Next) := (Version.Id, Version.Document, Page);
+      Next := Next mod Known'Last + 1;
+      Win.Dirty := True;
+   end Geometry_Ready;
+
+   procedure Display
+     (Version : Stamp; Request : Tile_Request; Page : Pages.Page_Descriptor;
+      Mapping : Viewer_Layout.Placement; Image : Rendering.Surface;
+      Outcome : Pdflib.Status; Quality : Diagnostics.Quality_Flags; Fixed : Boolean)
+   is
+      pragma Unreferenced (Mapping);
+      use type Diagnostics.Quality_Flags;
+   begin
+      Viewer_Images.Put (Pictures, Version, Request, Image, Outcome, Status);
+      if Status /= Success then
+         Message := To_Unbounded_String (Text ("limit"));
+      end if;
+      for T of Tabs loop
+         if T.Id = Version.Id and then T.Page = Page.Index then
+            T.Fixed := Fixed;
+            T.Warnings := T.Warnings or Quality;
+         end if;
+      end loop;
+      Geometry_Ready (Version, Page);
+   end Display;
+
+   procedure Receive_Thumbnail (Version : Stamp; Page, Width, Height : Positive; Data : Byte_Array) is
+      Bytes : Byte_Vectors.Vector;
+   begin
+      if Width <= 96 and then Height <= 96 and then Data'Length = Width * Height * 4 then
+         for B of Data loop
+            Bytes.Append (B);
+         end loop;
+         Thumbs (1 + Page mod Thumbs'Length) := (Version, Page, Width, Height, Guikit.Shared_Bytes.To_Shared (Bytes));
+         Win.Dirty := True;
+      end if;
+   end Receive_Thumbnail;
+
+   procedure Receive_Details (Version : Stamp; Value : Viewer_Details.Panel) is
+   begin
+      for T of Tabs loop
+         if T.Id = Version.Id and then T.Page = Value.Page then
+            T.Panel := Value;
+            if Panel_Mode not in Results | Marks then
+               T.Row := 1;
+            end if;
+            Win.Dirty := True;
+         end if;
+      end loop;
+   end Receive_Details;
+
+   procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
+   begin
+      if Panel then
+         Receive_Details (Version, (Page => Page, Partial => True, others => <>));
+      else
+         Thumbs (1 + Page mod Thumbs'Length) := (Version, Page, others => <>);
+      end if;
+      Win.Dirty := True;
+   end Unavailable;
+
+   procedure Forget (Tab : in out View) is
+   begin
+      for T of Thumbs loop
+         if T.Version.Id = Tab.Id then
+            T := (others => <>);
+         end if;
+      end loop;
+      Tab.Slot := 0;
+      Tab.Restored := False;
+      Tab.Spoken := Null_Unbounded_String;
+      Tab.Spoken_Page := 0;
+      Tab.Reader := (others => <>);
+      Tab.Panel := (others => <>);
+      Tab.Past.Count := 0;
+      Tab.Future.Count := 0;
+      Viewer_Images.Retire (Pictures, Tab.Id);
+   end Forget;
+
+   function Here (T : View) return Location is (T.Page, T.Factor, T.Sizing, T.Layout, T.Turn, T.X, T.Y);
+
+   procedure Push (H : in out History; L : Location) is
+   begin
+      if H.Count = H.Items'Last then
+         H.Items (1 .. 127) := H.Items (2 .. 128);
+         H.Count := H.Count - 1;
+      end if;
+      H.Count := H.Count + 1;
+      H.Items (H.Count) := L;
+   end Push;
+
+   procedure Jump (Page : Natural; Destination : Navigation.Destination := (others => <>)) is separate;
+   procedure Follow (Target : Navigation.Link_Target) is separate;
+
+   procedure Browse (Path : String) is
+   begin
+      if not Browsing then
+         Browser.Start (Path);
+         Choosing := True;
+         Browsing := True;
+      end if;
+   end Browse;
+
+   procedure Receive_Text (Version : Stamp; Value : VT.Reply) is separate;
+   procedure Select_Text (First, Last : VT.Caret; Center : Boolean := False) is
+      T : View renames Tabs (Current);
+      R : Reading renames T.Reader;
+   begin
+      R.Selection := (others => <>);
+      R.Center := Center;
+      Request_Text (App, T.Id, (Kind => VT.Select_Range, First => First, Last => Last,
+                    Invisible => R.Query.Invisible, others => <>), Status);
+      R.Selecting := Status = Success;
+      if not R.Selecting then
+         Message := To_Unbounded_String (Text ("limit"));
+      end if;
+   end Select_Text;
+
+   procedure Advance_Search is separate;
+   function Position_Of (Tab : View) return Local.Position is
+     ((Tab.Page, Inverse (Tab.Mapping, (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0)),
+       Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
+   procedure Mark_Action (Op : Command) is separate;
+   procedure Handle_Dialog (E : Event) is separate;
+   procedure Set_Section (Value : Section) is
+   begin
+      Panel_Mode := Value;
+      Sidebar := True;
+      Focused := False;
+      Tabs (Current).Row := (if Value = Results then Integer'Max (1, Tabs (Current).Reader.Chosen) else 1);
+      Win.Dirty := True;
+   end Set_Section;
+   procedure Set_Zoom (Factor : Zoom) is
+      T : View renames Tabs (Current);
+   begin
+      if T.Mapping.Width > 0 then
+         T.Target := (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0);
+         T.Anchor_Point := Inverse (T.Mapping, T.Target);
+         T.Pinned := True;
+      end if;
+      T.Factor := Factor;
+      T.Sizing := Free;
+      T.Failed := False;
+      Message := Null_Unbounded_String;
+      Move_View (App, T.Id);
+   end Set_Zoom;
+   procedure Execute (Op : Command) is separate;
+   package Sidebar_Lists is
+      function Row_Count return Natural;
+      function Source_Row (Number : Positive) return Positive;
+      procedure Pick_Row (Number : Positive; Activate : Boolean);
+   end Sidebar_Lists;
+   package body Sidebar_Lists is separate;
+   use Sidebar_Lists;
+   procedure Synchronize is separate;
+   procedure Handle (E : Event) is separate;
+   function Frame return GPU.Submission_Batch is separate;
+
+   procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is separate;
+   procedure Service_Accessibility is separate;
+   procedure Cleanup is
+   begin
+      Clear (Entry_Text);
+      if Attached then
+         Attached := False;
+         Access_Session.Forget (1);
+         Access_Session.Stop;
+      end if;
+      Shutdown (App);
+      if Headless and then Smoke then
+         GPU.Shutdown (Device);
+      end if;
+      if Started then
+         Started := False;
+         GPU.Shutdown (Device);
+         if Watching then
+            Paths.Forget (Native);
+         end if;
+         if W.Initialized (Native) then
+            W.Destroy (Native);
+         end if;
+         Glfw.Shutdown;
+      end if;
+   end Cleanup;
+
+   procedure Tick is separate;
+   procedure Load_Preferences is
+   begin
+      if Persistent then
+         declare
+            Init : Transfer;
+         begin
+            Writer.Start_Work (Init);
+            Writer.Finish (Init);
+            Settings := Init.Config;
+            Can_Write := Init.Locked;
+            Width := Settings.Width;
+            Height := Settings.Height;
+            if not Can_Write then
+               Message := To_Unbounded_String (Text ("read_only"));
+            end if;
+         end;
+      end if;
+   end Load_Preferences;
+
+   function Open_Window return Boolean is
+   begin
+      if Headless and then Smoke then
+         if GPU.Initialize_Headless (Device, Width, Height) /= GPU.Vulkan_Swapchain_Ready then
+            return False;
+         end if;
+         GPU.Set_Readback_Enabled (Device, True);
+      elsif not Headless then
+         if not Glfw.Open_Requests.Install and then Hostkit.Host.Current = Hostkit.Host.MacOS and then Smoke then
+            return False;
+         end if;
+         Glfw.Init;
+         Started := True;
+         GPU.Configure_Window_Hints (Resizable => True, Visible => True);
+         Access_Session.Start;
+         Attached := True;
+         W.Init (Native, Glfw.Size (Width), Glfw.Size (Height), Text ("title"));
+         W.Enable_Callback (Native, W.Callbacks.Refresh);
+         W.Enable_Callback (Native, W.Callbacks.Key);
+         W.Enable_Callback (Native, W.Callbacks.Char);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Position);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Button);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Scroll);
+         Paths.Watch (Native, Win.Drops'Access, 33);
+         Watching := True;
+         W.Show (Native);
+         Access_Session.Attach_Window (1, W.Native.Handle (Native));
+         if Finder_Test then
+            declare
+               Requests : Glfw.Open_Requests.Path_Vectors.Vector;
+            begin
+               for Path of Files loop
+                  Requests.Append (Ada.Directories.Full_Name (Path));
+               end loop;
+               if not Glfw.Open_Requests.Send_Through_Host (Requests) then
+                  return False;
+               end if;
+            end;
+         end if;
+         GPU.Set_Readback_Enabled (Device, Smoke);
+      end if;
+      return True;
+   end Open_Window;
+
+   procedure Event_Loop is
+   begin
+      while not Done loop
+         if not Headless and then W.Should_Close (Native) then
+            W.Set_Should_Close (Native, False);
+            Execute (Quit);
+         end if;
+         exit when (Smoke or else Headless) and then Clock >= Limit;
+         Tick;
+         if not Done then
+            if Headless then
+               delay 0.002;
+            else
+               GPU.Wait_For_Events (if Pending (App) > 0 then 0.008 else 0.05);
+            end if;
+         end if;
+      end loop;
+   end Event_Loop;
+
+begin
+   Start (App, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"), Status);
+   if Status /= Success or else Guikit.Text.Initialize
+     (Font, Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"),
+      Guikit.Text.Font_Path_Vectors.Empty_Vector) /= Text_Render_Success
+   then
+      Cleanup;
+      return False;
+   end if;
+   Load_Preferences;
+   if not Finder_Test then
+      for Path of Files loop
+         Add (Path);
+      end loop;
+   end if;
+   if Open_Window then
+      Event_Loop;
+   end if;
+   Cleanup;
+   return (if Headless or else Smoke then Verified else Presented);
+exception
+   when others =>  --  AQ: audited exception boundary. Stop child tasks before propagating a frame failure.
+      Cleanup;
+      raise;
+end Show;

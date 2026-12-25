@@ -1,0 +1,69 @@
+separate (Viewer_State)
+function Encode (Value : Snapshot) return String is
+   D : Document;
+   Root : constant Node := D.New_Object;
+   List : constant Node := D.New_Array;
+   procedure Number (Obj : Node; Key : String; N : Natural) is
+   begin
+      D.Set_Member (Obj, Key, D.New_Integer (Long_Long_Integer (N)));
+   end Number;
+   procedure Text (Obj : Node; Key, S : String) is
+   begin
+      D.Set_Member (Obj, Key, D.New_String (S));
+   end Text;
+   procedure Anchor (Obj : Node; P : Geo.Point) is
+   begin
+      D.Set_Member (Obj, "x", D.New_Float (P.X));
+      D.Set_Member (Obj, "y", D.New_Float (P.Y));
+   end Anchor;
+begin
+   Number (Root, "schema", 1);
+   Number (Root, "revision", Value.Revision);
+   Number (Root, "pages", Value.Pages);
+   Text (Root, "fingerprint", Value.Digest);
+   Text (Root, "basis", Basis);
+   D.Set_Member (Root, "repair", D.New_Boolean (Value.Repair));
+   D.Set_Member (Root, "rebuilt", D.New_Boolean (Value.Rebuilt));
+   D.Set_Member (Root, "encrypted", D.New_Boolean (Value.Encrypted));
+   Number (Root, "page", Value.Place.Page);
+   Anchor (Root, Value.Place.Anchor);
+   Number (Root, "rotation", Value.Place.Turn);
+   Number (Root, "mode", Value.Place.Mode);
+   Number (Root, "fit", Value.Place.Fit);
+   D.Set_Member (Root, "zoom", D.New_Float (Value.Place.Factor));
+   for M of Value.Entries loop
+      declare
+         Obj : constant Node := D.New_Object;
+         Boxes : constant Node := D.New_Array;
+      begin
+         Text (Obj, "id", M.Id);
+         Text (Obj, "created", M.Created);
+         Text (Obj, "modified", M.Modified);
+         Text (Obj, "kind", M.Kind'Image);
+         Number (Obj, "page", M.Page);
+         Number (Obj, "color", M.Color);
+         Anchor (Obj, M.Anchor);
+         Text (Obj, "note", To_String (M.Body_Text));
+         if not Value.Encrypted then
+            Text (Obj, "label", To_String (M.Label));
+            Text (Obj, "quote", To_String (M.Quote));
+         end if;
+         for B of M.Boxes loop
+            declare
+               Q : constant Node := D.New_Array;
+            begin
+               D.Append (Q, D.New_Integer (Long_Long_Integer (B.Page)));
+               for P of B.Box loop
+                  D.Append (Q, D.New_Float (P.X));
+                  D.Append (Q, D.New_Float (P.Y));
+               end loop;
+               D.Append (Boxes, Q);
+            end;
+         end loop;
+         D.Set_Member (Obj, "quads", Boxes);
+         D.Append (List, Obj);
+      end;
+   end loop;
+   D.Set_Member (Root, "marks", List);
+   return Jsonlib.Serializers.To_String (D, Root);
+end Encode;

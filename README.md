@@ -1,0 +1,154 @@
+# PDF Viewer
+
+Native Ada 2022 desktop application in development. Open local PDFs with the toolbar,
+Ctrl+O, drag and drop, or file arguments. The reader uses English, German and Danish messages.
+Use F1 for commands. This build has no platform release qualification.
+
+## Build and check on Linux
+
+Use Alire with the sibling projects listed in [the dependency record](docs/DEPENDENCIES.md).
+Apply the [required pdflib and Guikit changes](upstream/README.md) before building.
+The original sibling revisions lack APIs used by the viewer and its tests.
+Keep their original directory names. The manifests select GNAT Native 15.2.1 and development
+profiles. Install the Vulkan loader, GLFW and an available display backend for a live run.
+The Linux link audit uses binutils. The probe reads the sibling pdflib fixture tree and
+`/usr/share/color/icc/colord/sRGB.icc`. Set `PDF_VIEWER_TEST_ICC` to a trusted RGB ICC
+profile to use a different local fixture.
+
+```
+alr -n update
+alr -n --chdir=tests update
+alr -n --chdir=tools update
+alr -n build
+alr -n test
+alr -n --chdir=tools build
+tools/bin/check_all
+bin/pdf_viewer --headless-gui
+bin/pdf_viewer
+```
+
+Run tools from the application root. The development check prints capability gaps as BLOCK
+and unavailable live checks as SKIP. Neither qualifies a platform. See [task status](docs/TASK_STATUS.md)
+for measured results and [the implementation plan](pdf_viewer_implementation_plan.md) for phase gates.
+
+## Licensing
+
+[Application license](LICENSE) applies to viewer code. DejaVu Sans is distributed with
+[its notice](share/fonts/DejaVu-NOTICE). URW Base 35 is separate font data distributed under
+AGPL-3.0 with a font exception and [its own notice](share/fonts/urw-base35/COPYRIGHT.debian).
+See [fixture provenance](tests/fixtures/MANIFEST.md).
+
+## Vulkan image test
+
+Run `tools/bin/probe_vulkan` to test a real Vulkan swapchain on drivers with
+`VK_EXT_headless_surface`. It presents five frames and checks the returned
+pixels and transfer counts. Exit 77 means the extension is unavailable.
+The desktop window and input path have their own `bin/pdf_viewer --live-smoke`
+test. The development check runs both and reports their statuses independently.
+
+## Structural checks
+
+`bin/pdf_viewer --check file.pdf [more.pdf ...]` requires strict structural
+opening. `--check-repair` permits bounded repair and reports reconstructed
+structure. Neither mode writes the source or validates rendering. Both try
+the empty password only. Any unsuccessful input makes the command exit 1.
+For names beginning with a dash, use a relative path starting with `./`.
+
+## Reading
+
+Run `bin/pdf_viewer tests/fixtures/basic.pdf` to open a sample. Additional paths
+open in separate tabs. Use Ctrl+Tab to cycle them and Ctrl+W to close a tab.
+Page Up and Page Down navigate. Ctrl+plus and Ctrl+minus zoom, Ctrl+0 fits
+the page, Ctrl+R rotates, and M cycles single, spread and continuous modes.
+Ctrl+Shift+0 sets 100% (96 logical pixels per inch). Click the percentage
+or press Ctrl+Z to enter 10 through 800. Up and Down step through presets.
+Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar. F6 toggles focus mode and F11 toggles
+fullscreen. Esc dismisses the active prompt, exits a focused or fullscreen
+view, or quits. Use Ctrl+Q to quit immediately.
+
+The desktop attempts an empty password first. Enter a requested password in
+the masked field and press Enter. Esc cancels the attempt. The strict and
+repair control reopens the file with the opposite recovery policy.
+
+`bin/pdf_viewer --headless-gui tests/fixtures/basic.pdf` builds an actual
+reader submission without a window. The corresponding `--live-smoke`
+requires a desktop surface and readback. The AUnit reader test can exercise
+Vulkan with the headless surface extension independently of that window.
+
+Ctrl+G accepts a physical page number. The status bar shows its PDF label
+when present. Alt+Left and Alt+Right follow navigation history. F4 or a click
+on the sidebar heading cycles thumbnails, combined document details,
+outline, annotations and fields, local marks and search results. The
+combined view includes links and metadata. Use Up, Down and Enter to
+choose and activate a row. Ctrl+I
+shows file size, PDF version, protection, permissions and document details.
+Esc dismisses the information view.
+
+A web link requires a second, explicit Enter after the confirmation
+frame appears. Esc cancels. Ctrl+C copies the address if permitted.
+Browser launch is limited to short, fully displayed ASCII HTTP(S)
+addresses. Hostkit calls gio on Linux, open on macOS and the native URL
+handler on Windows. Document actions,
+attachment opening and form submission are disabled.
+
+## Find and select text
+
+Ctrl+F opens search. Use F2 for literal matching, F3 for whole words and F4
+to include or omit invisible text. Enter starts the search. Outside the
+dialog, Ctrl+J opens the results sidebar. F3 and Shift+F3 navigate results
+and Esc cancels. Search follows
+pdflib's heuristic reading order. Scans with no embedded text need OCR
+outside the viewer. An incomplete scan cannot establish a wrap.
+
+Use Shift+drag for text selection, Shift+Left or Right for caret ranges,
+Shift+Page Up or Page Down for adjacent pages, and Ctrl+A for the current
+page. Ctrl+C copies permitted text. Esc clears the selection. Selection is
+bounded to 32 pages, 4096 highlighted clusters and 256 KiB of UTF-8.
+Fixed-size appearance geometry is suppressed where ordinary PDF coordinates
+cannot safely describe the rendered text.
+
+## Local state
+
+Ctrl+D bookmarks the current position. Ctrl+N adds a note. With text
+selected, Ctrl+H highlights it. Ctrl+B opens local annotations. Use
+Up and Down to choose a mark, Enter to visit it, E to edit its note,
+C to cycle amber, green, blue and pink, or
+Delete to request removal. F1 includes recent files, JSON and Markdown
+export, and separate commands to clear recent paths, reset marks or delete
+reading state. Deleting reading state does not remove a PDF or export.
+
+Live sessions store preferences and per-digest data in the Hostkit config
+directory under pdf_viewer. A second instance uses read-only state when the
+nonblocking lock is held. Exports are plaintext and require an explicit path
+with the matching .json or .md extension. Protected files retain geometry
+and user notes without extracted quotes. State files are private, not
+encrypted. Avoid placing sensitive information in notes.
+
+## Language and access
+
+F7 cycles dark, light and high contrast themes. F8 cycles the system locale,
+English, German, Danish and Arabic layout with English fallback. The page
+image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
+a slot with Up or Down, change its action with Left or Right and save with
+Enter. Delete clears the slot. Duplicate assignments are refused. Use Esc to return without saving.
+On macOS use Command in place of Ctrl.
+
+In the recent files list, Delete followed by Enter removes the selected
+path from the list. The PDF stays on disk. In search, notes, export paths,
+page and zoom fields, use Home, End or arrows with Shift to select and
+Ctrl+A/X/C/V to select all, cut, copy or paste. Password entry is separate.
+
+The live window uses Guikit's accessibility session. Page text is available
+to assistive technology only with the corresponding document permission.
+A missing bridge is a release blocker. The headless tree test verifies
+application behavior independently of any native screen reader.
+
+See [PDF support](docs/PDF_SUPPORT.md), [security](docs/SECURITY.md),
+[state format](docs/STATE_FORMAT.md) and [verification](docs/TESTING.md)
+for limits and reproducible development checks.
+
+## Distribution
+
+[Release instructions](docs/RELEASE.md) cover the Linux prefix package,
+platform installers, native desktop checks and the mandatory quality report.
+Use a release-profile build for packaging. No platform is release-qualified.

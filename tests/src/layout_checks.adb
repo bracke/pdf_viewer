@@ -1,0 +1,251 @@
+with Interfaces;
+with Viewer_Highlights;
+with Viewer_Text;
+with Viewer_Images;
+with Guikit.Draw;
+with Ada.Directories;
+with AUnit.Assertions; use AUnit.Assertions;
+with Viewer_Layout; use Viewer_Layout;
+with Viewer_Sessions; use Viewer_Sessions;
+with Fixture_PDFs;
+with Pdflib; use Pdflib;
+with Pdflib.Pages;
+with Pdflib.Documents;
+with Pdflib.Display_Lists;
+with Pdflib.Geometry; use Pdflib.Geometry;
+with Pdflib.Limits;
+with Pdflib.Rendering; use Pdflib.Rendering;
+with Pdflib.Diagnostics;
+with Ada.Real_Time; use Ada.Real_Time;
+
+procedure Layout_Checks is
+   Page : Pages.Page_Descriptor := (Width => 600.0, Height => 300.0, others => <>);
+   Item : Placement;
+   Result : Status;
+   Index : Page_Index;
+   Pointer : constant Point := (73.75, 140.125);
+   App : Controller;
+   Id : Session_Id;
+   Request : Tile_Request;
+   Store : Viewer_Images.Cache;
+   First_Serial : Natural := 0;
+   Calls : Natural := 0;
+   Root : constant String := (if Ada.Directories.Exists ("share/fonts") then "" else "../");
+
+   procedure Check_Ink is
+      use type Interfaces.Unsigned_8;
+      Boxes : Viewer_Text.Regions.Vector;
+      Images : Guikit.Draw.Image_Quad_Vectors.Vector;
+      Capped : Boolean;
+      Red : constant array (0 .. 3) of Interfaces.Unsigned_8 := [255, 52, 75, 244];
+      Mapping : constant Placement := (Origin => (0.0, 0.0), others => <>);
+   begin
+      for I in Red'Range loop
+         declare
+            X : constant Long_Float := Long_Float (4 * I);
+         begin
+            Boxes.Append (Viewer_Text.Region'(1, [(X, 0.0), (X + 3.0, 0.0), (X + 3.0, 2.0), (X, 2.0)]));
+         end;
+      end loop;
+      Viewer_Highlights.Draw (Boxes, 1, Mapping, (0, 0, 16, 8), Images, Capped, 1, [0, 1, 2, 3]);
+      Assert (not Capped and then Images.Last_Index = 1, "palette shares a tile");
+      for I in Red'Range loop
+         Assert (Images (1).Pixels.Element (16 * I + 1) = Red (I)
+                 and then Images (1).Pixels.Element (16 * I + 4) = 105
+                 and then Images (1).Pixels.Element (16 * I + 16) = 0, "quad tint and transparent gap");
+      end loop;
+   end Check_Ink;
+
+   procedure Display
+     (Version : Stamp; Request : Tile_Request; Page : Pages.Page_Descriptor; Mapping : Placement; Image : Surface;
+      Outcome : Status; Quality : Diagnostics.Quality_Flags; Fixed : Boolean)
+   is
+      pragma Unreferenced (Quality, Fixed);
+      Area : constant Pixel_Rectangle := Tile (Mapping, Request.Column, Request.Row);
+   begin
+      Assert (Outcome = Success and then Page.Index = Request.Page and then Version.Id = Id, "accepted tile");
+      Assert (Image.Area = Area and then Image.Stride = Area.Width * 4, "exact device area");
+      declare
+         Images : Guikit.Draw.Image_Quad_Vectors.Vector;
+         Code : Status;
+      begin
+         Viewer_Images.Put (Store, Version, Request, Image, Outcome, Code);
+         Assert (Code = Success, "image conversion");
+         Viewer_Images.Emit (Store, Version, Request, 0, 0, (0, 0, 512, 512), Images, Code);
+         Assert (Code = Success and then Images.Last_Index = 1, "one tile");
+         if Calls = 0 then
+            First_Serial := Images (1).Pixels.Serial;
+         elsif Calls = 1 then
+            Assert (First_Serial = Images (1).Pixels.Serial, "reuse upload identity");
+         end if;
+      end;
+      Calls := Calls + 1;
+   end Display;
+
+   procedure Fetch is
+      Before : constant Natural := Calls;
+      Deadline : constant Time := Clock + Seconds (30);
+   begin
+      Request_Tile (App, Id, Request, Result);
+      Assert (Result = Success, "tile admission");
+      while Pending (App) > 0 loop
+         Poll (App, Display => Display'Access);
+         Assert (Clock < Deadline, "tile timeout");
+         delay 0.001;
+      end loop;
+      Assert (Calls = Before + 1, "delivery " & Inspect (App, Id).Result'Image);
+   end Fetch;
+   procedure Check_Transforms is
+   begin
+      for I in 0 .. 3 loop
+         declare
+            Turn : constant Rotation := I * 90;
+            P, A : Point;
+         begin
+            Place (Page, 1.0, 1.25, Turn, Item, Result);
+            Assert (Result = Success and then Item.Width = (if I mod 2 = 0 then 1000 else 500), "extent");
+            for X in 0 .. 1 loop
+               for Y in 0 .. 1 loop
+                  A := (Long_Float (X) * Page.Width, Long_Float (Y) * Page.Height);
+                  P := Inverse (Item, Forward (Item, A));
+                  Assert (abs (P.X - A.X) < 1.0E-8 and then abs (P.Y - A.Y) < 1.0E-8, "corner inverse");
+               end loop;
+            end loop;
+            A := Inverse (Item, Pointer);
+            Place (Page, 2.125, 1.75, Turn, Item, Result);
+            Anchor (Item, A, Pointer);
+            P := Forward (Item, A);
+            Assert (abs (P.X - Pointer.X) < 1.0E-8 and then abs (P.Y - Pointer.Y) < 1.0E-8, "zoom anchor");
+         end;
+      end loop;
+      Assert (Fit (Page, 0, 800, 400) = 1.0 and then Fit (Page, 90, 800, 400) = 0.5, "fit");
+      Place (Page, 1.0, 1.25, 0, Item, Result);
+      Assert (Tile (Item, 1, 0) = (512, 0, 488, 500) and then Tile (Item, Natural'Last, 0).Width = 0, "edge");
+      Item.Height := 100_000;
+   end Check_Transforms;
+
+   procedure Check_Index is
+   begin
+      for I in 1 .. 50_000 loop
+         Append (Index, Item, 10, Result);
+         Assert (Result = Success, "page indexing");
+      end loop;
+      Assert (Height (Index) = 5_000_500_000 and then Locate (Index, Height (Index) - 1) = 50_000
+              and then Locate (Index, Height (Index)) = 0 and then Locate (Index, 100_010) = 2, "large offsets");
+      Assert (Origin (Index, 2, 1200, 100_010) = (100.0, 10.0), "page centering");
+      Append (Index, Item, 0, Result);
+      Assert (Result = Resource_Limit_Exceeded, "index limit");
+      Reset (Index);
+      Page.Width := 1.0E12;
+      Place (Page, 8.0, 2.0, 0, Item, Result);
+      Assert (Result /= Success, "unrepresentable width");
+   end Check_Index;
+
+   procedure Check_Rendering is
+   begin
+      declare
+         Doc : Documents.Document;
+         List : Display_Lists.Display_List;
+         Log : Diagnostics.Diagnostic_List;
+         Whole, Part : Surface;
+         Area : Pixel_Rectangle;
+         procedure Check_Rotations is
+         begin
+            Doc.Open_Memory (Fixture_PDFs.Mixed, Limits.Default_Profile, Result);
+            Assert (Result = Success and then Pages.Count (Doc) = 4, "four rotations");
+            for I in 0 .. 3 loop
+               Pages.Get (Doc, I + 1, Page, Log, Result);
+               Assert (Result = Success and then Page.User_Unit = 2.0 and then Page.Rotation = I * 90
+                       and then Page.Width = (if I mod 2 = 0 then 400.0 else 600.0),
+                       "negative crop and physical extent");
+               for J in 0 .. 3 loop
+                  Place (Page, 0.875, 1.25, J * 90, Item, Result);
+                  declare
+                     P : constant Point := Apply (Page.To_Canonical, (-40.0, 100.0));
+                     Q : constant Point := Apply (Page.From_Canonical, Inverse (Item, Forward (Item, P)));
+                  begin
+                     Assert (abs (Q.X + 40.0) < 1.0E-7 and then abs (Q.Y - 100.0) < 1.0E-7, "all rotation pairs");
+                  end;
+               end loop;
+            end loop;
+            Doc.Close;
+         end Check_Rotations;
+
+      begin
+
+         Check_Rotations;
+         Doc.Open_Memory (Fixture_PDFs.Basic, Limits.Default_Profile, Result);
+         List.Build (Doc, 1, Log, Result);
+         Assert (Result /= Success and then not List.Is_Built, "strict font failure");
+         List.Build (Doc, 1, Log, Result, Mode => Display_Lists.Best_Effort);
+         Assert (Result = Incomplete_Rendering and then not List.Is_Complete, "incomplete flagged");
+         Doc.Close;
+         Doc.Open_Memory (Fixture_PDFs.Fixed, Limits.Default_Profile, Result);
+         Pages.Get (Doc, 1, Page, Log, Result);
+         Assert (Result = Success and then Page.Rotation = 90, "intrinsic rotation");
+         List.Build (Doc, 1, Log, Result);
+         for Turn in 0 .. 3 loop
+            Place (Page, 4.0, 1.25, Turn * 90, Item, Result);
+            Render_Tile (List, Item.Device, (0, 0, Item.Width, Item.Height), Whole, Log, Result);
+            Assert (Result = Success, "rotated reference");
+            for Row in 0 .. 1 loop
+               for Col in 0 .. 1 loop
+                  Area := Tile (Item, Col, Row);
+                  Render_Tile (List, Item.Device, Area, Part, Log, Result);
+                  Assert (Result = Success, "rotated tile");
+                  for Y in 0 .. Area.Height - 1 loop
+                     for X in 0 .. Area.Width - 1 loop
+                        Assert (Part.Pixel (X, Y) = Whole.Pixel (Area.X + X, Area.Y + Y), "tile seam");
+                     end loop;
+                  end loop;
+               end loop;
+            end loop;
+         end loop;
+      end;
+   end Check_Rendering;
+
+   procedure Check_Cache is
+   begin
+      Start (App, Root & "share/fonts/urw-base35", Result);
+      Open (App, Root & "../pdflib/tests/fixtures/encryption/office-calc-plain.pdf", Id, Result);
+      while Pending (App) > 0 loop
+         Poll (App);
+         delay 0.001;
+      end loop;
+      Request.Reduced := True;
+      Fetch;
+      Move_View (App, Id);
+      Fetch;
+      Assert (Resources (App).Tile_Hits = 1, "reuse across pan");
+      Request.Reduced := False;
+      Fetch;
+      Assert (Resources (App).List_Hits = 0, "promote by rebuilding");
+      Request.Factor := 1.5;
+      Fetch;
+      Assert (Resources (App).List_Hits = 1 and then Resources (App).Resident_Tiles = 3, "full list at new zoom");
+      Request.Turn := 90;
+      Fetch;
+      Assert (Resources (App).Resident_Tiles = 4, "rotation key");
+      Request.Factor := 0.1;
+      Request.Samples := Aliased_1x1;
+      for I in 1 .. 45 loop
+         Request.Factor := 0.1 + Long_Float (I) / 1000.0;
+         Fetch;
+      end loop;
+      Assert (Resources (App).Resident_Tiles = 40, "bounded LRU");
+      Viewer_Images.Retire (Store, Id);
+      Close (App, Id);
+      Assert (Resources (App).Resident_Tiles = 0 and then Resources (App).Library_Bytes = 0, "cache retirement");
+      Shutdown (App);
+   end Check_Cache;
+
+begin
+   Check_Ink;
+   Check_Transforms;
+
+   Check_Index;
+
+   Check_Rendering;
+
+   Check_Cache;
+end Layout_Checks;

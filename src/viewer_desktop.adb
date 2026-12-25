@@ -1,0 +1,247 @@
+with Guikit.Mirroring;
+with Glfw.Windows.Native;
+with Guikit.Accessibility.Session;
+with A11y.Hosts;
+with A11y.Results;
+with Ada.Characters.Handling;
+with Messages.Program_Locale;
+with Viewer_Files;
+with Viewer_State;
+with Viewer_Settings;
+with Ada.Strings.Wide_Wide_Unbounded;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Pdflib.Search;
+with Viewer_Highlights;
+with Viewer_Text;
+with Glfw.Windows.Clipboard;
+with Guikit.Shared_Bytes;
+with Hostkit.Process;
+with Pdflib.Navigation;
+with Viewer_Details;
+with Ada.Directories;
+with Ada.Real_Time; use Ada.Real_Time;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+with Glfw.Input.Mouse;
+with Glfw.Open_Requests;
+with Glfw.Windows.Drop.Paths;
+with Glfw.Windows.Full_Screen;
+with Guikit.Draw; use Guikit.Draw;
+with Guikit.Text;
+with Guikit.Vulkan;
+with Hostkit.Host;
+with Hostkit.Resources;
+with Pdflib; use Pdflib;
+with Pdflib.Diagnostics;
+with Pdflib.Geometry;
+with Pdflib.Pages;
+with Pdflib.Rendering;
+with Viewer_Images;
+with Viewer_Layout; use Viewer_Layout;
+
+package body Viewer_Desktop is
+   use Viewer_Sessions;
+   package Access_Session renames Guikit.Accessibility.Session;
+   package Config renames Viewer_Settings;
+   use type Config.Language, Config.Action;
+   use type A11y.Hosts.Request_Kind, A11y.Results.Status_Code, Guikit.Accessibility.Window_Id;
+   package UTF renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+   function Clean (S : String) return String is
+   begin
+      declare
+         Input : Wide_Wide_String := UTF.Decode (S);
+      begin
+         for C of Input loop
+            if Wide_Wide_Character'Pos (C) in 0 .. 31 | 127 .. 159 | 16#2028# .. 16#202E# | 16#2066# .. 16#2069# then
+               C := ' ';
+            end if;
+         end loop;
+         return UTF.Encode (Input);
+      end;
+   exception
+      when Ada.Strings.UTF_Encoding.Encoding_Error => return UTF.Encode ([1 => Wide_Wide_Character'Val (16#FFFD#)]);
+   end Clean;
+   package VT renames Viewer_Text;
+   package Local renames Viewer_State;
+   use type Local.Outcome, Local.Mark_Kind, Local.Position;
+   package Wide renames Ada.Strings.Wide_Wide_Unbounded;
+   use type VT.Operation;
+   package W renames Glfw.Windows;
+   package K renames Glfw.Input.Keys;
+   package Mouse renames Glfw.Input.Mouse;
+   package Paths renames W.Drop.Paths;
+   package GPU renames Guikit.Vulkan;
+   use type K.Action, K.Key, Mouse.Button, Glfw.Input.Button_State, Hostkit.Host.Kind, Glfw.Size;
+   use type GPU.Vulkan_Status;
+   type Inbox is new Paths.Receiver with record
+      Pending : Paths.Path_Vectors.Vector;
+   end record;
+   overriding procedure Receive (Into : in out Inbox; Dropped : Paths.Path_Vectors.Vector) is
+   begin
+      for Path of Dropped loop
+         exit when Into.Pending.Last_Index >= 33;
+         Into.Pending.Append (Path);
+      end loop;
+   end Receive;
+   type Event is record
+      Key : K.Key := K.Unknown;
+      Primary, Shift, Click : Boolean := False;
+      Alt : Boolean := False;
+      Dragging : Boolean := False;
+      X, Y, DX, DY : Integer := 0;
+      Char : Wide_Wide_Character := Wide_Wide_Character'Val (0);
+   end record;
+   type Events is array (1 .. 128) of Event;
+   type Window is new W.Window with record
+      Drops : aliased Inbox;
+      Saved : W.Full_Screen.Windowed_Place;
+      Input : Events;
+      Count : Natural := 0;
+      X, Y : Integer := 0;
+      Pressed, Overflow : Boolean := False;
+      Dirty : Boolean := True;
+   end record;
+   overriding procedure Refresh (Object : not null access Window);
+   overriding procedure Key_Changed
+     (Object : not null access Window; Key : K.Key; Scancode : K.Scancode; Action : K.Action; Mods : K.Modifiers);
+   overriding procedure Character_Entered (Object : not null access Window; Char : Wide_Wide_Character);
+   overriding procedure Mouse_Position_Changed (Object : not null access Window; X, Y : Mouse.Coordinate);
+   overriding procedure Mouse_Button_Changed
+     (Object : not null access Window; Button : Mouse.Button; State : Glfw.Input.Button_State; Mods : K.Modifiers);
+   overriding procedure Mouse_Scrolled (Object : not null access Window; X, Y : Mouse.Scroll_Offset);
+
+   procedure Enqueue (Object : not null access Window; E : Event) is
+   begin
+      if Object.Count < Object.Input'Last then
+         Object.Count := Object.Count + 1;
+         Object.Input (Object.Count) := E;
+      else
+         Object.Overflow := True;
+      end if;
+      Object.Dirty := True;
+   end Enqueue;
+   overriding procedure Refresh (Object : not null access Window) is
+   begin
+      Object.Dirty := True;
+   end Refresh;
+   overriding procedure Key_Changed
+     (Object : not null access Window; Key : K.Key; Scancode : K.Scancode; Action : K.Action; Mods : K.Modifiers)
+   is
+      pragma Unreferenced (Scancode);
+   begin
+      if Action /= K.Release and then (Key /= K.Enter or else Action = K.Press) then
+         Enqueue (Object, (Key, (if Hostkit.Host.Current = Hostkit.Host.MacOS then Mods.Super else Mods.Control),
+                           Mods.Shift, False, Mods.Alt, False, Object.X, Object.Y, others => <>));
+      end if;
+   end Key_Changed;
+   overriding procedure Character_Entered (Object : not null access Window; Char : Wide_Wide_Character) is
+   begin
+      Enqueue (Object, (Char => Char, others => <>));
+   end Character_Entered;
+   overriding procedure Mouse_Position_Changed (Object : not null access Window; X, Y : Mouse.Coordinate) is
+   begin
+      if Object.Pressed then
+         Enqueue (Object, (Dragging => True, X => Integer (X), Y => Integer (Y),
+                           DX => Integer (X) - Object.X,
+                           DY => Integer (Y) - Object.Y, others => <>));
+      end if;
+      Object.X := Integer (X);
+      Object.Y := Integer (Y);
+   end Mouse_Position_Changed;
+   overriding procedure Mouse_Button_Changed
+     (Object : not null access Window; Button : Mouse.Button; State : Glfw.Input.Button_State; Mods : K.Modifiers)
+   is
+   begin
+      if Button = Mouse.Left_Button then
+         Object.Pressed := State = Glfw.Input.Pressed;
+         if Object.Pressed then
+            Enqueue (Object, (Click => True, Shift => Mods.Shift, X => Object.X, Y => Object.Y, others => <>));
+         end if;
+      end if;
+   end Mouse_Button_Changed;
+   overriding procedure Mouse_Scrolled (Object : not null access Window; X, Y : Mouse.Scroll_Offset) is
+   begin
+      Enqueue (Object, (DX => Integer (Float (X) * 64.0), DY => Integer (Float (Y) * 64.0), others => <>));
+   end Mouse_Scrolled;
+
+   type Mode is (Single, Spread, Continuous);
+   type Fit_Mode is (Whole, Across, Free);
+   type Command is
+     (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
+      Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Reset_Marks, Forget_State,
+      Clear_Recent, Recent_Files, Change_Theme, Change_Language, Shortcuts,
+      Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
+      Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
+      Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
+      Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
+      Show_Local, Show_Thumbnails, Quit);
+   type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
+   type Location is record
+      Page : Positive := 1;
+      Factor : Zoom := 1.0;
+      Sizing : Fit_Mode := Whole;
+      Layout : Mode := Single;
+      Turn : Rotation := 0;
+      X, Y : Long_Float := 0.0;
+   end record;
+   type Trail is array (1 .. 128) of Location;
+   type History is record
+      Items : Trail;
+      Count : Natural := 0;
+   end record;
+   type Reading is record
+      Query : VT.Request;
+      Hits : VT.Matches.Vector;
+      Chosen, Failed_Page : Natural := 0;
+      Scanning, In_Flight, Partial, Complete, Reveal, More : Boolean := False;
+      Selection : VT.Reply;
+      Selecting, Center : Boolean := False;
+      Notice : Unbounded_String;
+   end record;
+   type View is record
+      Spoken_Page : Natural := 0;
+      Spoken : Unbounded_String;
+      Reader : Reading;
+      Slot : Natural := 0;
+      Source : Unbounded_String;
+      Restored : Boolean := False;
+      Past, Future : History;
+      Panel : Viewer_Details.Panel;
+      Row : Positive := 1;
+      Id : Session_Id := 0;
+      Generation : Viewer_Sessions.Generation := 0;
+      Name : Unbounded_String;
+      Page : Positive := 1;
+      Factor : Zoom := 1.0;
+      Sizing : Fit_Mode := Whole;
+      Layout : Mode := Single;
+      Turn : Rotation := 0;
+      X, Y : Long_Float := 0.0;
+      Mapping : Placement;
+      Pinned : Boolean := False;
+      Anchor_Point, Target : Geometry.Point;
+      Failed, Fixed : Boolean := False;
+      Warnings : Diagnostics.Quality_Flags := Diagnostics.No_Flags;
+   end record;
+   type Views is array (1 .. 32) of View;
+   type Description is record
+      Id : Session_Id := 0;
+      Document : Generation := 0;
+      Page : Pages.Page_Descriptor;
+   end record;
+   type Descriptions is array (1 .. 128) of Description;
+   type Button is record
+      X, Y, Width, Height : Natural;
+      Op : Command;
+   end record;
+   type Buttons is array (1 .. 64) of Button;
+
+   function Show
+     (Files : Viewer_Chooser.Paths.Vector; Text : not null access function (Key : String) return String;
+      Headless, Smoke : Boolean;
+      Observe : access procedure
+        (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input) := null;
+      State_Directory : String := "";
+      Set_Locale : access procedure (Code : String) := null;
+      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null)
+      return Boolean is separate;
+end Viewer_Desktop;

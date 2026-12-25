@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Viewer
+Name[de]=PDF-Betrachter
+Name[da]=PDF-læser
+GenericName=PDF Reader
+Comment=Read and annotate local PDF documents
+Comment[de]=Lokale PDF-Dokumente lesen und kommentieren
+Comment[da]=Læs og kommentér lokale PDF-dokumenter
+Exec=pdf_viewer %F
+Icon=pdf_viewer
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupNotify=true

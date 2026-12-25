@@ -1,0 +1,656 @@
+From 0f4e17457bdcb396aa08bba1f7164b766067bd69 Mon Sep 17 00:00:00 2001
+From: Codex <codex@localhost>
+Date: Fri, 25 Dec 2026 00:13:21 +0100
+Subject: [PATCH] Support checked random-access inputs and bounded source
+ fingerprints
+
+---
+ coverage/gcov-summary.txt                     |   6 +-
+ docs/API_CHEATSHEET.md                        |  12 ++
+ docs/SECURITY.md                              |  16 +++
+ src/pdflib-documents.adb                      | 103 +++++++++++++++++-
+ src/pdflib-documents.ads                      |  38 +++++++
+ src/pdflib-inputs.ads                         |  38 +++++++
+ src/pdflib-internal-document_state.adb        |   3 +
+ src/pdflib-internal-sources.adb               |  61 ++++++++++-
+ src/pdflib-internal-sources.ads               |  20 +++-
+ ...b-testing-test_structure-checked_input.adb |  93 ++++++++++++++++
+ tests/src/pdflib-testing-test_structure.adb   |   3 +
+ 11 files changed, 378 insertions(+), 15 deletions(-)
+ create mode 100644 src/pdflib-inputs.ads
+ create mode 100644 tests/src/pdflib-testing-test_structure-checked_input.adb
+
+diff --git a/coverage/gcov-summary.txt b/coverage/gcov-summary.txt
+index 77d80f3..44546a7 100644
+--- a/coverage/gcov-summary.txt
++++ b/coverage/gcov-summary.txt
+@@ -1,7 +1,7 @@
+-covered=23668
+-total=24514
++covered=23752
++total=24603
+ complete=true
+ inventory=gcov-production-lines-v3
+-source_fingerprint=e545d3519bbf905f
++source_fingerprint=2b79d197f1cfff16
+ toolchain_fingerprint=7a5b142391f2b96c
+ 
+diff --git a/docs/API_CHEATSHEET.md b/docs/API_CHEATSHEET.md
+index dbec945..346e9f6 100644
+--- a/docs/API_CHEATSHEET.md
++++ b/docs/API_CHEATSHEET.md
+@@ -59,3 +59,15 @@ Pdflib.Forms.Get_Fields (Doc, Form, Fields, Messages, Result);
+ --  Cancellation (from another task)
+ Tok : aliased Pdflib.Cancellation.Token;   Pdflib.Cancellation.Request (Tok);   --  the call returns Cancelled
+ ```
++
++### Tracking the opened source
++
++For an application with a held file descriptor, implement `Pdflib.Inputs.Reader`. Bind
++one regular file, check its identity and revision around reads, serialize seek/read
++or use positional I/O, and permanently invalidate the reader on a mismatch. Keep
++the reader alive until all operations and Document.Close have returned. Open with
++`Doc.Open_Source (Reader, Ctx, Result)`. Use `Doc.Fingerprint (Digest, Result)`
++for the SHA-256 of exact input bytes. Check `Doc.Source_Current` before and after
++using results, including cached pages. On failure discard them and require reopen.
++The same fingerprint API works on owned Open_Memory bytes. Open_File has no
++version provider and deliberately cannot attest source identity.
+diff --git a/docs/SECURITY.md b/docs/SECURITY.md
+index ea49015..efff651 100644
+--- a/docs/SECURITY.md
++++ b/docs/SECURITY.md
+@@ -61,3 +61,19 @@ Subsystems are added to this table as they are implemented; a subsystem is not e
+ ## Reporting
+ 
+ Report vulnerabilities privately to the maintainer listed in `alire.toml`.
++
++### Checked reader boundary
++
++Open_Source borrows a trusted, caller-selected reader. Its only inputs from the
++parser are a bounded offset and an output slice of at most 65536 bytes. The
++provider owns its synchronization and stable file handle. It must fail closed
++on a short read, an unverifiable revision or a changed source. It must outlive
++the document and never reenter it. Open checks currency before and after parsing.
++Queries check currency at admission. A caller must check again before accepting
++results because mutation can occur during work or a cache hit. Version metadata
++cannot guarantee a snapshot against hostile concurrent writes.
++
++Fingerprint charges one work unit per 64 input bytes rounded up, reserves its
++4096-byte buffer and SHA-256 state against the query budget, and polls at each
++chunk. It hashes the held bytes including encryption and damage, returns no
++partial digest and refuses untracked file sources.
+diff --git a/src/pdflib-documents.adb b/src/pdflib-documents.adb
+index 737620d..dbe05e5 100644
+--- a/src/pdflib-documents.adb
++++ b/src/pdflib-documents.adb
+@@ -1,3 +1,5 @@
++with Ada.Streams;
++with CryptoLib.Hashes;
+ with Ada.Directories;
+ with Ada.Unchecked_Deallocation;
+ with Pdflib.Internal.Budgets;
+@@ -27,7 +29,7 @@ package body Pdflib.Documents is
+    --  Accounted size of one index entry (map node and record).
+    Index_Entry_Bytes : constant := 96;
+ 
+-   type Input_Kind is (File_Input, Memory_Input);
++   type Input_Kind is (File_Input, Memory_Input, Reader_Input);
+ 
+    procedure Open
+      (Item     : in out Document;
+@@ -39,7 +41,8 @@ package body Pdflib.Documents is
+       Cancel   : Cancellation.Token_Access;
+       Password : String;
+       Repair   : Boolean;
+-      Result   : out Status)
++      Result   : out Status;
++      Input    : Inputs.Reader_Access := null)
+    is
+       use type Diagnostics.Code;
+       package XRef renames Internal.Cross_References;
+@@ -425,6 +428,11 @@ package body Pdflib.Documents is
+       State.Set_Repair (Repair);
+       Internal.Image_Cache.Configure (Doc.Images, Session, Profile.Cache_Bytes);
+       case Kind is
++         when Reader_Input =>
++            State.Source.Attach (Input, Profile.Input_File_Bytes, Result);
++            if Result /= Success then
++               Op.Fail (Diagnostics.Source_Open_Failed, Result, Result);
++            end if;
+          when File_Input =>
+             State.Source.Open_File (Path, Profile.Input_File_Bytes, Result);
+             if Result /= Success then
+@@ -455,6 +463,11 @@ package body Pdflib.Documents is
+          Abandon;
+          return;
+       end if;
++      if Kind = Reader_Input and then not State.Source.Current then
++         Op.Fail (Diagnostics.Source_Open_Failed, IO_Error, Result);
++         Abandon;
++         return;
++      end if;
+       Doc.Session := Session;
+       Doc.Settings := Profile;
+       Doc.Repaired := Repaired or else Op.Messages.Contains (Diagnostics.Stream_Length_Repaired);
+@@ -471,7 +484,8 @@ package body Pdflib.Documents is
+       Cancel  : Cancellation.Token_Access;
+       Password : String;
+       Repair   : Boolean;
+-      Result  : out Status)
++      Result  : out Status;
++      Input   : Inputs.Reader_Access := null)
+    is
+    begin
+       Item.Messages.Clear;
+@@ -483,7 +497,7 @@ package body Pdflib.Documents is
+          Result := Invalid_Argument;
+          return;
+       end if;
+-      Open (Item, Kind, Path, Data, Context.Session, Context.Profile, Cancel, Password, Repair, Result);
++      Open (Item, Kind, Path, Data, Context.Session, Context.Profile, Cancel, Password, Repair, Result, Input);
+    end Shared_Open;
+ 
+    procedure Private_Open
+@@ -638,6 +652,87 @@ package body Pdflib.Documents is
+    function Store (Item : Document) return not null access Resolver.Store is
+      (State_Of.Get (Item).Store'Access);
+ 
++   procedure Open_Source
++     (Item     : in out Document;
++      Input    : not null Inputs.Reader_Access;
++      Context  : Contexts.Context;
++      Result   : out Status;
++      Cancel   : Cancellation.Token_Access := null;
++      Password : String := "";
++      Repair   : Boolean := True)
++   is
++   begin
++      Shared_Open (Item, Reader_Input, "", [], Context, Cancel, Password, Repair, Result, Input);
++   end Open_Source;
++
++   function Source_Current (Item : Document) return Boolean is
++     (Item.Is_Open and then State_Of.Get (Item).Store.Source.Current);
++
++   procedure Fingerprint
++     (Item : Document; Digest : out Source_Digest; Result : out Status;
++      Cancel : Cancellation.Token_Access := null)
++   is
++      package Hash renames CryptoLib.Hashes;
++      Op : Budgets.Operation;
++      Context : Hash.SHA256_Context;
++      Offset : Byte_Count := 0;
++      Chunk : Byte_Array (1 .. 4096);
++      Source : access Internal.Sources.Source;
++   begin
++      Digest := [others => 0];
++      if not Item.Is_Open then
++         Result := Invalid_State;
++         return;
++      end if;
++      Source := State_Of.Get (Item).Store.Source;
++      if not Source.Tracked then
++         Result := Invalid_State;
++         return;
++      end if;
++      State_Of.Begin_Query (State_Of.Get (Item), Op, Cancel, Result);
++      if Result /= Success then
++         return;
++      end if;
++      Op.Reserve_Work (Chunk'Length + (Hash.SHA256_Context'Size + 7) / 8, Result);
++      if Result /= Success then
++         return;
++      end if;
++      Hash.Initialize_SHA256 (Context);
++      while Offset < Source.Length loop
++         declare
++            Part : Byte_Array renames Chunk (1 .. Natural (Byte_Count'Min (Chunk'Length, Source.Length - Offset)));
++            Raw : Ada.Streams.Stream_Element_Array (1 .. Part'Length) with Import, Address => Part'Address;
++         begin
++            --  One unit per SHA-256 block and an explicit poll at every read.
++            Op.Charge ((Part'Length + 63) / 64, Result);
++            if Result = Success then
++               Result := Op.Poll;
++            end if;
++            if Result /= Success then
++               return;
++            end if;
++            Source.Read_At (Offset, Part, Result);
++            if Result /= Success then
++               return;
++            end if;
++            Hash.Update (Context, Raw);
++            Offset := Offset + Part'Length;
++         end;
++      end loop;
++      if not Source.Current then
++         Result := IO_Error;
++      else
++         Result := Op.Poll;
++         if Result = Success then
++            declare
++               Value : constant Hash.SHA256_Digest := Hash.Finalize (Context);
++            begin
++               Digest := [for B of Value => Byte (B)];
++            end;
++         end if;
++      end if;
++   end Fingerprint;
++
+    function Major_Version (Item : Document) return Natural is (Store (Item).Index.Version.Major);
+ 
+    function Minor_Version (Item : Document) return Natural is (Store (Item).Index.Version.Minor);
+diff --git a/src/pdflib-documents.ads b/src/pdflib-documents.ads
+index d0c6c6c..1724694 100644
+--- a/src/pdflib-documents.ads
++++ b/src/pdflib-documents.ads
+@@ -1,3 +1,4 @@
++with Pdflib.Inputs;
+ with Pdflib.Cancellation;
+ with Pdflib.Contexts;
+ with Pdflib.Diagnostics;
+@@ -69,6 +70,43 @@ package Pdflib.Documents is
+       Password : String := "";
+       Repair   : Boolean := True);
+ 
++   --  Open a borrowed, version-checked reader under a shared context.
++   --  @param Item Closed document. Close it before releasing Input.
++   --  @param Input Caller-owned reader satisfying Pdflib.Inputs.
++   --  @param Context Shared resource account.
++   --  @param Result As for Open_File, including IO_Error for a stale source.
++   --  @param Cancel Optional cooperative cancellation.
++   --  @param Password UTF-8 password as for Open_File.
++   --  @param Repair Permit bounded structural repair.
++   procedure Open_Source
++     (Item     : in out Document;
++      Input    : not null Inputs.Reader_Access;
++      Context  : Contexts.Context;
++      Result   : out Status;
++      Cancel   : Cancellation.Token_Access := null;
++      Password : String := "";
++      Repair   : Boolean := True);
++
++   --  Check before and after each operation, including use of cached data.
++   --  On failure discard results, close and require explicit reopen.
++   --  @param Item Document to check.
++   --  @return True for an owned memory source or a current Open_Source
++   --  reader. False for closed documents and untracked Open_File sources.
++   function Source_Current (Item : Document) return Boolean;
++
++   --  Raw SHA-256 digest of the original bytes, before any decryption or repair.
++   subtype Source_Digest is Byte_Array (1 .. 32);
++
++   --  Hash in bounded chunks using the same source as the parser.
++   --  @param Item Document opened by Open_Memory or Open_Source.
++   --  @param Digest SHA-256 on success, all zero on failure.
++   --  @param Result Success, Invalid_State for closed or untracked documents,
++   --  IO_Error on change or read error, Cancelled or Resource_Limit_Exceeded.
++   --  @param Cancel Optional cooperative cancellation.
++   procedure Fingerprint
++     (Item : Document; Digest : out Source_Digest; Result : out Status;
++      Cancel : Cancellation.Token_Access := null);
++
+    --  Opens a caller-supplied file with a private context.
+    --  @param Item A closed document.
+    --  @param Path UTF-8 file name chosen by the caller.
+diff --git a/src/pdflib-inputs.ads b/src/pdflib-inputs.ads
+new file mode 100644
+index 0000000..927c620
+--- /dev/null
++++ b/src/pdflib-inputs.ads
+@@ -0,0 +1,38 @@
++package Pdflib.Inputs is
++
++   --  @summary
++   --  Caller-owned, version-checked random access to a single PDF.
++   --
++   --  @description
++   --  Use when a caller must track the exact opened file across queries. A
++   --  reader belongs to the caller and must remain alive, bound to the same
++   --  source, until the document closes. Its operations must tolerate concurrent
++   --  calls. They receive only offsets and bytes, never document-selected paths.
++   --  Implementations report I/O errors through their results and must not call
++   --  back into the document. No reader operation is responsible for PDF syntax.
++
++   --  One version of a caller-authorized byte source.
++   type Reader is limited interface;
++
++   --  The fixed length at acquisition.
++   --  @param Item Held source.
++   --  @return Original number of bytes.
++   function Length (Item : Reader) return Byte_Count is abstract;
++
++   --  Check the originally acquired identity, size and change token. A
++   --  mismatch must invalidate this reader permanently.
++   --  @param Item Held source.
++   --  @return False on replacement, mutation or unverifiable identity.
++   function Current (Item : Reader) return Boolean is abstract;
++
++   --  Read exactly Buffer'Length bytes of the held version, at most 65536.
++   --  @param Item Held source.
++   --  @param Offset Zero-based position within the original length.
++   --  @param Buffer Nonempty destination.
++   --  @param OK False on a short read, source change or error.
++   procedure Read_At (Item : in out Reader; Offset : Byte_Count; Buffer : out Byte_Array; OK : out Boolean)
++     is abstract;
++
++   --  Non-owning reference. The caller closes the reader after Document.Close.
++   type Reader_Access is access all Reader'Class;
++end Pdflib.Inputs;
+diff --git a/src/pdflib-internal-document_state.adb b/src/pdflib-internal-document_state.adb
+index f3a96c3..e404c24 100644
+--- a/src/pdflib-internal-document_state.adb
++++ b/src/pdflib-internal-document_state.adb
+@@ -29,6 +29,9 @@ package body Pdflib.Internal.Document_State is
+    is
+    begin
+       Op.Start (Item.Session, Item.Settings, Cancel, Result => Result);
++      if Result = Success and then Item.Store.Source.Tracked and then not Item.Store.Source.Current then
++         Result := IO_Error;
++      end if;
+       if Result = Success and then Page > 0 then
+          Op.Set_Page (Page);   --  every diagnostic of a page query names its page
+       end if;
+diff --git a/src/pdflib-internal-sources.adb b/src/pdflib-internal-sources.adb
+index c002795..48d857e 100644
+--- a/src/pdflib-internal-sources.adb
++++ b/src/pdflib-internal-sources.adb
+@@ -23,6 +23,20 @@ package body Pdflib.Internal.Sources is
+       begin
+          Busy := False;
+       end Release;
++
++      procedure Record_Read is
++      begin
++         if Reads < Natural'Last then
++            Reads := Reads + 1;
++         end if;
++      end Record_Read;
++
++      procedure Reset_Count is
++      begin
++         Reads := 0;
++      end Reset_Count;
++
++      function Count return Natural is (Reads);
+    end Semaphore;
+ 
+    procedure Open_File (Item : in out Source; Path : String; Max_Bytes : Byte_Count; Result : out Status) is
+@@ -53,10 +67,36 @@ package body Pdflib.Internal.Sources is
+       Item.Size := Byte_Count (Size);
+       Item.Path := Ada.Strings.Unbounded.To_Unbounded_String (Path);
+       Item.Kind := File_Kind;
+-      Item.Reads := 0;
++      Item.Lock.Reset_Count;
+       Result := Success;
+    end Open_File;
+ 
++   procedure Attach
++     (Item : in out Source; Input : not null Inputs.Reader_Access; Max_Bytes : Byte_Count; Result : out Status)
++   is
++      Size : constant Byte_Count := Input.Length;
++   begin
++      if Size > Max_Bytes then
++         Result := Resource_Limit_Exceeded;
++      elsif not Input.Current then
++         Result := IO_Error;
++      else
++         Item.Input := Input;
++         Item.Size := Size;
++         Item.Lock.Reset_Count;
++         Item.Kind := Reader_Kind;
++         Result := Success;
++      end if;
++   end Attach;
++
++   function Tracked (Item : Source) return Boolean is (Item.Kind not in Closed | File_Kind);
++
++   function Current (Item : Source) return Boolean is
++     (case Item.Kind is
++         when Closed | File_Kind => False,
++         when Reader_Kind => Item.Input.Current and then Item.Input.Length = Item.Size,
++         when Memory_Kind | Borrowed_Kind => True);
++
+    procedure Open_Memory
+      (Item      : in out Source;
+       Data      : Byte_Array;
+@@ -77,7 +117,7 @@ package body Pdflib.Internal.Sources is
+       Item.Data.all := Data;
+       Item.Size := Byte_Count (Data'Length);
+       Item.Kind := Memory_Kind;
+-      Item.Reads := 0;
++      Item.Lock.Reset_Count;
+    end Open_Memory;
+ 
+    procedure Adopt_Memory (Item : in out Source; Data : in out Byte_Array_Access) is
+@@ -86,7 +126,7 @@ package body Pdflib.Internal.Sources is
+       Data := null;
+       Item.Size := Byte_Count (Item.Data'Length);
+       Item.Kind := Memory_Kind;
+-      Item.Reads := 0;
++      Item.Lock.Reset_Count;
+    end Adopt_Memory;
+ 
+    procedure Borrow_Memory (Item : in out Source; Data : not null Byte_Array_Access) is
+@@ -94,7 +134,7 @@ package body Pdflib.Internal.Sources is
+       Item.Data := Data;
+       Item.Size := Byte_Count (Data'Length);
+       Item.Kind := Borrowed_Kind;
+-      Item.Reads := 0;
++      Item.Lock.Reset_Count;
+    end Borrow_Memory;
+ 
+    function Is_Open (Item : Source) return Boolean is (Item.Kind /= Closed);
+@@ -113,7 +153,7 @@ package body Pdflib.Internal.Sources is
+          Result := Invalid_Argument;
+          return;
+       end if;
+-      Item.Reads := (if Item.Reads = Natural'Last then Natural'Last else Item.Reads + 1);
++      Item.Lock.Record_Read;
+       if Buffer'Length = 0 then
+          Result := Success;
+          return;
+@@ -121,6 +161,13 @@ package body Pdflib.Internal.Sources is
+       case Item.Kind is
+          when Closed =>
+             Result := Invalid_State;
++         when Reader_Kind =>
++            declare
++               OK : Boolean;
++            begin
++               Item.Input.Read_At (Offset, Buffer, OK);
++               Result := (if OK then Success else IO_Error);
++            end;
+          when Memory_Kind | Borrowed_Kind =>
+             declare
+                First : constant Positive := Item.Data'First + Natural (Offset);
+@@ -174,6 +221,8 @@ package body Pdflib.Internal.Sources is
+             if Stream_IO.Is_Open (Item.File) then
+                Stream_IO.Close (Item.File);
+             end if;
++         when Reader_Kind =>
++            Item.Input := null;
+          when Memory_Kind =>
+             Free (Item.Data);
+          when Borrowed_Kind =>
+@@ -183,7 +232,7 @@ package body Pdflib.Internal.Sources is
+       Item.Size := 0;
+    end Close;
+ 
+-   function Read_Count (Item : Source) return Natural is (Item.Reads);
++   function Read_Count (Item : Source) return Natural is (Item.Lock.Count);
+ 
+    overriding procedure Finalize (Item : in out Source) is
+    begin
+diff --git a/src/pdflib-internal-sources.ads b/src/pdflib-internal-sources.ads
+index b750129..2a80fd3 100644
+--- a/src/pdflib-internal-sources.ads
++++ b/src/pdflib-internal-sources.ads
+@@ -1,3 +1,4 @@
++with Pdflib.Inputs;
+ private with Ada.Finalization;
+ private with Ada.Streams.Stream_IO;
+ private with Ada.Strings.Unbounded;
+@@ -32,6 +33,17 @@ package Pdflib.Internal.Sources is
+    procedure Open_File (Item : in out Source; Path : String; Max_Bytes : Byte_Count; Result : out Status)
+    with Pre => not Item.Is_Open;
+ 
++   --  Borrow one checked source without taking ownership.
++   procedure Attach
++     (Item : in out Source; Input : not null Inputs.Reader_Access; Max_Bytes : Byte_Count; Result : out Status)
++   with Pre => not Item.Is_Open;
++
++   --  Whether version checks are defined.
++   function Tracked (Item : Source) return Boolean;
++
++   --  False for closed, untracked or stale inputs.
++   function Current (Item : Source) return Boolean;
++
+    --  Copies Data into an owned buffer, reserving its size in Account first.
+    --  @param Item A closed source.
+    --  @param Data Caller bytes; copied.
+@@ -97,20 +109,24 @@ private
+    protected type Semaphore is
+       entry Seize;
+       procedure Release;
++      procedure Record_Read;
++      procedure Reset_Count;
++      function Count return Natural;
+    private
+       Busy : Boolean := False;
++      Reads : Natural := 0;
+    end Semaphore;
+ 
+-   type Source_Kind is (Closed, File_Kind, Memory_Kind, Borrowed_Kind);
++   type Source_Kind is (Closed, File_Kind, Memory_Kind, Borrowed_Kind, Reader_Kind);
+ 
+    type Source is new Ada.Finalization.Limited_Controlled with record
+       Kind     : Source_Kind := Closed;
++      Input    : Inputs.Reader_Access;
+       File     : Ada.Streams.Stream_IO.File_Type;
+       Lock     : Semaphore;
+       Path     : Ada.Strings.Unbounded.Unbounded_String;  --  caller's path, for the length check
+       Data     : Byte_Array_Access;
+       Size     : Byte_Count := 0;
+-      Reads    : Natural := 0;
+       Guard    : aliased Internal.Security.Handler;
+    end record;
+ 
+diff --git a/tests/src/pdflib-testing-test_structure-checked_input.adb b/tests/src/pdflib-testing-test_structure-checked_input.adb
+new file mode 100644
+index 0000000..44a4746
+--- /dev/null
++++ b/tests/src/pdflib-testing-test_structure-checked_input.adb
+@@ -0,0 +1,93 @@
++with Ada.Streams;
++with CryptoLib.Hashes;
++with Pdflib.Cancellation;
++with Pdflib.Inputs;
++
++separate (Pdflib.Testing.Test_Structure)
++procedure Checked_Input (T : in out AUnit.Test_Cases.Test_Case'Class) is
++   pragma Unreferenced (T);
++   function Large return Byte_Array is
++      W : Writer.Writer;
++   begin
++      W.Header;
++      W.Object (1, Catalog);
++      W.Object (2, Pages);
++      W.Object (3, "(" & String'(1 .. 9000 => ' ') & ")");
++      W.Classic_Xref ("<< /Size 4 /Root 1 0 R >>");
++      return W.Bytes;
++   end Large;
++   Data : constant Byte_Array := Large;
++   Expected : constant Documents.Source_Digest :=
++     [for B of CryptoLib.Hashes.SHA256 ([for C of Data => Ada.Streams.Stream_Element (C)]) => Byte (B)];
++   type Test_Reader is new Inputs.Reader with record
++      Live : Boolean := True;
++      Fail_Read : Boolean := False;
++      Change_On_Read : Boolean := False;
++      Size : Byte_Count := Data'Length;
++   end record;
++   overriding function Length (Item : Test_Reader) return Byte_Count is (Item.Size);
++   overriding function Current (Item : Test_Reader) return Boolean is (Item.Live);
++   overriding procedure Read_At
++     (Item : in out Test_Reader; Offset : Byte_Count; Buffer : out Byte_Array; OK : out Boolean)
++   is
++      First : constant Positive := Data'First + Natural (Offset);
++   begin
++      Assert (Buffer'Length in 1 .. 65_536 and then First + Buffer'Length - 1 <= Data'Last, "read bounds");
++      Buffer := Data (First .. First + Buffer'Length - 1);
++      OK := Item.Live and then not Item.Fail_Read;
++      if Item.Change_On_Read then
++         Item.Live := False;
++      end if;
++   end Read_At;
++
++   Source : aliased Test_Reader;
++   Ctx : Contexts.Context;
++   Doc : Documents.Document;
++   R : Status;
++   D : Documents.Source_Digest;
++   Zero : constant Documents.Source_Digest := [others => 0];
++   Stop : aliased Cancellation.Token;
++   procedure Open is
++   begin
++      Doc.Open_Source (Source'Unchecked_Access, Ctx, R, Repair => False);
++   end Open;
++begin
++   Doc.Fingerprint (D, R);
++   Assert (R = Invalid_State and then D = Zero and then not Doc.Source_Current, "closed");
++   Ctx.Create (Result => R);
++   Assert (R = Success, "context");
++   Source.Size := Limits.Default_Profile.Input_File_Bytes + 1;
++   Open;
++   Assert (R = Resource_Limit_Exceeded and then not Doc.Is_Open, "size limit");
++   Source.Size := Data'Length;
++   Source.Live := False;
++   Open;
++   Assert (R = IO_Error and then not Doc.Is_Open, "stale at open");
++   Source.Live := True;
++   Open;
++   Assert (R = Success and then Doc.Source_Current, "open");
++   Doc.Fingerprint (D, R);
++   Assert (R = Success and then D = Expected, "digest");
++   Cancellation.Request (Stop);
++   Doc.Fingerprint (D, R, Stop'Unchecked_Access);
++   Assert (R = Cancelled and then D = Zero, "cancel");
++   Source.Fail_Read := True;
++   Doc.Fingerprint (D, R);
++   Assert (R = IO_Error and then D = Zero, "short read");
++   Source.Fail_Read := False;
++   Source.Change_On_Read := True;
++   Doc.Fingerprint (D, R);
++   Assert (R = IO_Error and then D = Zero and then not Doc.Source_Current, "change during read");
++   Doc.Fingerprint (D, R);
++   Assert (R = IO_Error and then D = Zero, "stale at query");
++   Doc.Close;
++   Doc.Open_Memory (Data, Ctx, R);
++   Assert (R = Success and then Doc.Source_Current, "owned bytes");
++   Doc.Fingerprint (D, R);
++   Assert (R = Success and then D = Expected, "memory digest");
++   Doc.Close;
++   Doc.Open_File (Fixture_Dir & "/structure/minimal_classic.pdf", Ctx, R);
++   Assert (R = Success and then not Doc.Source_Current, "untracked");
++   Doc.Fingerprint (D, R);
++   Assert (R = Invalid_State and then D = Zero, "untracked digest refused");
++end Checked_Input;
+diff --git a/tests/src/pdflib-testing-test_structure.adb b/tests/src/pdflib-testing-test_structure.adb
+index cf823af..56cc2b1 100644
+--- a/tests/src/pdflib-testing-test_structure.adb
++++ b/tests/src/pdflib-testing-test_structure.adb
+@@ -796,9 +796,12 @@ package body Pdflib.Testing.Test_Structure is
+       end loop;
+    end Frozen_Fixtures;
+ 
++   procedure Checked_Input (T : in out AUnit.Test_Cases.Test_Case'Class) is separate;
++
+    overriding procedure Register_Tests (T : in out Test) is
+       use AUnit.Test_Cases.Registration;
+    begin
++      Register_Routine (T, Checked_Input'Access, "P04 checked input ownership, mutation and digest");
+       Register_Routine (T, Classic_And_Streams'Access,
+                         "P04-01 classic, object and xref streams, W default type, Index, hybrid");
+       Register_Routine (T, Revisions_And_Rejections'Access,
+-- 
+2.56.1
+

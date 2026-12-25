@@ -1,0 +1,9 @@
+with "config/pdf_viewer_config.gpr";
+--  Keep Alire-generated metadata separate from the public application API.
+project Generated is
+   for Source_Dirs use ("config");
+   for Object_Dir use "obj/generated/" & Pdf_Viewer_Config.Build_Profile;
+   package Compiler is
+      for Default_Switches ("Ada") use Pdf_Viewer_Config.Ada_Compiler_Switches & ("-gnat2022");
+   end Compiler;
+end Generated;

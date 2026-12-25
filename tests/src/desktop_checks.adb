@@ -1,0 +1,398 @@
+with Viewer_Window;
+with Ada.Strings.Unbounded;
+with Viewer_State;
+with Viewer_Files;
+with Ada.Directories;
+with AUnit.Assertions; use AUnit.Assertions;
+with Viewer_Sessions; use Viewer_Sessions;
+with Viewer_Chooser;
+with Viewer_Desktop;
+with Glfw.Input.Keys;
+with Guikit.Vulkan;
+with Messages.Arguments;
+with Messages.Result;
+with Messages.Runtime;
+with Hostkit.Resources;
+with Pdflib;
+
+procedure Desktop_Checks is
+   package K renames Glfw.Input.Keys;
+   package GPU renames Guikit.Vulkan;
+   use type GPU.Vulkan_Status, Pdflib.Status;
+   Root : constant String := (if Ada.Directories.Exists ("share/fonts") then "" else "../");
+   Files : Viewer_Chooser.Paths.Vector;
+   Catalog : Messages.Runtime.Instance;
+   Baseline : Natural := 0;
+   Step : Natural := 0;
+   Device : GPU.Vulkan_Renderer;
+   Available : Boolean;
+   Id : Session_Id;
+   function Text (Key : String) return String is
+      Args : Messages.Arguments.Arguments;
+      Value : constant Messages.Result.Render_Result := Messages.Runtime.Render (Catalog, "en", Key, Args);
+   begin
+      return Messages.Result.Output_Text (Value.Text);
+   end Text;
+   procedure Storage is
+      use type Ada.Strings.Unbounded.Unbounded_String;
+      package F renames Viewer_Files;
+      package L renames Viewer_State;
+      use type L.Outcome;
+      Path : constant String := Ada.Directories.Full_Name (".") & "/storage-" & F.Random_ID;
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index : Natural := 0;
+      State, First_File : L.Snapshot;
+      function Backup return String is (Path & "/" & State.Digest & ".json.bak");
+      procedure Break_Write is
+      begin
+         if Ada.Directories.Exists (Backup) then
+            Ada.Directories.Delete_File (Backup);
+         end if;
+         Ada.Directories.Create_Directory (Backup);
+      end Break_Write;
+      procedure Inspect_Store
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Ink);
+         procedure Create_Marks is
+         begin
+            case Index is
+               when 1 =>
+                  State := L.Initial (Active);
+                  Send.Key := K.Page_Down;
+               when 2 =>
+                  Assert (Page = 2 and then Quads > 0, "persist page");
+                  Send.Key := K.D;
+                  Send.Primary := True;
+               when 3 =>
+                  Send.Key := K.N;
+                  Send.Primary := True;
+               when 4 => Send.Character_Input := 'A';
+               when 5 => Send.Key := K.Enter;
+               when 6 =>
+                  Send.Key := K.B;
+                  Send.Primary := True;
+               when 7 => Send.Key := K.Down;
+               when 8 => Send.Key := K.E;
+               when 9 => Send.Character_Input := 'B';
+               when 10 => Send.Key := K.Enter;
+               when 11 => Send.Stop := True;
+               when others => raise Program_Error;
+            end case;
+         end Create_Marks;
+
+         procedure Retry_Save is
+         begin
+            case Index is
+               when 12 =>
+                  Assert (Page = 2, "restore last page");
+                  Break_Write;
+                  Send.Key := K.D;
+                  Send.Primary := True;
+               when 13 =>
+                  Assert (Quads = 0, "write error dialog");
+                  Send.Key := K.Escape;
+               when 14 =>
+                  Assert (Quads > 0, "cancel returns to page");
+                  Send.Stop := True;
+               when 15 =>
+                  Assert (Quads = 0, "close cannot lose edits");
+                  Ada.Directories.Delete_Directory (Backup);
+                  Send.Key := K.R;
+               when 16 =>
+                  Break_Write;
+                  Send.Key := K.D;
+                  Send.Primary := True;
+               when 17 =>
+                  Assert (Quads = 0, "failed new edit");
+                  Send.Key := K.D;
+               when 18 =>
+                  Ada.Directories.Delete_Directory (Backup);
+                  Send.Stop := True;
+               when others => raise Program_Error;
+            end case;
+         end Retry_Save;
+
+         procedure Isolate_Errors is
+         begin
+            case Index is
+               when 19 =>
+                  First_File := L.Initial (Active);
+                  State := First_File;
+                  Break_Write;
+                  Send.Key := K.D;
+                  Send.Primary := True;
+               when 20 =>
+                  Assert (Quads = 0, "first document save failed");
+                  Ada.Directories.Delete_Directory (Backup);
+                  Send.Key := K.Escape;
+               when 21 =>
+                  Send.Key := K.Tab;
+                  Send.Primary := True;
+               when 22 =>
+                  Assert (Active.Digest /= First_File.Digest, "second document active");
+                  State := L.Initial (Active);
+                  Break_Write;
+                  Send.Key := K.D;
+                  Send.Primary := True;
+               when 23 =>
+                  Assert (Quads = 0, "second document save failed");
+                  Ada.Directories.Delete_Directory (Backup);
+                  Send.Key := K.D;
+               when 24 =>
+                  Assert (Quads > 0, "discard returned to reader");
+                  Send.Stop := True;
+               when others => raise Program_Error;
+            end case;
+         end Isolate_Errors;
+
+      begin
+         Index := Index + 1;
+         Send := (others => <>);
+         case Index is
+            when 1 .. 11 => Create_Marks;
+            when 12 .. 18 => Retry_Save;
+            when 19 .. 24 => Isolate_Errors;
+            when others => raise Program_Error;
+         end case;
+      end Inspect_Store;
+      procedure Check_Discard is
+      begin
+         Inputs.Append (Root & "tests/fixtures/basic.pdf");
+         Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Store'Access, Path)
+                 and then Index = 24, "isolated discard" & Index'Image);
+         declare
+            Store : F.Owner;
+         begin
+            Assert (F.Acquire (Store, Path) and then L.Load (Store, First_File) = L.Ready
+                    and then First_File.Entries.Last_Index = 1 and then L.Load (Store, State) = L.Ready
+                    and then State.Entries.Last_Index = 3, "discard preserved other tab");
+         end;
+      end Check_Discard;
+
+   begin
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Store'Access, Path), "state input");
+      declare
+         Store : F.Owner;
+      begin
+         Assert (F.Acquire (Store, Path) and then L.Load (Store, State) = L.Ready and then State.Place.Page = 2
+                 and then State.Entries.Last_Index = 2 and then State.Entries (2).Body_Text = "AB",
+                 "saved marks and edited note");
+      end;
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Store'Access, Path)
+              and then Index = 15, "retry on close" & Index'Image);
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Store'Access, Path)
+              and then Index = 18, "discard" & Index'Image);
+      declare
+         Store : F.Owner;
+      begin
+         Assert (F.Acquire (Store, Path) and then L.Load (Store, State) = L.Ready
+                 and then State.Entries.Last_Index = 3, "retry persisted and discard did not");
+      end;
+      Check_Discard;
+      Ada.Directories.Delete_Tree (Path);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the temporary desktop profile and propagate.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_Tree (Path);
+         end if;
+         raise;
+   end Storage;
+   procedure Observe
+     (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+   is
+      Query : constant Wide_Wide_String := "reader";
+      Password : constant Wide_Wide_String := "user";
+      procedure Press (Key : K.Key; Primary : Boolean := False) is
+      begin
+         Send.Key := Key;
+         Send.Primary := Primary;
+      end Press;
+      function Frame_Ready return Boolean is (Quads > 0 and then (not Available or else Ink));
+      procedure Open_Tabs is
+      begin
+         case Step is
+            when 1 =>
+               Assert (Active.Result = Pdflib.IO_Error and then Quads = 0, "missing file failure frame");
+               Press (K.W, True);
+            when 2 =>
+               Assert (Frame_Ready, "content readback");
+               Id := Active.Version.Id;
+               Press (K.Equal, True);
+            when 3 =>
+               Assert (Active.Version.Id = Id and then Active.Version.View > 0 and then Quads > 0, "zoom frame");
+               Press (K.R, True);
+            when 4 =>
+               Assert (Quads > 0, "rotated frame");
+               Press (K.Tab, True);
+            when 5 =>
+               Assert (Active.Pages = 4 and then Active.Version.Id /= Id, "select second tab");
+               Press (K.Page_Down);
+            when 6 =>
+               Assert (Page = 2 and then Quads > 0, "page navigation");
+               Press (K.Tab, True);
+            when others => raise Program_Error;
+         end case;
+      end Open_Tabs;
+
+      procedure Enter_Password is
+      begin
+         case Step is
+            when 7 .. 10 =>
+               Assert (Active.Password = Required and then Quads = 0, "challenge");
+               Send.Character_Input := Password (Step - 6);
+            when 11 => Press (K.Enter);
+            when others => raise Program_Error;
+         end case;
+      end Enter_Password;
+
+      procedure Check_Password is
+      begin
+         case Step is
+            when 12 =>
+               Assert (Active.Security.Encrypted and then Active.Pages > 0 and then Quads > 0, "authenticated reader");
+               Press (K.O, True);
+            when 13 =>
+               Assert (Quads = 0, "chooser frame");
+               Press (K.Escape);
+            when 14 =>
+               Assert (Quads > 0, "reader restored");
+               Press (K.F1);
+            when 15 =>
+               Assert (Quads = 0, "palette hides document");
+               Press (K.Escape);
+            when others => raise Program_Error;
+         end case;
+      end Check_Password;
+
+      procedure Check_Spread is
+      begin
+         case Step is
+            when 16 => Press (K.Tab, True);
+            when 17 => Press (K.Tab, True);
+            when 18 =>
+               Assert (Active.Pages = 4 and then Page = 2, "independent tab position");
+               Press (K.M);
+            when 19 =>
+               Assert (Page = 2 and then Quads >= 2, "paired pages");
+               Press (K.Page_Down);
+            when 20 =>
+               Assert (Page = 4 and then Quads > 0, "odd final spread");
+               Press (K.Home);
+            when others => raise Program_Error;
+         end case;
+      end Check_Spread;
+
+      procedure Check_History is
+      begin
+         case Step is
+            when 21 =>
+               Assert (Page = 1 and then Quads > 0, "cover");
+               Press (K.M);
+            when 22 =>
+               Assert (Quads > 0, "continuous frame");
+               Press (K.B);
+            when 23 => Press (K.F6);
+            when 24 =>
+               Assert (Quads > 0, "focus frame");
+               Press (K.Escape);
+            when 25 =>
+               Assert (Quads > 0, "exit focus");
+               Press (K.G, True);
+            when 26 => Send.Character_Input := '3';
+            when 27 => Press (K.Enter);
+            when 28 =>
+               Assert (Page = 3, "page entry");
+               Press (K.R, True);
+            when 29 =>
+               Press (K.Left);
+               Send.Alt := True;
+            when 30 =>
+               Assert (Page = 1, "back");
+               Press (K.Right);
+               Send.Alt := True;
+            when others => raise Program_Error;
+         end case;
+      end Check_History;
+
+      procedure Find_Text is
+      begin
+         case Step is
+            when 31 =>
+               Assert (Page = 3, "forward");
+               Press (K.F4);
+            when 32 => Press (K.I, True);
+            when 33 => Press (K.Escape);
+            when 34 =>
+               Assert (Page = 3 and then Quads > 0, "return from properties");
+               Press (K.Tab, True);
+            when 35 => Press (K.Tab, True);
+            when 36 =>
+               Assert (Active.Version.Id = Id, "text tab");
+               Press (K.B);
+            when 37 =>
+               Press (K.F, True);
+            when 38 .. 43 => Send.Character_Input := Query (Step - 37);
+            when 44 => Press (K.Enter);
+            when 45 =>
+               Assert (Quads > 0, "search");
+               Press (K.F3);
+            when 46 => Press (K.Escape);
+            when others => raise Program_Error;
+         end case;
+      end Find_Text;
+
+      procedure Select_And_Drop is
+      begin
+         case Step is
+            when 47 => Press (K.Key_0, True);
+            when 48 =>
+               Baseline := Quads;
+               Press (K.A, True);
+            when 49 =>
+               Assert (Quads > Baseline, "selection overlay");
+               Press (K.C, True);
+            when 50 => Press (K.Escape);
+            when 51 =>
+               Assert (Quads = Baseline, "selection cleared");
+               Press (K.G, True);
+            when 52 => Send.Character_Input := '1';
+            when 53 => Send.Drop_Path := Ada.Strings.Unbounded.To_Unbounded_String (Root & "tests/fixtures/mixed.pdf");
+            when 54 =>
+               Assert (Active.Version.Id = Id and then Quads = 0, "drop preserves page entry");
+               Press (K.Enter);
+            when 55 =>
+               Assert (Active.Version.Id /= Id and then Active.Pages > 1, "deferred drop delivered");
+               Send.Stop := True;
+            when others => raise Program_Error;
+         end case;
+      end Select_And_Drop;
+
+   begin
+      Step := Step + 1;
+      Send := (others => <>);
+      case Step is
+         when 1 .. 6 => Open_Tabs;
+         when 7 .. 11 => Enter_Password;
+         when 12 .. 15 => Check_Password;
+         when 16 .. 20 => Check_Spread;
+         when 21 .. 30 => Check_History;
+         when 31 .. 46 => Find_Text;
+         when 47 .. 55 => Select_And_Drop;
+         when others => raise Program_Error;
+      end case;
+   end Observe;
+begin
+   Messages.Runtime.Initialize (Catalog, Hostkit.Resources.Beside_Executable ("share/catalogs/pdf_viewer.catalog"));
+   Files.Append (Root & "tests/fixtures/basic.pdf");
+   Files.Append (Root & "tests/fixtures/mixed.pdf");
+   Files.Append (Root & "../pdflib/tests/fixtures/encryption/office-calc-aes-256.pdf");
+   Files.Append (Root & "tests/fixtures/missing.pdf");
+   Available := GPU.Initialize_Headless (Device, 128, 128) = GPU.Vulkan_Swapchain_Ready;
+   GPU.Shutdown (Device);
+   Assert (Viewer_Window.Show ("Test", "Welcome", "Quit", True, Available), "presentation readback");
+   Assert (Viewer_Desktop.Show (Files, Text'Access, True, Available, Observe'Access) and then Step = 55,
+           "reader inspection" & Step'Image);
+   Storage;
+end Desktop_Checks;

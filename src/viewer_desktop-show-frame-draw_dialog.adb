@@ -1,0 +1,87 @@
+separate (Viewer_Desktop.Show.Frame)
+procedure Draw_Dialog is
+   X : constant Natural := Side + 20;
+   Y : Natural := 154;
+   First : constant Positive := Integer'Max (1, Mark_Index - 4);
+   procedure Row (I : Positive; S : String) is
+   begin
+      if I = Mark_Index then
+         Rect (X - 4, Y - 2, CW, 26, Selected_Item_Color);
+      end if;
+      Label (X, Y, CW, S);
+      Y := Y + 28;
+   end Row;
+   procedure Key_List is
+   begin
+      Label (X, 92, CW, Text ("shortcuts"));
+      Label (X, 122, CW, Text ("shortcut_hint"));
+      for I in First .. Edit_Keys'Last loop
+         exit when Y + 32 > Height - 30;
+         Row (I, (if I > 9 then "Alt+" & Character'Val (55 + I)
+                  else (if Hostkit.Host.Current = Hostkit.Host.MacOS then "Cmd+" else "Ctrl+")
+                    & Character'Val (48 + I)) & "  "
+              & Text (Ada.Characters.Handling.To_Lower (Edit_Keys (I)'Image)));
+      end loop;
+   end Key_List;
+
+   procedure Mark_Rows is
+   begin
+      Label (X, 92, CW, Text ("browse_marks"));
+      Label (X, 122, CW, Text ("edit_hint"));
+      if Has_State then
+         declare
+            V : Local.Snapshot renames States (Tab.Slot).Data;
+         begin
+            if V.Entries.Is_Empty then
+               Label (X, Y, CW, Text ("empty_list"));
+            end if;
+            for I in First .. V.Entries.Last_Index loop
+               exit when Y + 32 > Height - 30;
+               declare
+                  M : Local.Mark renames V.Entries (I);
+               begin
+                  Row (I, Text (Ada.Characters.Handling.To_Lower (M.Kind'Image)) & "  " & Color_Name (M.Color)
+                       & "  " & Text ("page") & M.Page'Image & "  " & To_String (M.Body_Text)
+                       & "  " & To_String (M.Quote));
+               end;
+            end loop;
+         end;
+      end if;
+   end Mark_Rows;
+
+   procedure Recent_Rows is
+   begin
+      Label (X, 92, CW, Text ("recent_files"));
+      Label (X, 122, CW, Text ("recent_hint"));
+      for I in First .. Settings.Recent.Last_Index loop
+         exit when Y + 32 > Height - 30;
+         Row (I, Settings.Recent (I));
+      end loop;
+   end Recent_Rows;
+
+begin
+   case Dialog is
+      when Bind_Keys =>
+         Key_List;
+      when Mark_List =>
+         Mark_Rows;
+      when Recent_List =>
+         Recent_Rows;
+      when Edit_Note | Export_Path =>
+         Label (X, 92, CW, Text (if Dialog = Edit_Note then "note" else "export_hint"));
+         Label (X, 136, CW, Display_Field (Field, CW));
+      when Confirm_Action =>
+         Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));
+         Label (X, 136, CW, Text ("delete_hint"));
+         if Intent = Recent_Files then
+            Label (X, 172, CW, To_String (Pending_Recent));
+         end if;
+      when Confirm_Overwrite =>
+         Label (X, 92, CW, Text ("overwrite"));
+         Label (X, 136, CW, To_String (Pending_Write.Target));
+      when Save_Error =>
+         Label (X, 92, CW, Text ("save_failed"), Error_Text_Color);
+         Label (X, 136, CW, Text ("save_hint"));
+      when Reading_Page => raise Program_Error;
+   end case;
+end Draw_Dialog;

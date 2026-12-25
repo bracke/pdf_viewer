@@ -1,0 +1,32 @@
+--  Arithmetic for shared work reservations and bounded image transfers.
+package Viewer_Limits with Pure, SPARK_Mode is
+   --  Process-wide worker result reservation limit in bytes.
+   Capacity : constant := 32 * 1024 * 1024;
+   --  Number of reserved bytes.
+   subtype Charge is Natural range 0 .. Capacity;
+   --  Largest accepted square preview.
+   subtype Edge_Size is Positive range 1 .. 2048;
+   --  Check before adding a request to the shared budget.
+   --  @param Used Bytes already owned.
+   --  @param Amount Proposed allocation.
+   --  @return True when the sum fits the reservation ceiling.
+   function Fits (Used, Amount : Charge) return Boolean is (Amount <= Capacity - Used)
+     with Post => Fits'Result = (Used + Amount <= Capacity);
+   --  Account one admitted request.
+   --  @param Used Already reserved.
+   --  @param Amount Request charge.
+   --  @return Updated total.
+   function Reserve (Used, Amount : Charge) return Charge is (Used + Amount)
+     with Pre => Fits (Used, Amount), Post => Reserve'Result >= Used and then Reserve'Result - Used = Amount;
+   --  Retire an owned reservation.
+   --  @param Used Current total.
+   --  @param Amount Released bytes.
+   --  @return Remaining charge.
+   function Release (Used, Amount : Charge) return Charge is (Used - Amount)
+     with Pre => Amount <= Used, Post => Release'Result + Amount = Used;
+   --  Bound library raster and frame-thread transfer copies together.
+   --  @param Edge Maximum width and height in pixels.
+   --  @return Reservation in bytes.
+   function Preview (Edge : Edge_Size) return Charge is (8 * Edge * Edge)
+     with Post => Preview'Result / 8 = Edge * Edge;
+end Viewer_Limits;

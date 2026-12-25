@@ -1,0 +1,205 @@
+separate (Viewer_Desktop.Show)
+procedure Synchronize is
+   T : View renames Tabs (Current);
+   Info : constant Snapshot := Inspect (App, T.Id);
+   procedure Send (Item : Transfer) is
+   begin
+      Writer.Start_Work (Item);
+      Writer_Busy := True;
+   end Send;
+   procedure Error (Slot : Natural) is
+   begin
+      Failed_Slot := Slot;
+      Interrupted := Dialog;
+      Dialog := Save_Error;
+      Message := To_Unbounded_String (Text ("save_failed"));
+      Win.Dirty := True;
+   end Error;
+   procedure Complete (Item : Transfer) is
+      procedure Restore_Result is
+      begin
+         declare
+            S : Record_State renames States (Item.Slot);
+         begin
+            S.Loaded := True;
+            S.Blocked := Item.Result not in Local.Ready | Local.Missing | Local.Recovered;
+            S.Data := Item.Data;
+            if S.Blocked or else Item.Result = Local.Recovered then
+               Message := To_Unbounded_String (Text (if S.Blocked then "state_blocked" else "backup"));
+            end if;
+         end;
+      end Restore_Result;
+
+   begin
+      Win.Dirty := True;
+      case Item.Kind is
+         when Restore =>
+            Restore_Result;
+         when Commit =>
+            States (Item.Slot).Saving := False;
+            if Item.Result = Local.Ready then
+               Local.Acknowledge (States (Item.Slot).Data, Item.Data.Revision);
+            else
+               Error (Item.Slot);
+            end if;
+         when Preferences =>
+            if Item.Result /= Local.Ready then
+               Settings_Dirty := True;
+               Error (0);
+            end if;
+         when Write_JSON | Write_MD =>
+            if Item.Result = Local.Exists then
+               Pending_Write := Item;
+               Dialog := Confirm_Overwrite;
+            else
+               Message := To_Unbounded_String
+                 (Text (if Item.Result = Local.Ready then "exported" else "export_failed"));
+            end if;
+         when Erase =>
+            if Item.Result = Local.Ready then
+               States (Item.Slot).Removed := True;
+               States (Item.Slot).Data.Entries.Clear;
+               States (Item.Slot).Data.Revision := 0;
+               States (Item.Slot).Data.Saved := 0;
+               Message := To_Unbounded_String (Text ("deleted"));
+            else
+               Message := To_Unbounded_String (Text ("save_failed"));
+            end if;
+         when Startup => raise Program_Error;
+      end case;
+   end Complete;
+   function Used (Slot : Positive) return Boolean is
+     (for some V of Tabs => V.Slot = Slot);
+   procedure Collect is
+   begin
+      if Writer_Busy then
+         declare
+            Item : Transfer;
+         begin
+            select
+               Writer.Finish (Item);
+               Writer_Busy := False;
+               Writing_Action := False;
+               Complete (Item);
+            else
+               null;
+            end select;
+         end;
+      end if;
+   end Collect;
+
+   procedure Attach_State is
+   begin
+      declare
+         V : constant Local.Snapshot := Local.Initial (Info);
+         Free : Natural := 0;
+      begin
+         for I in States'Range loop
+            if States (I).Data.Digest = V.Digest then
+               if States (I).Data.Repair = V.Repair and then States (I).Data.Rebuilt = V.Rebuilt
+                 and then States (I).Data.Pages = V.Pages
+               then
+                  T.Slot := I;
+               else
+                  Message := To_Unbounded_String (Text ("state_blocked"));
+                  T.Restored := True;
+                  Free := 0;
+               end if;
+               exit;
+            elsif not Used (I) and then not Dirty (States (I)) and then Free = 0 then
+               Free := I;
+            end if;
+         end loop;
+         if T.Slot = 0 and then Free /= 0 then
+            T.Slot := Free;
+            States (Free) := (Data => V, others => <>);
+            Send ((Kind => Restore, Slot => Free, Data => V, others => <>));
+         end if;
+         if Can_Write and then Settings.Writable then
+            Viewer_Settings.Remember (Settings, To_String (T.Source));
+            Settings_Dirty := True;
+         end if;
+      end;
+   end Attach_State;
+
+   procedure Restore_Position is
+   begin
+      if Has_State and then not Discarding then
+         declare
+            S : Record_State renames States (T.Slot);
+            P : Local.Position renames S.Data.Place;
+         begin
+            if not T.Restored then
+               T.Restored := True;
+               if S.Data.Revision > 0 then
+                  T.Page := P.Page;
+                  T.Factor := P.Factor;
+                  T.Turn := P.Turn;
+                  T.Layout := Mode'Val (P.Mode);
+                  T.Sizing := Fit_Mode'Val (P.Fit);
+                  T.Anchor_Point := P.Anchor;
+                  T.Target := (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0);
+                  T.Pinned := True;
+                  Move_View (App, T.Id);
+                  Win.Dirty := True;
+               end if;
+            end if;
+         end;
+      end if;
+   end Restore_Position;
+
+   procedure Flush is
+   begin
+      if not Discarding then
+         for I in States'Range loop
+            if Dirty (States (I)) and then (Closing or else Exiting or else Clock >= States (I).Due) then
+               Send ((Kind => Commit, Slot => I, Data => States (I).Data, others => <>));
+               States (I).Saving := True;
+               return;
+            end if;
+         end loop;
+         if Settings_Dirty and then (not Preferences_Paused or else Closing or else Exiting) then
+            Preferences_Paused := False;
+            Send ((Kind => Preferences, Config => Settings, others => <>));
+            Settings_Dirty := False;
+            return;
+         end if;
+      end if;
+   end Flush;
+
+begin
+   if not Persistent then
+      return;
+   end if;
+   Collect;
+   if Dialog = Save_Error then
+      return;
+   end if;
+   if not Writer_Busy and then Queued then
+      Send (Pending_Write);
+      Writing_Action := True;
+      Pending_Write := (others => <>);
+      Queued := False;
+      return;
+   end if;
+   if Info.Pages > 0 and then not Info.Changed and then T.Slot = 0 and then not T.Restored
+     and then not Writer_Busy
+   then
+      Attach_State;
+   end if;
+   Restore_Position;
+   if not Writer_Busy then
+      Flush;
+   end if;
+   if Writer_Busy then
+      return;
+   end if;
+   if Exiting then
+      Done := True;
+   elsif Closing then
+      Closing := False;
+      Discarding := True;
+      Execute (Close_Tab);
+      Discarding := False;
+   end if;
+end Synchronize;

@@ -1,0 +1,229 @@
+separate (Viewer_Desktop.Show.Frame)
+procedure Publish is
+   use type Viewer_Details.Kind;
+   Modal : constant Boolean := Palette or else Choosing or else Information or else Searching or else Entering
+     or else Dialog /= Reading_Page or else Length (Address) /= 0 or else Info.Password /= None;
+   Readable : constant Boolean := Allowed (App, Tab.Id, Accessible_Text);
+   Focus : Natural := 1;
+   procedure Add_Node
+     (Role : Accessibility_Role; Name : String; X, Y, DX, DY : Natural;
+      A : Binding := (others => <>); Description : String := ""; Active : Boolean := False;
+      Available : Boolean := True)
+   is
+   begin
+      if Tree.Last_Index = Actions'Length or else X >= Width or else Y >= Height then
+         return;
+      end if;
+      Tree.Append (Accessibility_Node'
+        (Role => Role, Name => To_Unbounded_String (Clean (Name)), Description => To_Unbounded_String (Description),
+         X => X, Y => Y, Width => Natural'Min (DX, Width - X), Height => Natural'Min (DY, Height - Y),
+         Selected => Active, Enabled => Available, others => <>));
+      Actions (Tree.Last_Index) := A;
+      if Role in Role_Text_Input | Role_Document | Role_Dialog
+        or else (Active and then Role in Role_Menu_Item | Role_List_Item)
+      then
+         Focus := Tree.Last_Index;
+      end if;
+   end Add_Node;
+   function Caption (Op : Command) return String is
+     (Text (case Op is
+               when Menu => "commands", when Quit => "quit_app",
+               when others => Ada.Characters.Handling.To_Lower (Op'Image)));
+   Offset : Natural := 0;
+   procedure Add_Toolbar is
+   begin
+      Add_Node (Role_Toolbar, Text ("toolbar"), 0, 0, Width, 40);
+      for I in 1 .. Count loop
+         declare
+            B : Button renames Controls (I);
+         begin
+            Add_Node (Role_Button,
+                      (if B.Op = Zoom_Percent then
+                         Caption (B.Op) & Integer'Image (Integer (Tab.Factor * 100.0)) & "%"
+                       else Caption (B.Op)), B.X, B.Y, B.Width, B.Height,
+                      (Invoke, Command'Pos (B.Op)), Available => Enabled (B.Op));
+         end;
+      end loop;
+      Add_Node (Role_Tab_List, Text ("tabs"), 0, 40, Width, 32);
+      for I in First_Tab .. Tabs'Last loop
+         if Tabs (I).Id /= 0 then
+            Add_Node (Role_Tab, To_String (Tabs (I).Name), Offset, 40, 152, 32,
+                      (Switch_Tab, I), Active => I = Current);
+            Offset := Offset + Tab_Span;
+         end if;
+      end loop;
+   end Add_Toolbar;
+
+   procedure Add_Links is
+   begin
+      if Tab.Panel.Page = Tab.Page and then not Tab.Fixed and then Tab.Mapping.Width > 0 then
+         for I in 1 .. Tab.Panel.Entries.Last_Index loop
+            declare
+               R : Viewer_Details.Row renames Tab.Panel.Entries (I);
+            begin
+               if R.Category = Viewer_Details.Link then
+                  declare
+                     A : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Lower_Left);
+                     B : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Upper_Right);
+                     L : constant Long_Float := Long_Float'Max (Long_Float (Clip.X), Long_Float'Min (A.X, B.X));
+                     U : constant Long_Float := Long_Float'Max (Long_Float (Top), Long_Float'Min (A.Y, B.Y));
+                     Right : constant Long_Float :=
+                       Long_Float'Min (Long_Float (Clip.X + CW), Long_Float'Max (A.X, B.X));
+                     Bottom : constant Long_Float :=
+                       Long_Float'Min (Long_Float (Top + CH), Long_Float'Max (A.Y, B.Y));
+                  begin
+                     if Right > L and then Bottom > U then
+                        Add_Node (Role_Link, Text ("link") & I'Image, Natural (L), Natural (U),
+                                  Natural (Right - L), Natural (Bottom - U), (Open_Link, I));
+                     end if;
+                  end;
+               end if;
+            end;
+         end loop;
+      end if;
+   end Add_Links;
+
+   procedure Add_Document is
+   begin
+      Add_Node (Role_Document, Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image,
+                Side, Top, CW, CH, (Read_Document, 0),
+                (if not Readable then Text ("no_access")
+                 elsif Tab.Spoken_Page = Tab.Page then Text ("reading_order") & ASCII.LF & To_String (Tab.Spoken)
+                 else Text ("loading")));
+      if Readable and then Allowed (App, Tab.Id, Expose_Selection) and then Length (Reader.Selection.Content) > 0
+      then
+         Add_Node (Role_Static_Text, Text ("selected_text"), Side, Top, CW, 24,
+                   Description => To_String (Reader.Selection.Content), Active => True);
+      end if;
+   end Add_Document;
+
+   procedure Add_Widgets is
+   begin
+      if not Modal then
+         if not Focused then
+            Add_Toolbar;
+         end if;
+         if Info.Pages > 0 then
+            Add_Document;
+            Add_Links;
+         end if;
+         if Side > 0 then
+            Add_Node (Role_List, Text (Section_Key), 0, Top, Side, CH);
+         end if;
+      else
+         Add_Node (Role_Dialog, Text (if Info.Password /= None then "password"
+                   elsif Searching then "find_text" elsif Palette then "commands" else "title"), 0, Top, Width, CH);
+      end if;
+   end Add_Widgets;
+
+   procedure Add_Label (L : Text_Command) is
+      Y : constant Natural := L.Y;
+      S : constant String := To_String (L.Text);
+      function Is_Input return Boolean is
+        ((Searching and then Y = 140) or else (Entering and then Y = 124)
+          or else (Info.Password /= None and then Y = 165)
+          or else (Dialog in Edit_Note | Export_Path and then Y = 136));
+      procedure Add_Field is
+      begin
+         Add_Node (Role_Text_Input,
+                   (if Info.Password /= None then Text ("password")
+                    elsif Searching then Text ("find_text")
+                    elsif Entering then Text (if Zooming then "zoom_percent" else "go_to")
+                    else Text (if Dialog = Edit_Note then "note" else "export_hint")),
+                   L.X, Y, L.Width, 24,
+                   Description => (if Info.Password /= None then ""
+                                   elsif Searching then UTF.Encode (Wide.To_Wide_Wide_String (Draft.Query))
+                                   else UTF.Encode (Wide.To_Wide_Wide_String (Field))));
+      end Add_Field;
+
+      procedure Add_Row is
+      begin
+         declare
+            I : constant Positive := (if Panel_Mode /= Thumbnails then Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28
+                                      else Integer'Max (1, Tab.Page - 2) + (Y - 114) / 122);
+         begin
+            if I <= Row_Count and then (Panel_Mode /= Thumbnails or else (Y - 114) mod 122 = 96) then
+               Add_Node (Role_List_Item,
+                         (if Readable or else Panel_Mode = Thumbnails then S else Text ("no_access")),
+                         L.X, Y, L.Width, 24, (Pick, I),
+                         Active => I = (if Panel_Mode /= Thumbnails then Tab.Row else Tab.Page));
+            else
+               Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
+            end if;
+         end;
+      end Add_Row;
+
+      procedure Add_Content is
+      begin
+         if not Modal and then Info.Pages > 0 and then L.X < Side and then Y >= 114 then
+            Add_Row;
+         elsif Is_Input then
+            Add_Field;
+         elsif Y >= Top and then (Modal or else Info.Pages = 0) and then (not Information or else Readable)
+         then
+            Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
+         end if;
+      end Add_Content;
+   begin
+      if Y >= Height - 28 then
+         Add_Node (Role_Status,
+                   (if Info.Pages > 0 and then not Readable and then Length (Message) = 0
+                    then Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image else S),
+                   L.X, Y, L.Width, 24);
+      elsif Y >= Top and then Palette and then Y >= 102 then
+         declare
+            Op : constant Command := Command'Val (Menu_First + (Y - 102) / 26);
+         begin
+            Add_Node (Role_Menu_Item, S, L.X, Y, L.Width, 24, (Invoke, Command'Pos (Op)),
+                      Active => Op = Highlight, Available => Enabled (Op));
+         end;
+      elsif Choosing and then Y >= 114 and then not Folder.Names.Is_Empty then
+         declare
+            I : constant Positive := Viewer_Chooser.First (Folder, Height) + (Y - 114) / 28;
+         begin
+            Add_Node (Role_List_Item, S, L.X, Y, L.Width, 24, (Pick, I), Active => I = Folder.Selected);
+         end;
+      elsif Dialog in Mark_List | Recent_List | Bind_Keys and then Y >= 154 then
+         declare
+            I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;
+         begin
+            Add_Node (Role_List_Item, S, L.X, Y, L.Width, 24, (Pick, I), Active => I = Mark_Index);
+         end;
+      else
+         Add_Content;
+      end if;
+   end Add_Label;
+
+   procedure Deliver is
+   begin
+      if Access_Focus in 1 .. Tree.Last_Index then
+         Focus := Access_Focus;
+      end if;
+      Tree (Focus).Focused := True;
+      if RTL then
+         for I in 1 .. Tree.Last_Index loop
+            if Actions (I).Kind /= Open_Link then
+               Tree (I).X := Width - Tree (I).X - Tree (I).Width;
+            end if;
+         end loop;
+      end if;
+      if Observe_Tree /= null then
+         Observe_Tree (Tree);
+      end if;
+      if Attached then
+         Access_Session.Publish (1, Tree);
+         Bridge_Failed :=
+           A11y.Hosts.Last_Publish_Status not in A11y.Results.Success | A11y.Results.Accepted_Asynchronous;
+      end if;
+   end Deliver;
+
+begin
+   Tree.Clear;
+   Published_Tab := Tab.Id;
+   Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
+   Add_Widgets;
+   for L of Labels loop
+      Add_Label (L);
+   end loop;
+   Deliver;
+end Publish;

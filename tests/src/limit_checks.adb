@@ -1,0 +1,153 @@
+with Viewer_Limits;
+with Ada.Directories;
+with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with AUnit.Assertions; use AUnit.Assertions;
+with Viewer_Files;
+with Viewer_Settings;
+with Viewer_Chooser;
+with Viewer_Sessions; use Viewer_Sessions;
+with Viewer_Sources;
+with Viewer_Text;
+with Pdflib; use Pdflib;
+with Pdflib.Documents;
+with Pdflib.Limits;
+with Pdflib.Cancellation;
+with Fixture_PDFs;
+procedure Limit_Checks is
+   package D renames Ada.Directories;
+   package F renames Viewer_Files;
+   package Settings renames Viewer_Settings;
+   package UTF renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+   Root : constant String := (if D.Exists ("share/fonts") then "" else "../");
+   Dir : constant String := D.Full_Name (".") & "/limits-" & F.Random_ID;
+   App : Controller;
+   Id : Session_Id;
+   Input : Secret;
+   Ok : Boolean;
+   Result : Status;
+   File : Viewer_Sources.File;
+   Doc : Documents.Document;
+   Value : Viewer_Text.Reply;
+   Token : aliased Cancellation.Token;
+   Store : F.Owner;
+   Config : Settings.Config;
+   Folder : Viewer_Chooser.Listing;
+   Data : Unbounded_String;
+   function Char (N : Natural) return Wide_Wide_Character is (Wide_Wide_Character'Val (N));
+   procedure Drain is
+   begin
+      while Pending (App) > 0 loop
+         Poll (App);
+         delay 0.001;
+      end loop;
+   end Drain;
+   procedure Test_Read (Path : String) is
+   begin
+      Data := F.Read (Path, 1);
+      Assert (False, "read unexpectedly succeeded");
+   exception
+      when F.File_Error => null;
+   end Test_Read;
+   procedure Check_Preferences is
+   begin
+      Assert (not F.Acquire (Store, ""), "missing directory");
+      Assert (F.Acquire (Store, Dir), "acquire private");
+      Assert (Settings.Load (Store, Config) and then Config.Recent.Is_Empty, "default settings");
+      for I in 1 .. 22 loop
+         Settings.Remember (Config, Dir & I'Image);
+      end loop;
+      Settings.Remember (Config, Dir & " 5");
+      Assert (Config.Recent.Last_Index = 20 and then Settings.Save (Store, Config), "recent limit");
+      Config.Bindings (1 .. 2) := [others => Settings.Search];
+      Assert (not Settings.Save (Store, Config), "reject duplicate keys");
+      Config.Bindings := [others => Settings.Unassigned];
+      Assert (Settings.Save (Store, Config), "same configuration");
+      Config.Width := 781;
+      Assert (Settings.Save (Store, Config), "new revision");
+      Test_Read (Dir & "/settings.toml");
+      Test_Read (Dir & "/absent");
+      Assert (F.Write (Dir & "/settings.toml", "[", True) and then Settings.Load (Store, Config)
+              and then Config.Recovered and then Config.Width = 1024, "TOML fallback");
+      Data := F.Read (Dir & "/settings.toml");
+      Assert (Length (Data) > 1, "recovered file");
+   end Check_Preferences;
+
+begin
+   for Edge in Viewer_Limits.Edge_Size loop
+      declare
+         Amount : constant Viewer_Limits.Charge := Viewer_Limits.Preview (Edge);
+         Used : constant Viewer_Limits.Charge := Viewer_Limits.Capacity - Amount;
+      begin
+         Assert (Viewer_Limits.Fits (Used, Amount) and then not Viewer_Limits.Fits (Used + 1, Amount)
+                 and then Viewer_Limits.Release (Viewer_Limits.Reserve (Used, Amount), Amount) = Used, "bound");
+      end;
+   end loop;
+   Set (Input, UTF.Encode ([Char (255), Char (16#0800#), Char (16#D7FF#), Char (16#10000#), Char (16#10FFFF#)]), Ok);
+   Assert (Ok and then Length (Input) = 5, "Unicode password");
+   for I in reverse 0 .. 4 loop
+      Backspace (Input);
+      Assert (Length (Input) = I, "one scalar per erase");
+   end loop;
+   Type_Character (Input, Char (0));
+   Type_Character (Input, Char (16#D800#));
+   Set (Input, Character'Val (224) & Character'Val (128), Ok);
+   Assert (not Ok and then Length (Input) = 0, "invalid three-byte encoding");
+   Poll (App);
+   Preview (App, 0, 1, 1, Result);
+   Assert (Result = Invalid_State, "no tab");
+   Request_Tile (App, 0, (others => <>), Result);
+   Assert (Result = Invalid_State, "no viewport");
+   Start (App, Root & "share/fonts/urw-base35", Result);
+   Open (App, Root & "tests/fixtures/basic.pdf", Id, Result);
+   Drain;
+   Assert (Allowed (App, Id, Close_Tab), "closable");
+   Preview (App, Id, 2, 1, Result);
+   Assert (Result = Invalid_Argument, "absent page");
+   Preview (App, Id, 1, 2049, Result);
+   Assert (Result = Invalid_Argument, "oversize preview");
+   Preview (App, Id, 1, 32, Result);
+   Preview (App, Id, 1, 32, Result);
+   Assert (Pending (App) = 1, "coalesced");
+   Request_Tile (App, Id, (Page => 99, others => <>), Result);
+   Assert (Result = Invalid_Argument, "bad tile page");
+   Request_Text (App, Id, (First => (Page => 2, others => <>), others => <>), Result);
+   Assert (Result = Invalid_Argument, "bad text page");
+   Drain;
+   Request_Tile (App, Id, (Column => 65535, others => <>), Result);
+   Drain;
+   Assert (Inspect (App, Id).Result = Invalid_Argument, "off-page tile");
+   Request_Text (App, Id, (Kind => Viewer_Text.Select_Range, others => <>), Result);
+   Drain;
+   Shutdown (App);
+   Doc.Open_Memory (Fixture_PDFs.Mixed, Limits.Default_Profile, Result);
+   Viewer_Text.Run (Doc, (others => <>), True, Token'Unchecked_Access, Value);
+   Assert (Value.Code = Invalid_Argument, "empty query");
+   Viewer_Text.Run (Doc, (Kind => Viewer_Text.Select_Range, First => (Position => 2, others => <>),
+                    others => <>), True, Token'Unchecked_Access, Value);
+   Assert (Value.Code = Invalid_Argument, "invalid caret");
+   Cancellation.Request (Token);
+   Viewer_Text.Run (Doc, (Kind => Viewer_Text.Select_Range, others => <>), True, Token'Unchecked_Access, Value);
+   Assert (Value.Code = Cancelled, "cancel extraction");
+   Doc.Close;
+   Assert (not File.Current, "closed source");
+   File.Acquire (Root & "tests/fixtures/absent.pdf", Result);
+   Assert (Result /= Success, "absent source");
+   Check_Preferences;
+   Viewer_Chooser.Browse (Folder, Dir & "/absent");
+   Assert (Folder.Failed, "bad directory");
+   Assert (F.Write (Dir & "/view.PDF", "x"), "case fixture");
+   Viewer_Chooser.Browse (Folder, Dir);
+   Assert (Folder.Names.Contains ("view.PDF")
+           and then Viewer_Chooser.Resolve (Folder, "view.PDF") = Dir & "/view.PDF"
+           and then Viewer_Chooser.Resolve (Folder, "") = ""
+           and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
+   D.Delete_Tree (Dir);
+exception
+   when others =>  --  AQ: audited exception boundary. Stop workers and remove test data before propagating.
+      Shutdown (App);
+      if D.Exists (Dir) then
+         D.Delete_Tree (Dir);
+      end if;
+      raise;
+end Limit_Checks;

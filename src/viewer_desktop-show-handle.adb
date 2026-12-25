@@ -1,0 +1,547 @@
+separate (Viewer_Desktop.Show)
+procedure Handle (E : Event) is
+   Tab : View renames Tabs (Current);
+   Info : constant Snapshot := Inspect (App, Tab.Id);
+   R : Reading renames Tab.Reader;
+   Key : K.Key := E.Key;
+   Page_X : constant Integer := Integer (Long_Float (E.X) * Scale);
+   X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
+   Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
+   procedure Shortcut (Slot : Positive) is
+      Commands : constant array (Config.Action) of Command :=
+        [Config.Unassigned => Menu,
+         Config.Open_File => Choose,
+         Config.Search => Find_Text,
+         Config.Bookmark => Bookmark_Page,
+         Config.Add_Note => Add_Note,
+         Config.Highlight => Mark_Text,
+         Config.Show_Marks => Browse_Marks,
+         Config.Export_JSON => Export_JSON,
+         Config.Export_MD => Export_MD,
+         Config.Information => Show_Info,
+         Config.Actual_Size => Actual_Size,
+         Config.Zoom_Percent => Zoom_Percent,
+         Config.Toggle_Cover => Toggle_Cover,
+         Config.Show_Results => Show_Results,
+         Config.Show_Outline => Show_Outline,
+         Config.Show_Annotations => Show_Annotations,
+         Config.Show_Local => Show_Local,
+         Config.Show_Thumbnails => Show_Thumbnails,
+         Config.Fit_Page => Fit_Page,
+         Config.Fit_Width => Fit_Width,
+         Config.Larger => Larger,
+         Config.Smaller => Smaller,
+         Config.Rotate_Left => Rotate_Left,
+         Config.Rotate_Right => Rotate_Right,
+         Config.Go_To => Go_To,
+         Config.Go_Back => Go_Back,
+         Config.Go_Forward => Go_Forward,
+         Config.Next_Page => Next_Page,
+         Config.Previous_Page => Previous_Page,
+         Config.Next_Tab => Next_Tab,
+         Config.Previous_Tab => Previous_Tab,
+         Config.Close_Tab => Close_Tab,
+         Config.Switch_Mode => Switch_Mode,
+         Config.Toggle_Sidebar => Toggle_Sidebar,
+         Config.Full_Screen => Full_Screen,
+         Config.Focus => Focus,
+         Config.Next_Match => Next_Match,
+         Config.Previous_Match => Previous_Match,
+         Config.Copy_Selection => Copy_Selection,
+         Config.Select_Page => Select_Page,
+         Config.Change_Theme => Change_Theme,
+         Config.Change_Language => Change_Language,
+         Config.Recent_Files => Recent_Files,
+         Config.Reload => Reload];
+      Action : constant Config.Action := Settings.Bindings (Slot);
+   begin
+      if Action /= Config.Unassigned then
+         Execute (Commands (Action));
+      end if;
+   end Shortcut;
+   procedure Number_Input is
+      Presets : constant array (1 .. 12) of Positive := [10, 25, 50, 75, 100, 125, 150, 200, 300, 400, 600, 800];
+      Value : constant Natural := (if Wide.Length (Field) = 0 then 0
+                                   else Natural'Value (UTF.Encode (Wide.To_Wide_Wide_String (Field))));
+      Target : Natural := Value;
+   begin
+      if Key = K.Escape then
+         Entering := False;
+      elsif Key = K.Enter then
+         if Zooming then
+            if Value not in 10 .. 800 then
+               Message := To_Unbounded_String (Text ("zoom_hint"));
+               return;
+            end if;
+            Set_Zoom (Long_Float (Value) / 100.0);
+         else
+            Jump (Value);
+         end if;
+         Entering := False;
+      elsif Zooming and then Key in K.Up | K.Down then
+         if Target = 0 then
+            Target := Natural (Tab.Factor * 100.0);
+         end if;
+         if Key = K.Up then
+            Value_Up : for P of Presets loop
+               if P > Target then
+                  Target := P;
+                  exit Value_Up;
+               end if;
+            end loop Value_Up;
+         else
+            for P of reverse Presets loop
+               if P < Target then
+                  Target := P;
+                  exit;
+               end if;
+            end loop;
+         end if;
+         declare
+            S : constant String := Target'Image;
+         begin
+            Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (S (2 .. S'Last)));
+            Caret := Wide.Length (Field);
+            Origin := 0;
+         end;
+      else
+         Edit (Field, E, (if Zooming then 3 else 5), True);
+      end if;
+   end Number_Input;
+   function Hit return VT.Caret is
+      Pointer : constant Geometry.Point := (Long_Float (Page_X), Long_Float (Y));
+   begin
+      for I in 1 .. Visible_Count loop
+         declare
+            V : Visible_Page renames Visible (I);
+            P : Placement renames V.Mapping;
+         begin
+            if V.Id = Tab.Id and then Pointer.X in P.Origin.X .. P.Origin.X + Long_Float (P.Width)
+              and then Pointer.Y in P.Origin.Y .. P.Origin.Y + Long_Float (P.Height)
+            then
+               return (Page => V.Page, Hit => True, Distance => 4.0 / Tab.Factor,
+                       Point => Inverse (P, Pointer), others => <>);
+            end if;
+         end;
+      end loop;
+      return (others => <>);
+   end Hit;
+   procedure Launch_Address is
+   begin
+      declare
+         Args : Hostkit.String_Vectors.Vector;
+      begin
+         if Hostkit.Host.Current = Hostkit.Host.Linux then
+            Args.Append (To_Unbounded_String ("open"));
+         end if;
+         Args.Append (Address);
+         if not (case Hostkit.Host.Current is
+                    when Hostkit.Host.Linux => Hostkit.Process.Launch ("/usr/bin/gio", Args),
+                    when Hostkit.Host.MacOS => Hostkit.Process.Launch ("/usr/bin/open", Args),
+                    when Hostkit.Host.Windows => Hostkit.Process.Open_Native (To_String (Address)),
+                    when Hostkit.Host.Unsupported => False)
+         then
+            Message := To_Unbounded_String (Text ("blocked"));
+         end if;
+         Address := Null_Unbounded_String;
+      end;
+   end Launch_Address;
+
+   procedure Address_Input is
+   begin
+      if Key = K.Escape then
+         Address := Null_Unbounded_String;
+      elsif E.Primary and then Key = K.C and then not Headless and then Allowed (App, Tab.Id, Copy_Text) then
+         W.Clipboard.Set (Native, To_String (Address));
+      elsif Key = K.Enter and then not Headless and then Viewer_Details.Web (To_String (Address))
+        and then Info.Pages > 0 and then not Info.Changed and then Can_Launch and then Address_Shown
+      then
+         Launch_Address;
+      end if;
+   exception
+      when Glfw.Operation_Exception => Message := To_Unbounded_String (Text ("clipboard_error"));
+   end Address_Input;
+
+   procedure Search_Input is
+   begin
+      if Key = K.Escape then
+         Searching := False;
+      elsif Key = K.Enter then
+         Cancel_Text (App, Tab.Id, VT.Find);
+         Cancel_Text (App, Tab.Id, VT.Select_Range);
+         R := (others => <>);
+         R.Query := Draft;
+         R.Query.First.Page := 1;
+         R.Query.Cursor := Search.From_Start;
+         R.Scanning := Wide.Length (Draft.Query) > 0;
+         Searching := False;
+         Message := Null_Unbounded_String;
+      elsif Key = K.F2 then
+         Draft.Literal := not Draft.Literal;
+      elsif Key = K.F3 then
+         Draft.Words := not Draft.Words;
+      elsif Key = K.F4 then
+         Draft.Invisible := not Draft.Invisible;
+      else
+         Edit (Draft.Query, E, Search.Max_Query_Length);
+      end if;
+   end Search_Input;
+
+   procedure Menu_Input is
+   begin
+      if Key = K.Escape or else Key = K.F1 then
+         Palette := False;
+      elsif Key = K.Up then
+         Highlight := (if Highlight = Choose then Quit else Command'Pred (Highlight));
+      elsif Key = K.Down then
+         Highlight := (if Highlight = Quit then Choose else Command'Succ (Highlight));
+      elsif Key = K.Enter and then Enabled (Highlight) then
+         Palette := False;
+         Execute (Highlight);
+      elsif E.Click and then Y in 100 .. Height - 30
+        and then Menu_First + (Y - 100) / 26 <= Command'Pos (Quit)
+      then
+         Highlight := Command'Val (Menu_First + (Y - 100) / 26);
+         if Enabled (Highlight) then
+            Palette := False;
+            Execute (Highlight);
+         end if;
+      end if;
+   end Menu_Input;
+
+   procedure Chooser_Input is
+   begin
+      if Key = K.Escape then
+         Choosing := False;
+      elsif not Browsing and then not Folder.Names.Is_Empty then
+         if E.Click and then Y >= 112 then
+            Folder.Selected := Integer'Min (Folder.Names.Last_Index, Viewer_Chooser.First (Folder, Height)
+                                            + (Y - 112) / 28);
+            Key := K.Enter;
+         end if;
+         if Key = K.Enter then
+            declare
+               Name : constant String := Folder.Names (Folder.Selected);
+               Path : constant String := Viewer_Chooser.Resolve (Folder, Name);
+            begin
+               if Name (Name'Last) = '/' then
+                  Browse (Path);
+               else
+                  Choosing := False;
+                  Add (Path);
+               end if;
+            end;
+         elsif Key = K.Up or else E.DY > 0 then
+            Folder.Selected := Integer'Max (1, Folder.Selected - 1);
+         elsif Key = K.Down or else E.DY < 0 then
+            Folder.Selected := Integer'Min (Folder.Names.Last_Index, Folder.Selected + 1);
+         end if;
+      end if;
+   end Chooser_Input;
+
+   procedure Password_Input is
+   begin
+      case Key is
+         when K.Escape =>
+            Clear (Entry_Text);
+            Cancel_Open (App, Tab.Id);
+         when K.Enter => Answer (App, Tab.Id, Entry_Text, Status);
+         when K.Backspace => Backspace (Entry_Text);
+         when others => Type_Character (Entry_Text, E.Char);
+      end case;
+   end Password_Input;
+
+   procedure Continue_Drag is
+   begin
+      declare
+         Target : constant VT.Caret := Hit;
+      begin
+         if Target.Hit then
+            Select_Text (Drag_Start, Target);
+         end if;
+      end;
+      if Y < 85 or else Y > Height - 44 then
+         Tab.Y := Tab.Y + (if Y < 85 then 24.0 else -24.0);
+         Move_View (App, Tab.Id);
+      end if;
+   end Continue_Drag;
+
+   procedure Extend_Selection is
+   begin
+      declare
+         A : constant VT.Caret :=
+           (if R.Selection.Kind = VT.Select_Range then R.Selection.First else (Page => Tab.Page, others => <>));
+         B : VT.Caret := (if R.Selection.Kind = VT.Select_Range then R.Selection.Last else A);
+      begin
+         if Key = K.Left then
+            B.Position := Integer'Max (1, B.Position - 1);
+         elsif Key = K.Right then
+            B.Position := B.Position + 1;
+         elsif Key = K.Page_Up and then B.Page > 1 then
+            B.Page := B.Page - 1;
+            B.Position := 1;
+         elsif Key = K.Page_Down and then B.Page < Info.Pages then
+            B.Page := B.Page + 1;
+            B.Position := 0;
+         end if;
+         if Tab.Page /= B.Page then
+            Jump (B.Page);
+         end if;
+         Select_Text (A, B);
+      end;
+   end Extend_Selection;
+
+   function On_Canvas return Boolean is
+     (Focused or else (Y in 76 .. Height - 32 and then (not Sidebar or else X > Side_Width)));
+
+   function Moving_Selection return Boolean is
+     (Drag_Text and then E.Dragging and then not E.Click and then (E.DX /= 0 or else E.DY /= 0));
+
+   function Has_Text return Boolean is
+     (R.Scanning or else R.Selecting or else not R.Hits.Is_Empty
+      or else R.Selection.Kind = VT.Select_Range or else Length (R.Notice) > 0);
+
+   procedure Move_Row is
+   begin
+      if Key = K.Up then
+         Tab.Row := Integer'Max (1, Tab.Row - 1);
+      elsif Key = K.Down then
+         Tab.Row := Integer'Max (1, Integer'Min (Tab.Row + 1, Row_Count));
+      else
+         Pick_Row (Tab.Row, True);
+      end if;
+   end Move_Row;
+
+   procedure Click_Sidebar is
+   begin
+      if Y < 114 then
+         Set_Section (if Panel_Mode = Section'Last then Thumbnails else Section'Succ (Panel_Mode));
+      elsif Panel_Mode /= Thumbnails then
+         Pick_Row (Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28, True);
+      else
+         Jump (Integer'Max (1, Tab.Page - 2) + (Y - 114) / 122);
+      end if;
+   end Click_Sidebar;
+
+   function Click_Link return Boolean is
+   begin
+      if Y not in 76 .. Height - 32 or else Tab.Panel.Page /= Tab.Page or else Tab.Fixed
+        or else Tab.Mapping.Width = 0
+      then
+         return False;
+      end if;
+      declare
+         use type Viewer_Details.Kind;
+         P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+      begin
+         for Item of Tab.Panel.Entries loop
+            if Item.Category = Viewer_Details.Link
+              and then P.X in Item.Bounds.Lower_Left.X .. Item.Bounds.Upper_Right.X
+              and then P.Y in Item.Bounds.Lower_Left.Y .. Item.Bounds.Upper_Right.Y
+            then
+               Follow (Item.Target);
+               return True;
+            end if;
+         end loop;
+      end;
+      return False;
+   end Click_Link;
+
+   procedure Click_Controls is
+   begin
+      if not Focused and then Y in 40 .. 71 then
+         declare
+            Pos : Natural := 0;
+         begin
+            for I in First_Tab .. Tabs'Last loop
+               if Tabs (I).Id /= 0 then
+                  if X >= 0 and then X / Tab_Span = Pos then
+                     Select_Tab (I);
+                     return;
+                  end if;
+                  Pos := Pos + 1;
+               end if;
+            end loop;
+         end;
+      end if;
+      for I in 1 .. Count loop
+         declare
+            B : Button renames Controls (I);
+         begin
+            if X in B.X .. B.X + B.Width - 1 and then Y in B.Y .. B.Y + B.Height - 1 then
+               Execute (B.Op);
+               return;
+            end if;
+         end;
+      end loop;
+   end Click_Controls;
+
+   procedure Click is
+   begin
+      Drag_Text := False;
+      Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
+        and then abs (X - Side_Width) <= 6;
+      if Resize_Side then
+         return;
+      elsif Sidebar and then Info.Pages > 0 and then not Focused and then X < Side_Width
+        and then Y in 76 .. Height - 32
+      then
+         Click_Sidebar;
+      elsif not Click_Link then
+         Click_Controls;
+      end if;
+   end Click;
+
+   type Key_Binding is record
+      Code : K.Key;
+      Op : Command;
+   end record;
+   type Key_Map is array (Positive range <>) of Key_Binding;
+   Primary_Keys : constant Key_Map :=
+     [(K.D, Bookmark_Page), (K.N, Add_Note), (K.H, Mark_Text), (K.B, Browse_Marks),
+      (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
+      (K.O, Choose), (K.W, Close_Tab), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
+      (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover)];
+   Reader_Keys : constant Key_Map :=
+     [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
+      (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus)];
+
+   procedure Apply_Key (Map : Key_Map) is
+   begin
+      for Binding of Map loop
+         if Binding.Code = Key then
+            Execute (Binding.Op);
+            return;
+         end if;
+      end loop;
+   end Apply_Key;
+
+   procedure Primary_Input is
+   begin
+      case Key is
+         when K.Key_1 .. K.Key_9 =>
+            Shortcut (1 + K.Key'Pos (Key) - K.Key'Pos (K.Key_1));
+         when K.Tab => Execute (if E.Shift then Previous_Tab else Next_Tab);
+         when K.Key_0 => Execute (if E.Shift then Actual_Size else Fit_Page);
+         when K.R => Execute (if E.Shift then Rotate_Left else Rotate_Right);
+         when others => Apply_Key (Primary_Keys);
+      end case;
+   end Primary_Input;
+
+   procedure Pan is
+   begin
+      if Resize_Side and then Win.Pressed then
+         Side_Width := Integer'Min (480, Integer'Max (150, Side_Width + Integer
+                                    (Long_Float (if RTL then -E.DX else E.DX) * Scale)));
+         return;
+      end if;
+      Tab.X := Tab.X + Scale * Long_Float (E.DX + (case Key is when K.Left => 64, when K.Right => -64,
+                                                   when others => 0));
+      Tab.Y := Tab.Y + Scale * Long_Float (E.DY + (case Key is when K.Up => 64, when K.Down => -64,
+                                                   when others => 0));
+      Move_View (App, Tab.Id);
+   end Pan;
+
+   procedure Reader_Input is
+   begin
+      if E.Click then
+         Click;
+      elsif E.Primary then
+         Primary_Input;
+      elsif E.DX /= 0 or else E.DY /= 0 or else Key in K.Up | K.Down | K.Left | K.Right then
+         Pan;
+      else
+         case Key is
+            when K.Home | K.Key_End =>
+               Jump (if Key = K.Home then 1 else Info.Pages);
+            when K.Escape =>
+               if Focused then
+                  Execute (Focus);
+               elsif not Headless and then W.Full_Screen.Is_Full_Screen (Native) then
+                  Execute (Full_Screen);
+               else
+                  Execute (Quit);
+               end if;
+            when others => Apply_Key (Reader_Keys);
+         end case;
+      end if;
+   end Reader_Input;
+
+   function In_List return Boolean is
+     (Sidebar and then not Focused and then Panel_Mode /= Thumbnails and then Key in K.Up | K.Down | K.Enter);
+
+   procedure Navigate is
+   begin
+      if Key = K.F3 then
+         Execute (if E.Shift then Previous_Match else Next_Match);
+      elsif E.Alt and then Key in K.Left | K.Right then
+         Execute (if Key = K.Left then Go_Back else Go_Forward);
+      elsif E.Alt and then not E.Primary and then Key in K.A .. K.Z then
+         Shortcut (10 + K.Key'Pos (Key) - K.Key'Pos (K.A));
+      elsif Key = K.F4 then
+         Set_Section (if Panel_Mode = Section'Last then Thumbnails else Section'Succ (Panel_Mode));
+      elsif In_List then
+         Move_Row;
+      else
+         Reader_Input;
+      end if;
+   end Navigate;
+
+   procedure Text_Input is
+   begin
+      if Key = K.Escape and then Has_Text then
+         Cancel_Text (App, Tab.Id, VT.Find);
+         Cancel_Text (App, Tab.Id, VT.Select_Range);
+         Message := (if R.Scanning then To_Unbounded_String (Text ("search_cancelled")) else Null_Unbounded_String);
+         R := (others => <>);
+         Drag_Text := False;
+      elsif E.Click and then E.Shift and then Tab.Mapping.Width > 0 and then Info.Pages > 0 and then On_Canvas then
+         Drag_Start := Hit;
+         Drag_Text := Drag_Start.Hit;
+         if not Drag_Text then
+            return;
+         end if;
+         Select_Text (Drag_Start, Drag_Start);
+      elsif Moving_Selection then
+         Continue_Drag;
+      elsif E.Shift and then Key in K.Left | K.Right | K.Page_Up | K.Page_Down and then Info.Pages > 0 then
+         Extend_Selection;
+      else
+         Navigate;
+      end if;
+   end Text_Input;
+
+   procedure Page_Input is
+   begin
+      if Information then
+         if Key = K.Escape or else Key = K.Enter or else Key = K.I then
+            Information := False;
+         end if;
+      elsif Palette then
+         Menu_Input;
+      elsif Choosing then
+         Chooser_Input;
+      elsif Info.Password /= None then
+         Password_Input;
+      else
+         Text_Input;
+      end if;
+   end Page_Input;
+begin
+   if Dialog /= Reading_Page then
+      Handle_Dialog (E);
+   elsif Closing or else Exiting or else Queued or else Writing_Action then
+      return;
+   elsif E.Primary and then Key = K.Q then
+      Execute (Quit);
+   elsif Length (Address) > 0 then
+      Address_Input;
+   elsif Searching then
+      Search_Input;
+   elsif Entering then
+      Number_Input;
+   else
+      Page_Input;
+   end if;
+end Handle;

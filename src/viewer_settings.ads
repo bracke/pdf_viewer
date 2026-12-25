@@ -1,0 +1,111 @@
+with Ada.Containers.Indefinite_Vectors;
+with Viewer_Files;
+with Guikit.Draw;
+
+--  Bounded TOML preferences and recent paths.
+package Viewer_Settings is
+   --  Language selection.
+   --  @enum Automatic Use system preferences.
+   --  @enum English English.
+   --  @enum German German.
+   --  @enum Danish Danish.
+   --  @enum Arabic Right-to-left fallback.
+   type Language is (Automatic, English, German, Danish, Arabic);
+   --  Assignable reader shortcuts.
+   --  @enum Unassigned No action.
+   --  @enum Open_File Choose a document.
+   --  @enum Search Find text.
+   --  @enum Bookmark Add bookmark.
+   --  @enum Add_Note Add note.
+   --  @enum Highlight Mark selected text.
+   --  @enum Show_Marks Browse marks.
+   --  @enum Export_JSON Write JSON.
+   --  @enum Export_MD Write Markdown.
+   --  @enum Information Show file information.
+   --  @enum Actual_Size Actual Size command.
+   --  @enum Zoom_Percent Zoom Percent command.
+   --  @enum Toggle_Cover Toggle Cover command.
+   --  @enum Show_Results Show Results command.
+   --  @enum Show_Outline Show Outline command.
+   --  @enum Show_Annotations Show Annotations command.
+   --  @enum Show_Local Show Local command.
+   --  @enum Show_Thumbnails Show Thumbnails command.
+   --  @enum Fit_Page Fit Page command.
+   --  @enum Fit_Width Fit Width command.
+   --  @enum Larger Larger command.
+   --  @enum Smaller Smaller command.
+   --  @enum Rotate_Left Rotate Left command.
+   --  @enum Rotate_Right Rotate Right command.
+   --  @enum Go_To Go To command.
+   --  @enum Go_Back Go Back command.
+   --  @enum Go_Forward Go Forward command.
+   --  @enum Next_Page Next Page command.
+   --  @enum Previous_Page Previous Page command.
+   --  @enum Next_Tab Next Tab command.
+   --  @enum Previous_Tab Previous Tab command.
+   --  @enum Close_Tab Close Tab command.
+   --  @enum Switch_Mode Switch Mode command.
+   --  @enum Toggle_Sidebar Toggle Sidebar command.
+   --  @enum Full_Screen Full Screen command.
+   --  @enum Focus Focus command.
+   --  @enum Next_Match Next Match command.
+   --  @enum Previous_Match Previous Match command.
+   --  @enum Copy_Selection Copy Selection command.
+   --  @enum Select_Page Select Page command.
+   --  @enum Change_Theme Change Theme command.
+   --  @enum Change_Language Change Language command.
+   --  @enum Recent_Files Recent Files command.
+   --  @enum Reload Reload command.
+   type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
+                   Export_JSON, Export_MD, Information,
+                   Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
+                   Show_Outline, Show_Annotations, Show_Local, Show_Thumbnails,
+                   Fit_Page, Fit_Width, Larger, Smaller,
+                   Rotate_Left, Rotate_Right, Go_To, Go_Back,
+                   Go_Forward, Next_Page, Previous_Page, Next_Tab,
+                   Previous_Tab, Close_Tab, Switch_Mode, Toggle_Sidebar,
+                   Full_Screen, Focus, Next_Match, Previous_Match,
+                   Copy_Selection, Select_Page, Change_Theme, Change_Language,
+                   Recent_Files, Reload);
+   --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
+   type Shortcuts is array (1 .. 35) of Action;
+   --  Recent local paths.
+   package Paths is new Ada.Containers.Indefinite_Vectors (Positive, String);
+   --  Window and reading defaults.
+   --  @field Width Window width.
+   --  @field Height Window height.
+   --  @field Theme Guikit palette.
+   --  @field Mode Default reader layout.
+   --  @field Locale User language.
+   --  @field Separate_Cover Show page one alone in facing mode.
+   --  @field Bindings Digit and Alt letter shortcuts.
+   --  @field Recovered Backup was used.
+   --  @field Recent At most twenty paths.
+   --  @field Writable Compatible preferences.
+   type Config is record
+      Width : Positive range 320 .. 16384 := 1024;
+      Height : Positive range 240 .. 16384 := 768;
+      Theme : Guikit.Draw.Theme_Kind := Guikit.Draw.Theme_Dark;
+      Mode : Natural range 0 .. 2 := 0;
+      Locale : Language := Automatic;
+      Separate_Cover : Boolean := True;
+      Bindings : Shortcuts := [others => Unassigned];
+      Recovered : Boolean := False;
+      Recent : Paths.Vector;
+      Writable : Boolean := True;
+   end record;
+   --  Insert or move a recent path to the top.
+   --  @param Value Preferences.
+   --  @param Path User-opened file.
+   procedure Remember (Value : in out Config; Path : String);
+   --  Read compatible preferences or recover their backup.
+   --  @param Store Viewer directory.
+   --  @param Value Decoded preferences.
+   --  @return Whether valid defaults or known settings were obtained.
+   function Load (Store : Viewer_Files.Owner; Value : out Config) return Boolean;
+   --  Save a validated configuration.
+   --  @param Store Locked viewer directory.
+   --  @param Value Preferences.
+   --  @return Whether settings were durably saved.
+   function Save (Store : Viewer_Files.Owner; Value : Config) return Boolean;
+end Viewer_Settings;

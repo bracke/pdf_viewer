@@ -1,0 +1,224 @@
+with CryptoLib.Secure_Wipe;
+separate (Viewer_Desktop.Show)
+procedure Tick is
+   Before : constant Natural := Pending (App);
+   use type GPU.Image_Status;
+   function Editing_Field return Boolean is (Searching or else Entering or else Information or else Palette);
+   procedure Drain_Opens is
+   begin
+      if Dialog /= Reading_Page or else Editing_Field
+        or else Choosing or else Length (Address) > 0 or else Queued or else Writing_Action
+        or else Closing or else Exiting or else Inspect (App, Tabs (Current).Id).Password /= None
+      then
+         return;
+      end if;
+      for Path of Win.Drops.Pending loop
+         Add (Path);
+      end loop;
+      Win.Drops.Pending.Clear;
+      if not Headless then
+         for Path of Glfw.Open_Requests.Take (33) loop
+            Add (Path);
+         end loop;
+      end if;
+   end Drain_Opens;
+   procedure Collect_Input is
+   begin
+      if Browsing then
+         select
+            Browser.Collect (Folder);
+            Browsing := False;
+            Folder.Selected := Integer'Min (1, Folder.Names.Last_Index);
+            Win.Dirty := True;
+         else
+            null;
+         end select;
+      end if;
+      for I in 1 .. Win.Count loop
+         Access_Focus := 0;
+         Handle (Win.Input (I));
+         CryptoLib.Secure_Wipe.Wipe (Win.Input (I).Char'Address, Wide_Wide_Character'Size / 8);
+         Win.Input (I) := (others => <>);
+      end loop;
+      Win.Count := 0;
+      if Win.Overflow then
+         Win.Overflow := False;
+         Clear (Entry_Text);
+         Message := To_Unbounded_String (Text ("limit"));
+      end if;
+   end Collect_Input;
+
+   procedure Refresh_Tabs is
+   begin
+      for I in Tabs'Range loop
+         if Tabs (I).Id /= 0 then
+            declare
+               Tab : View renames Tabs (I);
+               Info : constant Snapshot := Inspect (App, Tab.Id);
+            begin
+               if Info.Version.Id = 0 then
+                  Tab := (others => <>);
+                  if Current = I then
+                     for J in Tabs'Range loop
+                        if Tabs (J).Id = Selected (App) then
+                           Select_Tab (J);
+                           exit;
+                        end if;
+                     end loop;
+                  end if;
+               elsif Info.Version.Document /= Tab.Generation then
+                  Forget (Tab);
+                  Address := Null_Unbounded_String;
+                  Tab.Generation := Info.Version.Document;
+                  Tab.Page := 1;
+                  Tab.Failed := False;
+                  Win.Dirty := True;
+               elsif Info.Pages > 0 and then Info.Result not in Success | Incomplete_Rendering | Password_Required
+                 and then Pending (App) = 0 and then Waiting
+               then
+                  Tab.Failed := True;
+               end if;
+            end;
+         end if;
+      end loop;
+   end Refresh_Tabs;
+
+   procedure Replay (Send : Input) is
+   begin
+      declare
+         Mods : constant K.Modifiers := (Send.Shift, Send.Primary, Send.Alt, Send.Primary);
+      begin
+         case Send.Pointer is
+            when Idle =>
+               if Send.Character_Input /= Wide_Wide_Character'Val (0) then
+                  Character_Entered (Win'Access, Send.Character_Input);
+               else
+                  Key_Changed (Win'Access, Send.Key, 0, K.Press, Mods);
+               end if;
+            when Down | Move | Up =>
+               Mouse_Position_Changed (Win'Access, Mouse.Coordinate (Send.X),
+                                       Mouse.Coordinate (Send.Y));
+               if Send.Pointer /= Move then
+                  Mouse_Button_Changed (Win'Access, Mouse.Left_Button,
+                    (if Send.Pointer = Down then Glfw.Input.Pressed else Glfw.Input.Released), Mods);
+               end if;
+               Refresh (Win'Access);
+            when Wheel =>
+               Mouse_Scrolled (Win'Access, Mouse.Scroll_Offset (Send.X),
+                               Mouse.Scroll_Offset (Send.Y));
+         end case;
+      end;
+   end Replay;
+
+   procedure Present is
+      Was_Failed : constant Boolean := Bridge_Failed;
+      Batch : constant GPU.Submission_Batch := Frame;
+      Ready : constant Boolean := Pending (App) = 0 and then not Waiting;
+      procedure Submit_Window is
+      begin
+         GPU.Ensure_Ready (Device, Native, Width, Height);
+         declare
+            Outcome : constant GPU.Vulkan_Status := GPU.Present_Frame (Device, Batch, Width, Height);
+         begin
+            Presented := Outcome = GPU.Vulkan_Presented;
+            Address_Shown := Presented and then Length (Address) > 0 and then Can_Launch;
+            if Outcome = GPU.Vulkan_Present_Skipped then
+               Win.Dirty := True;
+            elsif not Presented then
+               Done := True;
+            elsif Smoke and then Ready then
+               GPU.Settle_Readback (Device);
+               Verified := Has_Page and then GPU.Readback_Region_Has_Ink
+                 (Device, 0, 76, Width, Integer'Max (1, Height - 112));
+               Done := True;
+            end if;
+         end;
+      end Submit_Window;
+
+      procedure Inspect_Frame is
+         Ink : Boolean := False;
+         Send : Input;
+      begin
+         if Smoke then
+            if GPU.Present_Frame (Device, Batch, Width, Height) /= GPU.Vulkan_Presented then
+               Done := True;
+               return;
+            end if;
+            GPU.Settle_Readback (Device);
+            Ink := GPU.Readback_Region_Has_Ink (Device, 0, 76, Width, Height - 112);
+         end if;
+         if Observe /= null then
+            Observe (Inspect (App, Tabs (Current).Id), Tabs (Current).Page, Batch.Icon_Quad_Count, Ink, Send);
+            if Send.Stop then
+               Verified := True;
+               Execute (Quit);
+            elsif Length (Send.Drop_Path) /= 0 then
+               Win.Drops.Receive (Paths.Path_Vectors.Vector'[To_String (Send.Drop_Path)]);
+               Win.Dirty := True;
+            elsif Send.Focus_Node > 0 then
+               Dispatch (Send.Focus_Node, A11y.Hosts.Focus_Request);
+            elsif Send.Activate > 0 then
+               Dispatch (Send.Activate, A11y.Hosts.Activate_Request);
+            elsif Send.Select_Node > 0 then
+               Dispatch (Send.Select_Node, A11y.Hosts.Select_Request);
+            else
+               Replay (Send);
+            end if;
+         else
+            Verified := Batch.Glyph_Vertex_Count > 0 and then
+              (Files.Is_Empty or else (Has_Page and then Batch.Icon_Quad_Count > 0))
+              and then (not Smoke or else Ink);
+            Done := True;
+         end if;
+      end Inspect_Frame;
+   begin
+      Win.Dirty := Was_Failed /= Bridge_Failed or else (Waiting and then Pending (App) = 0);
+      if Batch.Images in GPU.Invalid_Image | GPU.Image_Budget_Exceeded then
+         Message := To_Unbounded_String (Text ("limit"));
+         Done := True;
+      elsif Headless then
+         if Ready and then not Browsing and then not Writer_Busy and then not Queued then
+            Inspect_Frame;
+         end if;
+      else
+         Submit_Window;
+      end if;
+   end Present;
+begin
+   if not Headless then
+      declare
+         FW, FH, X, Y : Glfw.Size;
+      begin
+         Win.Get_Size (X, Y);
+         W.Get_Framebuffer_Size (Native, FW, FH);
+         if FW = 0 or else FH = 0 or else X = 0 then
+            return;
+         end if;
+         if Width /= Natural (FW) or else Height /= Natural (FH) then
+            Address_Shown := False;
+            Width := Positive (FW);
+            Height := Positive (FH);
+            Win.Dirty := True;
+            Move_View (App, Tabs (Current).Id);
+         end if;
+         Scale := Long_Float'Max (Density'First, Long_Float'Min (Density'Last, Long_Float (FW) / Long_Float (X)));
+      end;
+   end if;
+   Collect_Input;
+   Drain_Opens;
+   Poll (App, Receive_Thumbnail'Access, Display'Access, Geometry_Ready'Access, Receive_Details'Access,
+         Unavailable'Access, Receive_Text'Access);
+   if Pending (App) /= Before then
+      Win.Dirty := True;
+   end if;
+   Refresh_Tabs;
+   Advance_Search;
+   Service_Accessibility;
+   Synchronize;
+   if Done then
+      return;
+   end if;
+   if Win.Dirty then
+      Present;
+   end if;
+end Tick;
