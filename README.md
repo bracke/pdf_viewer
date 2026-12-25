@@ -93,6 +93,16 @@ page it covers and each note a note annotation, so other PDF readers show
 them. The source is never written. Encrypted and repaired documents, and
 documents that forbid copying text, are refused.
 
+Form fields can be filled in. A click on a check box or radio button
+changes it; a click on a text field or list opens a small dialog (Enter
+keeps the value, Esc cancels). Entered values are drawn over their fields
+and kept only in the tab: "Save a copy with marks and filled-in fields as
+PDF" writes them into a new file, with an appearance in Helvetica for text
+and lists. Read-only, password, signature and push-button fields are left
+alone, nothing is submitted or calculated, and encrypted documents are
+not filled. Screen readers see the fields as check boxes, combo boxes and
+text inputs and can activate them.
+
 "Save this page as a PNG image" writes the current page at 150 DPI (less
 for a page that would exceed 16 megapixels), without the local marks and as
 the PDF draws it, whatever the view's rotation or dark mode. "Save a copy

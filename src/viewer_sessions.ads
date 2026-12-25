@@ -37,6 +37,7 @@ package Viewer_Sessions is
    --  @enum Export_Text Export PDF text to a user-selected file.
    --  @enum Expose_Selection Provide selection text outside the viewer.
    --  @enum Save_Quote Retain PDF text with a local annotation.
+   --  @enum Fill_Form Enter values in form fields for a saved copy.
    --  @enum Accessible_Text Read document text through assistive technology.
    --  @enum Save_Position Save reading geometry.
    --  @enum Save_Note Save a user-authored note.
@@ -45,7 +46,7 @@ package Viewer_Sessions is
    --  @enum Reopen Stage a new candidate.
    --  @enum Close_Tab Release a session.
    type Action is
-     (Read_Page, Search_Page, Copy_Text, Export_Text, Expose_Selection, Save_Quote,
+     (Read_Page, Search_Page, Copy_Text, Export_Text, Expose_Selection, Save_Quote, Fill_Form,
       Accessible_Text, Save_Position, Save_Note, Save_Content, Retry_Password, Reopen, Close_Tab);
    --  Password input state, never containing text.
    --  @enum None No password requested.

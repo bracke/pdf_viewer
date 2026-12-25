@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added filling in form fields; the values go into the saved PDF copy.
 * Added saving the current page as a PNG image and saving an unchanged copy of the PDF.
 * Added copying a page region as an image on Ctrl+K.
 * Added a split view on F10.

@@ -49,6 +49,21 @@ procedure Draw_Dialog is
       end if;
    end Mark_Rows;
 
+   procedure Fill_Rows is
+   begin
+      Label (X, 92, CW, Text (if Dialog = Fill_Text then "fill_text" else "fill_choice") & "  "
+             & To_String (Filling.Field_Name));
+      if Dialog = Fill_Text then
+         Label (X, 136, CW, Display_Field (Field, CW));
+         return;
+      end if;
+      Label (X, 122, CW, Text ("fill_choice_hint"));
+      for I in First .. Choice_Count (Filling) loop
+         exit when Y + 32 > Height - 30;
+         Row (I, Choice (Filling, I, Export => False));
+      end loop;
+   end Fill_Rows;
+
    procedure Recent_Rows is
    begin
       Label (X, 92, CW, Text ("recent_files"));
@@ -76,6 +91,8 @@ begin
          if Intent = Recent_Files then
             Label (X, 172, CW, To_String (Pending_Recent));
          end if;
+      when Fill_Text | Fill_Choice =>
+         Fill_Rows;
       when Confirm_Overwrite =>
          Label (X, 92, CW, Text ("overwrite"));
          Label (X, 136, CW, To_String (Pending_Write.Target));

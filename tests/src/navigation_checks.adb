@@ -22,16 +22,24 @@ procedure Navigation_Checks is
               and then not Web ("https://bad.org/%00") and then not Web ("https://a..b"), "URL policy");
    end Check_Links;
 
+   procedure Check_Basic is
+   begin
+      Doc.Open_Memory (Fixture_PDFs.Basic, Limits.Default_Profile, Result);
+      Assert (Result = Success, "basic open");
+      Read (Doc, 1, Cancel'Unchecked_Access, A);
+      Assert (A.Entries.First_Element.Caption = "Start" and then A.Entries (1).Target.Destination.Valid
+              and then A.Entries (2).Category = Link and then A.Entries (2).Target.Destination.Page = 1, "direct");
+      Assert ((for some R of A.Entries => R.Category = Field and then Index (R.Caption, "Ada") > 0), "field");
+      Assert ((for some R of A.Entries => R.Category = Widget and then R.Field_Name = "Name" and then R.State = "Ada"
+               and then abs (R.Bounds.Lower_Left.X - 10.0) < 0.01 and then abs (R.Bounds.Upper_Right.Y - 50.0) < 0.01),
+              "fillable widget");
+      Doc.Close;
+   end Check_Basic;
+
 begin
 
    Check_Links;
-   Doc.Open_Memory (Fixture_PDFs.Basic, Limits.Default_Profile, Result);
-   Assert (Result = Success, "basic open");
-   Read (Doc, 1, Cancel'Unchecked_Access, A);
-   Assert (A.Entries.First_Element.Caption = "Start" and then A.Entries (1).Target.Destination.Valid
-           and then A.Entries (2).Category = Link and then A.Entries (2).Target.Destination.Page = 1, "direct");
-   Assert ((for some R of A.Entries => R.Category = Field and then Index (R.Caption, "Ada") > 0), "field");
-   Doc.Close;
+   Check_Basic;
    Doc.Open_Memory (Fixture_PDFs.Navigation_Sample, Limits.Default_Profile, Result);
    Assert (Result = Success, "navigation open");
    Read (Doc, 1, Cancel'Unchecked_Access, A);
@@ -43,5 +51,7 @@ begin
            and then A.Entries (4).Target.Kind = Navigation.External_URI, "blocked and confirmable links");
    Assert ((for some R of A.Entries => R.Category = Field and then R.Withheld)
            and then (for all R of A.Entries => Index (R.Caption, "secret") = 0), "withheld");
+   Assert ((for all R of A.Entries => R.Category /= Widget)
+           and then (for all R of A.Entries => Index (R.State, "secret") = 0), "password fields are not filled in");
    Doc.Close;
 end Navigation_Checks;

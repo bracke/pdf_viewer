@@ -2,6 +2,7 @@ with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 with Pdflib.Cancellation;
 with Pdflib.Documents;
+with Pdflib.Forms;
 with Pdflib.Geometry;
 with Pdflib.Navigation;
 
@@ -13,7 +14,8 @@ package Viewer_Details is
    --  @enum Annotation Read-only annotation description.
    --  @enum Field Read-only form field.
    --  @enum Information Document property.
-   type Kind is (Outline, Link, Annotation, Field, Information);
+   --  @enum Widget A form field widget on the page that can be filled in.
+   type Kind is (Outline, Link, Annotation, Field, Information, Widget);
    --  Sanitized display row.
    --  @field Category Sidebar group.
    --  @field Caption User-visible inert title.
@@ -21,6 +23,13 @@ package Viewer_Details is
    --  @field Bounds Page-local canonical hit box.
    --  @field Target Validated destination or inert descriptor.
    --  @field Withheld Protected field.
+   --  @field Field_Name A widget's fully qualified field name, exact UTF-8.
+   --  @field Form_Kind A widget's field type.
+   --  @field Flags A widget's field flags.
+   --  @field On_State A button widget's state other than Off, UTF-8.
+   --  @field State A button's current state, or a field's current value, exact UTF-8.
+   --  @field Choices A choice field's options, each the export value, a tab, the shown text and a line feed.
+   --  @field Max_Length A text field's longest value in characters, 0 for no limit.
    type Row is record
       Category : Kind := Information;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
@@ -28,6 +37,13 @@ package Viewer_Details is
       Bounds : Pdflib.Geometry.Rectangle;
       Target : Pdflib.Navigation.Link_Target;
       Withheld : Boolean := False;
+      Field_Name : Ada.Strings.Unbounded.Unbounded_String;
+      Form_Kind : Pdflib.Forms.Field_Kind := Pdflib.Forms.No_Type;
+      Flags : Long_Long_Integer := 0;
+      On_State : Ada.Strings.Unbounded.Unbounded_String;
+      State : Ada.Strings.Unbounded.Unbounded_String;
+      Choices : Ada.Strings.Unbounded.Unbounded_String;
+      Max_Length : Natural := 0;
    end record;
    --  Reader-owned row storage.
    package Rows is new Ada.Containers.Vectors (Positive, Row);

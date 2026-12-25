@@ -17,6 +17,8 @@ with Pdflib.Documents;
 with Pdflib.Geometry;
 with Pdflib.Limits;
 with Viewer_Copies;
+with Pdflib.Forms;
+with Ada.Strings.Wide_Wide_Unbounded;
 with Viewer_Page_Files;
 with Pdflib.Pages;
 procedure State_Checks is
@@ -188,6 +190,27 @@ procedure State_Checks is
       Marked.Entries.Clear;
       Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "nothing to add");
       Assert (Inspect (Original).Digest = Value.Digest and then Count (Original) = Before, "source unchanged");
+      declare
+         Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+         Filled : constant String := Temp & "/filled.pdf";
+         Doc : Pdflib.Documents.Document;
+         Widgets : Pdflib.Forms.Widget_List;
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+      begin
+         Fills.Append (Pdflib.Annotation_Copies.Field_Fill'(To_Unbounded_String ("Name"),
+                                                            To_Unbounded_String ("Grace")));
+         Assert (Viewer_Copies.Save (Store, Marked, Original, Filled, False, True, Fills) = Ready,
+                 "form values without marks");
+         Pdflib.Documents.Open_File (Doc, Filled, Pdflib.Limits.Default_Profile, Code, Repair => False);
+         Pdflib.Forms.Get_Widgets (Doc, 1, Widgets, Log, Code);
+         Assert (Code = Pdflib.Success and then Widgets.Length = 1
+                 and then Ada.Strings.Wide_Wide_Unbounded.To_Wide_Wide_String (Widgets.Element (1).Value.Text)
+                   = "Grace", "value in the copy");
+         Fills.Clear;
+         Fills.Append (Pdflib.Annotation_Copies.Field_Fill'(To_Unbounded_String ("Nobody"),
+                                                            To_Unbounded_String ("x")));
+         Assert (Viewer_Copies.Save (Store, Marked, Original, Filled, True, True, Fills) = Refused, "unknown field");
+      end;
    end Check_PDF_Copy;
 
    procedure Check_Page_Files is

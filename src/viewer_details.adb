@@ -3,13 +3,12 @@ with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Strings.Fixed;
 with Pdflib.Annotations;
 with Pdflib.Diagnostics;
-with Pdflib.Forms;
 with Pdflib.Metadata;
 with Pdflib.Pages;
 package body Viewer_Details is
    use Ada.Strings.Unbounded;
    use Pdflib;
-   use type Navigation.Target_Kind, Forms.Value_Kind;
+   use type Navigation.Target_Kind, Forms.Value_Kind, Forms.Field_Kind;
    package Wide renames Ada.Strings.Wide_Wide_Unbounded;
    package UTF renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
    function Web (URI : String) return Boolean is
@@ -158,6 +157,44 @@ package body Viewer_Details is
          end if;
       end Read_Fields;
 
+      --  The page's widgets that can be filled in: text, choice, check box and radio fields that are neither
+      --  read only nor passwords.
+      procedure Read_Widgets is
+         Widgets : Forms.Widget_List;
+         Count : Natural := 0;
+         function Exact (Text : Wide.Unbounded_Wide_Wide_String) return Unbounded_String is
+           (To_Unbounded_String (UTF.Encode (Wide.To_Wide_Wide_String (Text))));
+      begin
+         Forms.Get_Widgets (Doc, Page, Widgets, Log, Code, Cancel);
+         if not OK then
+            return;
+         end if;
+         for I in 1 .. Widgets.Length loop
+            declare
+               W : constant Forms.Widget_Info := Widgets.Element (I);
+               Item : Row := (Category => Widget, Caption => Safe (W.Value.Text), Bounds => W.Rect,
+                              Field_Name => Exact (W.Field_Name), Form_Kind => W.Kind, Flags => W.Flags,
+                              On_State => Exact (W.On_State), Max_Length => W.Max_Length, others => <>);
+            begin
+               if not W.Read_Only and then not W.Password and then W.Value.Kind /= Forms.Withheld
+                 and then (W.Kind in Forms.Text | Forms.Choice
+                           or else (W.Kind = Forms.Button and then Wide.Length (W.On_State) > 0
+                                    and then (W.Flags / Forms.Pushbutton_Flag) mod 2 = 0))
+                 and then Wide.Length (W.Field_Name) in 1 .. 1_024
+               then
+                  Item.State := (if W.Kind = Forms.Button then Exact (W.State) else Exact (W.Value.Text));
+                  for J in 1 .. Natural'Min (W.Options, 256) loop
+                     Append (Item.Choices, Exact (Widgets.Option (I, J).Export) & ASCII.HT
+                             & Safe (Widgets.Option (I, J).Display) & ASCII.LF);
+                  end loop;
+                  Count := Count + 1;
+                  exit when Count > 256;
+                  Value.Entries.Append (Item);
+               end if;
+            end;
+         end loop;
+      end Read_Widgets;
+
    begin
       Value := (Page => Page, Version => To_Unbounded_String
                 ("PDF" & Version.Major'Image & "." & Ada.Strings.Fixed.Trim (Version.Minor'Image, Ada.Strings.Left)),
@@ -170,7 +207,7 @@ package body Viewer_Details is
                O : constant Navigation.Outline_Item := Outline_Items.Element (I);
             begin
                Value.Entries.Append (Row'(Outline, Safe (O.Title.Text), O.Level, (others => <>),
-                                          Target (O.Target), False));
+                                          Target (O.Target), False, others => <>));
             end;
          end loop;
       end if;
@@ -181,7 +218,7 @@ package body Viewer_Details is
                L : constant Navigation.Link := Links.Element (I);
                T : constant Navigation.Link_Target := Target (L.Target);
             begin
-               Value.Entries.Append (Row'(Link, T.URI, 1, L.Rect, T, False));
+               Value.Entries.Append (Row'(Link, T.URI, 1, L.Rect, T, False, others => <>));
             end;
          end loop;
       end if;
@@ -197,6 +234,7 @@ package body Viewer_Details is
          end loop;
       end if;
       Read_Fields;
+      Read_Widgets;
       if not Cancellation.Is_Requested (Cancel.all) then
          Metadata.Get_Info (Doc, Details, Log, Code);
          if OK then

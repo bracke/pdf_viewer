@@ -123,6 +123,31 @@ procedure Handle_Dialog (E : Event) is
       end if;
    end Remove_Recent;
 
+   --  Keep the value of the fill dialog in the tab.
+   procedure Fill_Field is
+      procedure Keep (Value : String) is
+      begin
+         T.Fills.Include (Filling.Field_Name, To_Unbounded_String (Value));
+         Message := To_Unbounded_String (Text ("field_changed"));
+         Finish;
+      end Keep;
+   begin
+      if Dialog = Fill_Choice then
+         Move (Choice_Count (Filling));
+         if Key = K.Enter and then Mark_Index <= Choice_Count (Filling) then
+            Keep (Choice (Filling, Mark_Index, Export => True));
+         end if;
+      elsif Key = K.Enter then
+         if Filling.Max_Length > 0 and then Wide.Length (Field) > Filling.Max_Length then
+            Message := To_Unbounded_String (Text ("limit"));
+         else
+            Keep (Input_Value);
+         end if;
+      else
+         Edit (Field, E, 4096);
+      end if;
+   end Fill_Field;
+
    procedure Document_Dialog is
       S : Record_State renames States (T.Slot);
       V : Local.Snapshot renames S.Data;
@@ -166,7 +191,7 @@ procedure Handle_Dialog (E : Event) is
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
                                     when others => Write_MD),
-                           Slot => T.Slot, Page => T.Page, Source => T.Source,
+                           Slot => T.Slot, Page => T.Page, Fills => Fill_List (T), Source => T.Source,
                            Target => To_Unbounded_String (Input_Value),
                            Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
          Queued := True;
@@ -252,6 +277,8 @@ begin
          Settings_Dirty := True;
          Finish;
       end if;
+   elsif Dialog in Fill_Text | Fill_Choice then
+      Fill_Field;
    elsif not Has_State then
       Finish;
    else

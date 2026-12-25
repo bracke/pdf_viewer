@@ -15,6 +15,19 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
          Handle ((Key => K.Enter, others => <>));
       end if;
    end Pick_Item;
+   --  A link or form field on the shown page.
+   procedure Page_Item (A : Binding) is
+   begin
+      if Kind /= A11y.Hosts.Activate_Request or else T.Panel.Page /= T.Page
+        or else A.Index > T.Panel.Entries.Last_Index
+      then
+         return;
+      elsif A.Kind = Open_Link then
+         Follow (T.Panel.Entries (A.Index).Target);
+      elsif Allowed (App, T.Id, Fill_Form) then
+         Change_Field (T, T.Panel.Entries (A.Index));
+      end if;
+   end Page_Item;
    procedure Apply (A : Binding) is
    begin
       case A.Kind is
@@ -27,12 +40,8 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
             if Tabs (A.Index).Id /= 0 then
                Select_Tab (A.Index);
             end if;
-         when Open_Link =>
-            if Kind = A11y.Hosts.Activate_Request and then T.Panel.Page = T.Page
-              and then A.Index <= T.Panel.Entries.Last_Index
-            then
-               Follow (T.Panel.Entries (A.Index).Target);
-            end if;
+         when Open_Link | Fill_Widget =>
+            Page_Item (A);
          when Pick =>
             Pick_Item (A);
          when Read_Document =>

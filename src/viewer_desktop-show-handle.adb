@@ -358,6 +358,35 @@ procedure Handle (E : Event) is
       return False;
    end Click_Link;
 
+   --  A click on a form field: a check box or radio button changes at once, a text or choice field opens its
+   --  dialog. The value is kept in the tab for a saved copy.
+   function Click_Widget return Boolean is
+      use type Viewer_Details.Kind;
+   begin
+      if Y not in 76 .. Height - 32 or else Tab.Panel.Page /= Tab.Page or else Tab.Fixed
+        or else Tab.Mapping.Width = 0 or else not Allowed (App, Tab.Id, Fill_Form)
+      then
+         return False;
+      end if;
+      declare
+         P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+      begin
+         for Item of Tab.Panel.Entries loop
+            if Item.Category = Viewer_Details.Widget
+              and then P.X in Item.Bounds.Lower_Left.X .. Item.Bounds.Upper_Right.X
+              and then P.Y in Item.Bounds.Lower_Left.Y .. Item.Bounds.Upper_Right.Y
+            then
+               Change_Field (Tab, Item);
+               Win.Dirty := True;
+               return True;
+            end if;
+         end loop;
+      end;
+      return False;
+   end Click_Widget;
+
+   function Click_Page return Boolean is (Click_Widget or else Click_Link);
+
    procedure Click_Controls is
    begin
       if not Focused and then Y in 40 .. 71 then
@@ -538,7 +567,7 @@ procedure Handle (E : Event) is
         and then Y in 76 .. Height - 32
       then
          Click_Sidebar;
-      elsif not Click_Link then
+      elsif not Click_Page then
          Click_Controls;
       end if;
    end Click;

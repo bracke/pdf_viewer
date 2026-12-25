@@ -34,10 +34,13 @@ package Viewer_Copies is
    --  @param Path User-selected output ending in .pdf.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
+   --  @param Fills Form field values entered in the tab.
    --  @return Ready, Exists without approval, Refused (path, permission, encrypted or
-   --  repaired document, no highlight or note, or a source that is no longer the same
-   --  file) or Failed.
+   --  repaired document, no highlight, note or field value, a field value pdflib
+   --  refuses, or a source that is no longer the same file) or Failed.
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean;
+      Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector := Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector)
+      return Viewer_State.Outcome;
 end Viewer_Copies;

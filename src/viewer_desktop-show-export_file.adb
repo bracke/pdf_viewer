@@ -7,7 +7,7 @@ begin
       when Write_JSON | Write_MD =>
          return Local.Export (Store, Item.Data, Source, Target, Item.Kind = Write_MD, Item.Replace, Item.Permitted);
       when Write_PDF =>
-         return Viewer_Copies.Save (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
+         return Viewer_Copies.Save (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.Fills);
       when Write_PNG =>
          return Viewer_Page_Files.Save_Page
            (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);

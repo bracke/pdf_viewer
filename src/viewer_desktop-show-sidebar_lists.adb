@@ -3,7 +3,7 @@ package body Sidebar_Lists is
    use type Viewer_Details.Kind;
    function Included (Item : Viewer_Details.Kind) return Boolean is
      (case Panel_Mode is
-         when Details => True,
+         when Details => Item /= Viewer_Details.Widget,
          when Contents => Item = Viewer_Details.Outline,
          when Annotations => Item in Viewer_Details.Annotation | Viewer_Details.Field,
          when others => False);

@@ -9,13 +9,13 @@ package body Viewer_Highlights is
    procedure Draw
      (Boxes : Viewer_Text.Regions.Vector; Page : Positive; Mapping : Viewer_Layout.Placement;
       Clip : Image_Rectangle; Images : in out Image_Quad_Vectors.Vector;
-      Limited_Output : out Boolean; Budget : Natural := 20; Tints : Colors := [])
+      Limited_Output : out Boolean; Budget : Natural := 20; Tints : Colors := []; Opaque : Boolean := False)
    is
       type RGBA is array (1 .. 4) of Interfaces.Unsigned_8;
       Shown : constant array (Ink) of RGBA :=
         [for I in Ink => [Interfaces.Unsigned_8 (Palette (I) (1)), Interfaces.Unsigned_8 (Palette (I) (2)),
                           Interfaces.Unsigned_8 (Palette (I) (3)), 105]];
-      Tint : RGBA := [52, 181, 240, 96];
+      Tint : RGBA := (if Opaque then [255, 252, 226, 255] else [52, 181, 240, 96]);
       type Patch is record
          X, Y : Integer := 0;
          Pixels : Byte_Vectors.Vector;
@@ -109,7 +109,7 @@ package body Viewer_Highlights is
       Limited_Output := False;
       for I in 1 .. Boxes.Last_Index loop
          if Boxes (I).Page = Page then
-            if Tints'Length /= 0 then
+            if Tints'Length /= 0 and then not Opaque then
                Tint := Shown (Tints (Tints'First + (I - 1)));
             end if;
             Raster (Boxes (I).Box);

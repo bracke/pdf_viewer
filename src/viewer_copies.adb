@@ -96,12 +96,14 @@ package body Viewer_Copies is
 
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome
+      Replace, Permitted : Boolean;
+      Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector := Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector)
+      return Viewer_State.Outcome
    is
       Items : constant Copies.Markup_Vectors.Vector := Markups (Value);
       Check : Local.Outcome;
    begin
-      if not Permitted or else Value.Encrypted or else Items.Is_Empty then
+      if not Permitted or else Value.Encrypted or else (Items.Is_Empty and then Fills.Is_Empty) then
          return Local.Refused;
       end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
@@ -125,7 +127,7 @@ package body Viewer_Copies is
                Put (Text);
             end Emit;
          begin
-            Copies.Write (Doc, Items, Emit'Access, Written);
+            Copies.Write (Doc, Items, Fills, Emit'Access, Written);
             Ok := Written = Pdflib.Success;
          end Fill;
       begin

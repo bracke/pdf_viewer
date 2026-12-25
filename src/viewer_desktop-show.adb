@@ -46,6 +46,7 @@ is
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
       Page : Positive := 1;
+      Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
       Result : Local.Outcome := Local.Missing;
@@ -71,7 +72,7 @@ is
    States : array (1 .. 32) of Record_State;
    Settings : Viewer_Settings.Config;
    Tree : Accessibility_Node_Vectors.Vector;
-   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document);
+   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget);
    type Binding is record
       Kind : Binding_Kind := Passive;
       Index : Natural := 0;
@@ -104,7 +105,9 @@ is
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Confirm_Action, Export_Path,
-                        Confirm_Overwrite, Save_Error, Bind_Keys);
+                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice);
+   --  The widget whose field the fill dialog changes.
+   Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
    Intent : Command := Bookmark_Page;
    Mark_Index : Positive := 1;
@@ -446,10 +449,64 @@ is
       Tab.Spoken_Page := 0;
       Tab.Reader := (others => <>);
       Tab.Panel := (others => <>);
+      Tab.Fills.Clear;
       Tab.Past.Count := 0;
       Tab.Future.Count := 0;
       Viewer_Images.Retire (Pictures, Tab.Id);
    end Forget;
+
+   --  A widget's field value: the one entered in the tab, else the document's.
+   function Fill_Value (T : View; Item : Viewer_Details.Row) return String is
+     (To_String (if T.Fills.Contains (Item.Field_Name) then T.Fills (Item.Field_Name) else Item.State));
+
+   --  The number of options of a choice widget.
+   function Choice_Count (Item : Viewer_Details.Row) return Natural is
+     (Ada.Strings.Unbounded.Count (Item.Choices, [1 => ASCII.LF]));
+
+   --  An option of a choice widget: its export value, or its shown text.
+   function Choice (Item : Viewer_Details.Row; Index : Positive; Export : Boolean) return String is
+      Text : constant String := To_String (Item.Choices);
+      First : Positive := Text'First;
+      Seen : Natural := 0;
+   begin
+      for I in Text'Range loop
+         if Text (I) = ASCII.LF then
+            Seen := Seen + 1;
+            if Seen = Index then
+               declare
+                  Line : constant String := Text (First .. I - 1);
+                  Tab_At : constant Natural := Ada.Strings.Fixed.Index (Line, [1 => ASCII.HT]);
+               begin
+                  return (if Tab_At = 0 then Line elsif Export then Line (Line'First .. Tab_At - 1)
+                          else Line (Tab_At + 1 .. Line'Last));
+               end;
+            end if;
+            First := I + 1;
+         end if;
+      end loop;
+      return "";
+   end Choice;
+
+   --  The shown text of a choice widget's value.
+   function Display_Of (Item : Viewer_Details.Row; Value : String) return String is
+   begin
+      for I in 1 .. Choice_Count (Item) loop
+         if Choice (Item, I, Export => True) = Value then
+            return Choice (Item, I, Export => False);
+         end if;
+      end loop;
+      return Value;
+   end Display_Of;
+
+   --  The values entered in a tab, for a saved copy.
+   function Fill_List (T : View) return Pdflib.Annotation_Copies.Fill_Vectors.Vector is
+      Result : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+   begin
+      for C in T.Fills.Iterate loop
+         Result.Append (Pdflib.Annotation_Copies.Field_Fill'(Fill_Maps.Key (C), Fill_Maps.Element (C)));
+      end loop;
+      return Result;
+   end Fill_List;
 
    function Here (T : View) return Location is (T.Page, T.Factor, T.Sizing, T.Layout, T.Turn, T.X, T.Y);
 
@@ -465,6 +522,11 @@ is
 
    procedure Jump (Page : Natural; Destination : Navigation.Destination := (others => <>)) is separate;
    procedure Follow (Target : Navigation.Link_Target) is separate;
+   --  Change a form field of the tab: a check box or radio button at once, a text or choice field
+   --  through its dialog.
+   --  @param T The tab.
+   --  @param Item The field's widget on the shown page.
+   procedure Change_Field (T : in out View; Item : Viewer_Details.Row) is separate;
 
    procedure Browse (Path : String) is
    begin

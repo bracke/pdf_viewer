@@ -1,3 +1,4 @@
+with Ada.Containers.Ordered_Maps;
 with Guikit.Mirroring;
 with Glfw.Windows.Native;
 with Guikit.Accessibility.Session;
@@ -42,6 +43,8 @@ with Viewer_Magnifier;
 with Viewer_Speech;
 with Viewer_Snapshots;
 with Viewer_Copies;
+with Pdflib.Annotation_Copies;
+with Pdflib.Forms;
 with Viewer_Page_Files;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
@@ -213,7 +216,10 @@ package body Viewer_Desktop is
       Selecting, Center : Boolean := False;
       Notice : Unbounded_String;
    end record;
+   --  Form field values entered in a tab, by field name, UTF-8.
+   package Fill_Maps is new Ada.Containers.Ordered_Maps (Unbounded_String, Unbounded_String);
    type View is record
+      Fills : Fill_Maps.Map;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
       Reader : Reading;

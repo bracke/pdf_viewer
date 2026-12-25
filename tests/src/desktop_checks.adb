@@ -622,6 +622,69 @@ procedure Desktop_Checks is
                                    Observe_Tree => Capture'Access) and then Stage = 6, "copied region" & Stage'Image);
    end Snapshot_Check;
 
+   --  A click on a text field opens its dialog; the typed value is kept for a saved copy and shown
+   --  in the accessibility tree.
+   procedure Fill_Check is
+      use type Guikit.Draw.Accessibility_Role;
+      use type Ada.Strings.Unbounded.Unbounded_String;
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
+      Index, Stage : Natural := 0;
+      procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
+      begin
+         Tree := Nodes;
+      end Capture;
+      function Field return Natural is
+      begin
+         for I in 1 .. Tree.Last_Index loop
+            if Tree (I).Role = Guikit.Draw.Role_Text_Input and then Tree (I).Name = "Name" then
+               return I;
+            end if;
+         end loop;
+         return 0;
+      end Field;
+      function Shows (Value : String) return Boolean is
+        (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+      procedure Inspect_Fill
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Page, Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 2_000, "bounded fill" & Stage'Image);
+         case Stage is
+            when 0 =>
+               if Field > 0 then
+                  Send := (Pointer => Viewer_Desktop.Down, X => Tree (Field).X + Tree (Field).Width / 2,
+                           Y => Tree (Field).Y + Tree (Field).Height / 2, others => <>);
+                  Stage := 1;
+               end if;
+            when 1 =>
+               Send := (Pointer => Viewer_Desktop.Up, others => <>);
+               Stage := 2;
+            when 2 =>
+               Assert (Shows (Text ("fill_text")), "fill dialog");
+               Send.Character_Input := '!';
+               Stage := 3;
+            when 3 =>
+               Send.Key := K.Enter;
+               Stage := 4;
+            when 4 =>
+               if Shows (Text ("field_changed")) and then Field > 0 then
+                  Assert (Tree (Field).Description = "Ada!",
+                          "value " & Ada.Strings.Unbounded.To_String (Tree (Field).Description));
+                  Stage := 5;
+                  Send.Stop := True;
+               end if;
+            when others => null;
+         end case;
+      end Inspect_Fill;
+   begin
+      Inputs.Append (Root & "tests/fixtures/basic.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Fill'Access,
+                                   Observe_Tree => Capture'Access) and then Stage = 5, "filled a field" & Stage'Image);
+   end Fill_Check;
+
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -824,4 +887,5 @@ begin
    Speech_Check;
    Snapshot_Check;
    Split_Check;
+   Fill_Check;
 end Desktop_Checks;

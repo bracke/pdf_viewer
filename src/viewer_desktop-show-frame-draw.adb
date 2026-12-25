@@ -71,8 +71,65 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                                                                Long_Long_Integer (Top + CH) - Upper);
       Capped : Boolean;
       Before : constant Natural := Images.Last_Index;
+      --  Whether a row is a form field with a value entered in the tab.
+      function Entered (Item : Viewer_Details.Row) return Boolean is
+        (Viewer_Details."=" (Item.Category, Viewer_Details.Widget) and then Tab.Fills.Contains (Item.Field_Name));
+
+      --  An entered value at its field's upper left: the text, the option shown, or X for a button that is on.
+      procedure Fill_Label (Item : Viewer_Details.Row) is
+         B : Pdflib.Geometry.Rectangle renames Item.Bounds;
+         A : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, (B.Lower_Left.X, B.Upper_Right.Y));
+         Z : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, (B.Upper_Right.X, B.Lower_Left.Y));
+         Left : constant Long_Float := Long_Float'Min (A.X, Z.X);
+         Upper : constant Long_Float := Long_Float'Min (A.Y, Z.Y);
+         Value : constant String := Fill_Value (Tab, Item);
+         Shown : constant String :=
+           (case Item.Form_Kind is
+               when Pdflib.Forms.Button => (if Value = "Off" then "" else "X"),
+               when Pdflib.Forms.Choice => Display_Of (Item, Value),
+               when others => Value);
+      begin
+         if Shown'Length > 0 and then Left in Long_Float (Clip.X) .. Long_Float (Clip.X + Clip.Width) - 1.0
+           and then Upper in Long_Float (Clip.Y) .. Long_Float (Clip.Y + Clip.Height) - 1.0
+         then
+            Label (Natural (Left) + 2, Natural (Upper), Natural (abs (Z.X - A.X)), Shown);
+         end if;
+      end Fill_Label;
+
+      --  Entered form values over their fields: an opaque patch, then the value.
+      procedure Draw_Fills is
+         Boxes : VT.Regions.Vector;
+         Capped : Boolean;
+      begin
+         if Tab.Fills.Is_Empty or else Tab.Panel.Page /= Number or else Images.Last_Index = Before then
+            return;
+         end if;
+         for Item of Tab.Panel.Entries loop
+            if Entered (Item) then
+               declare
+                  B : Pdflib.Geometry.Rectangle renames Item.Bounds;
+               begin
+                  Boxes.Append (VT.Region'(Number, [(B.Lower_Left.X, B.Lower_Left.Y),
+                                                    (B.Upper_Right.X, B.Lower_Left.Y),
+                                                    (B.Upper_Right.X, B.Upper_Right.Y),
+                                                    (B.Lower_Left.X, B.Upper_Right.Y)]));
+               end;
+            end if;
+         end loop;
+         if not Boxes.Is_Empty then
+            Viewer_Highlights.Draw (Boxes, Number, P, Clip, Images, Capped, 20 - Overlay_Count, Opaque => True);
+            Overlay_Count := Overlay_Count + 1;
+            for Item of Tab.Panel.Entries loop
+               if Entered (Item) then
+                  Fill_Label (Item);
+               end if;
+            end loop;
+         end if;
+      end Draw_Fills;
+
       procedure Draw_Overlays is
       begin
+         Draw_Fills;
          if Images.Last_Index > Before and then not Local_Boxes.Is_Empty then
             declare
                Start : constant Natural := Images.Last_Index;

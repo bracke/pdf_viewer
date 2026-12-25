@@ -58,7 +58,11 @@ state are not a catalogue. There is no folder scanning, network synchronization,
 User decision 2026-12-25: one exception to the following list. "Save a copy with marks as PDF annotations"
 writes a new, user-chosen file holding the source's bytes unchanged plus one incremental update with the
 local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never written; encrypted and repaired
-documents are refused.
+documents are refused. A second user decision the same day extends it to form filling: values entered in text,
+choice, check box and radio fields are held in the tab, drawn over their fields and written into that copy
+(pdflib SPECIFICATION D42). Read-only, password, signature and push-button fields are never filled, nothing is
+submitted, calculated or run, and entered values are not saved anywhere else. "Save this page as a PNG image"
+and "Save a copy of the PDF" (the source's bytes unchanged) also write only new, user-chosen files.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation, digital-signature
 verification, signing, form filling/submission, password retention, decrypted copies, attachment

@@ -8,7 +8,7 @@ procedure Publish is
    procedure Add_Node
      (Role : Accessibility_Role; Name : String; X, Y, DX, DY : Natural;
       A : Binding := (others => <>); Description : String := ""; Active : Boolean := False;
-      Available : Boolean := True)
+      Available : Boolean := True; Page_Field : Boolean := False)
    is
    begin
       if Tree.Last_Index = Actions'Length or else X >= Width or else Y >= Height then
@@ -19,8 +19,8 @@ procedure Publish is
          X => X, Y => Y, Width => Natural'Min (DX, Width - X), Height => Natural'Min (DY, Height - Y),
          Selected => Active, Enabled => Available, others => <>));
       Actions (Tree.Last_Index) := A;
-      if Role in Role_Text_Input | Role_Document | Role_Dialog
-        or else (Active and then Role in Role_Menu_Item | Role_List_Item)
+      if not Page_Field and then (Role in Role_Text_Input | Role_Document | Role_Dialog
+                                  or else (Active and then Role in Role_Menu_Item | Role_List_Item))
       then
          Focus := Tree.Last_Index;
       end if;
@@ -54,31 +54,43 @@ procedure Publish is
       end loop;
    end Add_Toolbar;
 
+   --  A link or form field on the shown page, at its place on screen.
+   procedure Add_Page_Item (I : Positive; R : Viewer_Details.Row) is
+      A : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Lower_Left);
+      B : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Upper_Right);
+      L : constant Long_Float := Long_Float'Max (Long_Float (Clip.X), Long_Float'Min (A.X, B.X));
+      U : constant Long_Float := Long_Float'Max (Long_Float (Top), Long_Float'Min (A.Y, B.Y));
+      Right : constant Long_Float := Long_Float'Min (Long_Float (Clip.X + CW), Long_Float'Max (A.X, B.X));
+      Bottom : constant Long_Float := Long_Float'Min (Long_Float (Top + CH), Long_Float'Max (A.Y, B.Y));
+   begin
+      if Right <= L or else Bottom <= U then
+         return;
+      elsif R.Category = Viewer_Details.Link then
+         Add_Node (Role_Link, Text ("link") & I'Image, Natural (L), Natural (U),
+                   Natural (Right - L), Natural (Bottom - U), (Open_Link, I));
+      else
+         Add_Node ((case R.Form_Kind is
+                      when Pdflib.Forms.Button => Role_Check_Box,
+                      when Pdflib.Forms.Choice => Role_Combo_Box,
+                      when others => Role_Text_Input),
+                   To_String (R.Field_Name), Natural (L), Natural (U), Natural (Right - L),
+                   Natural (Bottom - U), (Fill_Widget, I),
+                   Description => (if R.Form_Kind in Pdflib.Forms.Choice then Display_Of (R, Fill_Value (Tab, R))
+                                   else Fill_Value (Tab, R)),
+                   Page_Field => True);
+      end if;
+   end Add_Page_Item;
+
    procedure Add_Links is
    begin
       if Tab.Panel.Page = Tab.Page and then not Tab.Fixed and then Tab.Mapping.Width > 0 then
          for I in 1 .. Tab.Panel.Entries.Last_Index loop
-            declare
-               R : Viewer_Details.Row renames Tab.Panel.Entries (I);
-            begin
-               if R.Category = Viewer_Details.Link then
-                  declare
-                     A : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Lower_Left);
-                     B : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Upper_Right);
-                     L : constant Long_Float := Long_Float'Max (Long_Float (Clip.X), Long_Float'Min (A.X, B.X));
-                     U : constant Long_Float := Long_Float'Max (Long_Float (Top), Long_Float'Min (A.Y, B.Y));
-                     Right : constant Long_Float :=
-                       Long_Float'Min (Long_Float (Clip.X + CW), Long_Float'Max (A.X, B.X));
-                     Bottom : constant Long_Float :=
-                       Long_Float'Min (Long_Float (Top + CH), Long_Float'Max (A.Y, B.Y));
-                  begin
-                     if Right > L and then Bottom > U then
-                        Add_Node (Role_Link, Text ("link") & I'Image, Natural (L), Natural (U),
-                                  Natural (Right - L), Natural (Bottom - U), (Open_Link, I));
-                     end if;
-                  end;
-               end if;
-            end;
+            if Tab.Panel.Entries (I).Category = Viewer_Details.Link
+              or else (Tab.Panel.Entries (I).Category = Viewer_Details.Widget
+                       and then Allowed (App, Tab.Id, Fill_Form))
+            then
+               Add_Page_Item (I, Tab.Panel.Entries (I));
+            end if;
          end loop;
       end if;
    end Add_Links;
@@ -122,14 +134,15 @@ procedure Publish is
       function Is_Input return Boolean is
         ((Searching and then Y = 140) or else (Entering and then Y = 124)
           or else (Info.Password /= None and then Y = 165)
-          or else (Dialog in Edit_Note | Export_Path and then Y = 136));
+          or else (Dialog in Edit_Note | Export_Path | Fill_Text and then Y = 136));
       procedure Add_Field is
       begin
          Add_Node (Role_Text_Input,
                    (if Info.Password /= None then Text ("password")
                     elsif Searching then Text ("find_text")
                     elsif Entering then Text (if Zooming then "zoom_percent" else "go_to")
-                    else Text (if Dialog = Edit_Note then "note" else "export_hint")),
+                    else Text (if Dialog = Edit_Note then "note" elsif Dialog = Fill_Text then "fill_text"
+                               else "export_hint")),
                    L.X, Y, L.Width, 24,
                    Description => (if Info.Password /= None then ""
                                    elsif Searching then UTF.Encode (Wide.To_Wide_Wide_String (Draft.Query))
@@ -202,7 +215,7 @@ procedure Publish is
       Tree (Focus).Focused := True;
       if RTL then
          for I in 1 .. Tree.Last_Index loop
-            if Actions (I).Kind /= Open_Link then
+            if Actions (I).Kind not in Open_Link | Fill_Widget then
                Tree (I).X := Width - Tree (I).X - Tree (I).Width;
             end if;
          end loop;
