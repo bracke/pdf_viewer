@@ -76,6 +76,9 @@ without controls. Click, Space, Right or Page Down turn the page, Left or
 Page Up go back, and A turns pages every advance_seconds (10 by default).
 Esc or F5 ends it and restores the previous layout.
 
+Ctrl+M measures: click two points on a page and the status bar shows the
+distance in millimetres, inches and points. Esc stops measuring.
+
 The desktop attempts an empty password first. Enter a requested password in
 the masked field and press Enter. Esc cancels the attempt. The strict and
 repair control reopens the file with the opposite recovery policy.

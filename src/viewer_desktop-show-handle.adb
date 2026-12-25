@@ -55,7 +55,8 @@ procedure Handle (E : Event) is
          Config.Reload => Reload,
          Config.Toggle_Reload => Toggle_Reload,
          Config.Toggle_Dark => Toggle_Dark,
-         Config.Present => Present];
+         Config.Present => Present,
+         Config.Measure => Measure];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -379,9 +380,36 @@ procedure Handle (E : Event) is
       end loop;
    end Click_Controls;
 
+   --  The first click of a measurement marks its start, the second its end.
+   --  @return True when the click was a measured point.
+   function Measure_Click return Boolean is
+   begin
+      if not Measuring or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
+         return False;
+      end if;
+      declare
+         P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+      begin
+         if Measure_Points = 1 and then Measure_Page = Tab.Page then
+            Measure_To := P;
+            Measure_Points := 2;
+            Message := To_Unbounded_String (Measured);
+         else
+            Measure_From := P;
+            Measure_Page := Tab.Page;
+            Measure_Points := 1;
+            Message := To_Unbounded_String (Text ("measure_next"));
+         end if;
+      end;
+      return True;
+   end Measure_Click;
+
    procedure Click is
    begin
       Drag_Text := False;
+      if Measure_Click then
+         return;
+      end if;
       Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
         and then abs (X - Side_Width) <= 6;
       if Resize_Side then
@@ -404,7 +432,8 @@ procedure Handle (E : Event) is
      [(K.D, Bookmark_Page), (K.N, Add_Note), (K.H, Mark_Text), (K.B, Browse_Marks),
       (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
       (K.O, Choose), (K.W, Close_Tab), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
-      (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover)];
+      (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
+      (K.M, Measure)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
@@ -481,7 +510,9 @@ procedure Handle (E : Event) is
             when K.Home | K.Key_End =>
                Jump (if Key = K.Home then 1 else Info.Pages);
             when K.Escape =>
-               if Focused then
+               if Measuring then
+                  Execute (Measure);
+               elsif Focused then
                   Execute (Focus);
                elsif not Headless and then W.Full_Screen.Is_Full_Screen (Native) then
                   Execute (Full_Screen);

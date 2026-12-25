@@ -485,8 +485,21 @@ function Frame return GPU.Submission_Batch is
              (if Info.Busy then Text_Color else Error_Text_Color));
    end Open_Status;
 
+   --  Show the measured points as a dot and then as a bar between them.
+   procedure Measure_Marks is
+   begin
+      if Measuring and then Measure_Points > 0 and then Measure_Page = Tab.Page and then Tab.Mapping.Width > 0 then
+         Local_Boxes.Append
+           (VT.Region'(Page => Tab.Page,
+             Box => Viewer_Measure.Bar
+               (Tab.Mapping, Measure_From, (if Measure_Points = 2 then Measure_To else Measure_From), 2.0 * Scale)));
+         Tints (Local_Boxes.Last_Index) := 3;
+      end if;
+   end Measure_Marks;
+
    procedure Page_Content is
    begin
+      Measure_Marks;
       if Has_State then
          for M of States (Tab.Slot).Data.Entries loop
             Tints (Local_Boxes.Last_Index + 1 .. Local_Boxes.Last_Index + M.Boxes.Last_Index) := [others => M.Color];

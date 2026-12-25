@@ -1,5 +1,6 @@
 with Interfaces;
 with Viewer_Highlights;
+with Viewer_Measure;
 with Viewer_Text;
 with Viewer_Images;
 with Guikit.Draw;
@@ -15,6 +16,7 @@ with Pdflib.Display_Lists;
 with Pdflib.Geometry; use Pdflib.Geometry;
 with Pdflib.Limits;
 with Pdflib.Rendering; use Pdflib.Rendering;
+with Pdflib.Text;
 with Pdflib.Diagnostics;
 with Ada.Real_Time; use Ada.Real_Time;
 
@@ -123,6 +125,35 @@ procedure Layout_Checks is
       Assert (Tile (Item, 1, 0) = (512, 0, 488, 500) and then Tile (Item, Natural'Last, 0).Width = 0, "edge");
       Item.Height := 100_000;
    end Check_Transforms;
+
+   --  Distances, their text and the bar drawn between two measured points.
+   procedure Check_Measure is
+      function Near (A, B : Point) return Boolean is (abs (A.X - B.X) < 1.0E-6 and then abs (A.Y - B.Y) < 1.0E-6);
+   begin
+      Assert (abs (Viewer_Measure.Distance ((10.0, 10.0), (13.0, 14.0)) - 5.0) < 1.0E-9, "distance");
+      Assert (Viewer_Measure.Decimal (12.34, ".") = "12.3" and then Viewer_Measure.Decimal (0.96, ",") = "1,0"
+              and then Viewer_Measure.Decimal (-3.0, ".") = "0.0", "one decimal");
+      for I in 0 .. 3 loop
+         Place (Page, 1.0, 1.25, I * 90, Item, Result);
+         declare
+            From : constant Point := (100.0, 50.0);
+            To : constant Point := (400.0, 50.0);
+            Bar : constant Pdflib.Text.Quad := Viewer_Measure.Bar (Item, From, To, 2.0);
+            Dot : constant Pdflib.Text.Quad := Viewer_Measure.Bar (Item, From, From, 2.0);
+            A : constant Point := Forward (Item, From);
+            B : constant Point := Forward (Item, To);
+            Span : constant Long_Float := Viewer_Measure.Distance (A, B);
+            Along : constant Point := ((B.X - A.X) / Span, (B.Y - A.Y) / Span);
+         begin
+            Assert (Near (Forward (Item, Bar (1)), (A.X - 2.0 * Along.X - 2.0 * Along.Y, A.Y - 2.0 * Along.Y
+                                                    + 2.0 * Along.X)), "bar starts before the first point");
+            Assert (Near (Forward (Item, Bar (3)), (B.X + 2.0 * Along.X + 2.0 * Along.Y, B.Y + 2.0 * Along.Y
+                                                    - 2.0 * Along.X)), "bar ends after the second point");
+            Assert (Near (Forward (Item, Dot (1)), (A.X - 2.0, A.Y + 2.0))
+                    and then Near (Forward (Item, Dot (3)), (A.X + 2.0, A.Y - 2.0)), "dot around one point");
+         end;
+      end loop;
+   end Check_Measure;
 
    procedure Check_Index is
    begin
@@ -240,6 +271,7 @@ procedure Layout_Checks is
    end Check_Cache;
 
 begin
+   Check_Measure;
    Check_Ink;
    Check_Transforms;
 

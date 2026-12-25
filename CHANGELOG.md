@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added a distance measuring tool on Ctrl+M.
 * Added a presentation mode on F5 with optional automatic page turning.
 
 * Added continuous facing pages, which scroll spreads as rows.

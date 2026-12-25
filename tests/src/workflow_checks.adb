@@ -184,6 +184,12 @@ begin
    Press (K.Enter);
    Press (K.Key_0, True, True, Expected => "125%");
    Press (K.M, Expected => "100%");
+   Press (K.M, True);
+   Click (600, 300);
+   Click (700, 300);
+   Press (K.Escape, Expected => "distance");
+   Press (K.M, True, Expected => "measure_off");
+   Press (K.Escape, Expected => "measure_hint");
    Alt (K.C);
    Press (K.Page_Down);
    Press (K.Page_Up, Page => 3);

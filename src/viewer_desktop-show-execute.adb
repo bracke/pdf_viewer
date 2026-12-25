@@ -208,6 +208,20 @@ procedure Execute (Op : Command) is
       end case;
    end Preferences;
 
+   --  Switch measuring or a presentation on or off.
+   procedure Tool_Command is
+   begin
+      if Op = Measure then
+         Measuring := not Measuring;
+         Measure_Points := 0;
+         Message := To_Unbounded_String (Text (if Measuring then "measure_hint" else "measure_off"));
+      elsif Presenting then
+         Stop_Presentation;
+      else
+         Start_Presentation;
+      end if;
+   end Tool_Command;
+
    procedure View_Options is
    begin
       case Op is
@@ -223,12 +237,6 @@ procedure Execute (Op : Command) is
             Change_Reload;
          when Toggle_Dark =>
             Change_Dark;
-         when Present =>
-            if Presenting then
-               Stop_Presentation;
-            else
-               Start_Presentation;
-            end if;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;
@@ -328,6 +336,7 @@ begin
          Request_Quit;
       when Bookmark_Page .. Recent_Files => Mark_Action (Op);
       when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
+      when Measure | Present => Tool_Command;
       when others => View_Options;
    end case;
 end Execute;

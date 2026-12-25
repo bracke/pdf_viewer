@@ -128,6 +128,11 @@ is
    Presented_Sizing : Fit_Mode := Whole;
    Presented_Factor : Zoom := 1.0;
    Next_Advance : Time := Time_First;
+   --  Measuring takes two clicks on the current page: Measure_Points of
+   --  them so far, at Measure_From and Measure_To on Measure_Page.
+   Measuring : Boolean := False;
+   Measure_Points, Measure_Page : Natural := 0;
+   Measure_From, Measure_To : Geometry.Point := (0.0, 0.0);
    Palette, Entering, Zooming, Information : Boolean := False;
    Searching, Drag_Text : Boolean := False;
    Draft : VT.Request;
@@ -453,6 +458,16 @@ is
       Move_View (App, T.Id);
       Message := Null_Unbounded_String;
    end Stop_Presentation;
+
+   --  The distance between the two measured points in millimetres, inches
+   --  and points.
+   function Measured return String is
+      Points : constant Long_Float := Viewer_Measure.Distance (Measure_From, Measure_To);
+      Mark : constant String := Text ("decimal_mark");
+   begin
+      return Text ("distance") & " " & Viewer_Measure.Decimal (Points * 25.4 / 72.0, Mark) & " mm   "
+        & Viewer_Measure.Decimal (Points / 72.0, Mark) & " in   " & Viewer_Measure.Decimal (Points, Mark) & " pt";
+   end Measured;
 
    procedure Set_Section (Value : Section) is
    begin
