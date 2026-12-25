@@ -1,7 +1,8 @@
 # PDF Viewer
 
 Native Ada 2022 desktop application in development. Open local PDFs with the toolbar,
-Ctrl+O, drag and drop, or file arguments. The reader uses English, German and Danish messages.
+Ctrl+O, drag and drop, or file arguments. The reader uses English, German, Danish,
+French, Spanish, Swedish and Norwegian (Bokmål) messages.
 Use F1 for commands. This build has no platform release qualification.
 
 ## Build and check on Linux
@@ -154,8 +155,8 @@ encrypted. Avoid placing sensitive information in notes.
 ## Language and access
 
 F7 cycles dark, light and high contrast themes. F8 cycles the system locale,
-English, German, Danish and Arabic layout with English fallback. The page
-image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
+English, German, Danish, French, Spanish, Swedish, Norwegian and Arabic layout
+with English fallback. The page image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
 a slot with Up or Down, change its action with Left or Right and save with
 Enter. Delete clears the slot. Duplicate assignments are refused. Use Esc to return without saving.
 On macOS use Command in place of Ctrl.

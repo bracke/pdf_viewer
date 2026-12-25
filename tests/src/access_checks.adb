@@ -1,3 +1,4 @@
+with Viewer_Settings;
 with Ada.Directories;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -24,6 +25,7 @@ procedure Access_Checks is
    Files : Viewer_Chooser.Paths.Vector;
    Tree : Accessibility_Node_Vectors.Vector;
    Step : Natural := 0;
+   Presses : Natural := 0;
    function Lookup (Lang, Key : String) return String is
       Args : Messages.Arguments.Arguments;
       V : constant Messages.Result.Render_Result := Messages.Runtime.Render (Catalog, Lang, Key, Args);
@@ -39,6 +41,8 @@ procedure Access_Checks is
    procedure Check_Catalog is
       F : Ada.Text_IO.File_Type;
       Lines : Unbounded_String;
+      type Code_List is array (1 .. 7) of String (1 .. 2);
+      Languages : constant Code_List := ["en", "de", "da", "fr", "es", "sv", "nb"];
       Keys : Viewer_Chooser.Paths.Vector;
    begin
       Ada.Text_IO.Open (F, Ada.Text_IO.In_File, Path);
@@ -47,7 +51,7 @@ procedure Access_Checks is
             L : constant String := Ada.Text_IO.Get_Line (F);
             Stop : constant Natural := Ada.Strings.Fixed.Index (L, " = ");
          begin
-            if Stop > 4 and then L (1 .. 3) in "en." | "de." | "da." then
+            if Stop > 4 and then L (1 .. 3) in "en." | "de." | "da." | "fr." | "es." | "sv." | "nb." then
                Append (Lines, ASCII.LF & L);
                if L (1 .. 3) = "en." then
                   Keys.Append (L (4 .. Stop - 1));
@@ -58,12 +62,11 @@ procedure Access_Checks is
       Ada.Text_IO.Close (F);
       Assert (Keys.Last_Index >= 177, "catalog size");
       for Key of Keys loop
-         Assert (Count (Lines, ASCII.LF & "en." & Key & " = ") = 1
-                 and then Count (Lines, ASCII.LF & "de." & Key & " = ") = 1
-                 and then Count (Lines, ASCII.LF & "da." & Key & " = ") = 1, "key coverage " & Key);
-         Assert (Lookup ("en", Key)'Length > 0 and then Lookup ("de", Key)'Length > 0
-                 and then Lookup ("da", Key)'Length > 0 and then Lookup ("ar", Key) = Lookup ("en", Key),
-                 "catalog fallback " & Key);
+         for Code of Languages loop
+            Assert (Count (Lines, ASCII.LF & Code & "." & Key & " = ") = 1, "key coverage " & Code & "." & Key);
+            Assert (Lookup (Code, Key)'Length > 0, "catalog text " & Code & "." & Key);
+         end loop;
+         Assert (Lookup ("ar", Key) = Lookup ("en", Key), "catalog fallback " & Key);
       end loop;
    end Check_Catalog;
    procedure Capture (Nodes : Accessibility_Node_Vectors.Vector) is
@@ -97,7 +100,13 @@ procedure Access_Checks is
             when 4 =>
                Assert (Quads = 0 and then Tree (Node (Role_Dialog)).Focused, "dialog focus");
                Send.Key := K.Escape;
-            when 5 .. 8 => Send.Key := K.F8;
+            when 5 .. 8 =>
+               --  F8 steps through every language; Arabic, the right-to-left one, comes last.
+               Send.Key := K.F8;
+               Presses := Presses + 1;
+               if Step = 8 and then Presses < Viewer_Settings.Language'Pos (Viewer_Settings.Language'Last) then
+                  Step := 7;
+               end if;
             when 9 =>
                Assert (Locale = "ar" and then Tree (Node (Role_Button, Text ("commands"))).X > 512
                        and then Quads > 0, "RTL toolbar with document");

@@ -10,8 +10,12 @@ package Viewer_Settings is
    --  @enum English English.
    --  @enum German German.
    --  @enum Danish Danish.
+   --  @enum French French.
+   --  @enum Spanish Spanish.
+   --  @enum Swedish Swedish.
+   --  @enum Norwegian Norwegian Bokmål.
    --  @enum Arabic Right-to-left fallback.
-   type Language is (Automatic, English, German, Danish, Arabic);
+   type Language is (Automatic, English, German, Danish, French, Spanish, Swedish, Norwegian, Arabic);
    --  Assignable reader shortcuts.
    --  @enum Unassigned No action.
    --  @enum Open_File Choose a document.

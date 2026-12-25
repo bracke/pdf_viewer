@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added French, Spanish, Swedish and Norwegian (Bokmål) interface text.
 * Added reading pages aloud on F12 with the system's speech program.
 * Added SyncTeX search between pages and TeX sources: Ctrl+click on a page and --forward LINE:FILE.
 * Added a magnifying lens on F2.

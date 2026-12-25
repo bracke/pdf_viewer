@@ -81,6 +81,10 @@ is
             when Config.English => "en",
             when Config.Danish => "da",
             when Config.German => "de",
+            when Config.French => "fr",
+            when Config.Spanish => "es",
+            when Config.Swedish => "sv",
+            when Config.Norwegian => "nb",
             when Config.Arabic => "ar");
       Locale : constant String :=
         (if Code = "" then Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale) else Code);
