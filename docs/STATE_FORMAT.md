@@ -3,7 +3,7 @@
 The Hostkit configuration directory contains a pdf_viewer directory.
 writer.lock serializes writers without blocking another reader. settings.toml
 contains width, height, theme, locale, layout mode, the separate_cover,
-auto_reload and dark_pages flags, advance_seconds for presentations,
+auto_reload and dark_pages flags, advance_seconds for presentations, source_editor for SyncTeX,
 nine primary-modifier digit shortcuts, 26 Alt letter shortcuts and at most twenty recent paths. The parser accepts at most
 512 KiB and four nesting levels. Older nine-slot settings load with the
 Alt slots unassigned and a separate cover by default. Removing one recent

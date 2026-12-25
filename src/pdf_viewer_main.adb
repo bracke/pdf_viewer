@@ -7,6 +7,18 @@ procedure Pdf_Viewer_Main is
       then Desktop else Parse (Argument (1)));
    Files : Viewer_Chooser.Paths.Vector;
    Code : Natural := 0;
+   --  pdf_viewer --forward LINE:FILE DOCUMENT opens DOCUMENT at a source line.
+   function Forward_Search return Boolean is
+   begin
+      if Argument_Count /= 3 or else Argument (1) /= "--forward" or else Argument (3)'Length = 0
+        or else Argument (3) (1) = '-'
+      then
+         return False;
+      end if;
+      Files.Append (Argument (3));
+      Code := Run (Desktop, Files => Files, Forward => Argument (2));
+      return True;
+   end Forward_Search;
    procedure Check_Paths is
    begin
       for I in 2 .. Argument_Count loop
@@ -19,7 +31,9 @@ procedure Pdf_Viewer_Main is
    end Check_Paths;
 
 begin
-   if Action in Desktop | Headless | Live then
+   if Forward_Search then
+      null;
+   elsif Action in Desktop | Headless | Live then
       for I in (if Action = Desktop then 1 else 2) .. Argument_Count loop
          if Argument (I)'Length = 0 or else Argument (I) (1) = '-' or else Files.Last_Index = 32 then
             Set_Exit_Status (Exit_Status (Run (Invalid)));

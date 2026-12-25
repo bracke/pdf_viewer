@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Added SyncTeX search between pages and TeX sources: Ctrl+click on a page and --forward LINE:FILE.
+* Added a magnifying lens on F2.
 * Added a distance measuring tool on Ctrl+M.
 * Added a presentation mode on F5 with optional automatic page turning.
 

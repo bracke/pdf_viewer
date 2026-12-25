@@ -1,9 +1,11 @@
 with Interfaces;
 with Viewer_Highlights;
 with Viewer_Measure;
+with Viewer_Magnifier;
 with Viewer_Text;
 with Viewer_Images;
 with Guikit.Draw;
+with Guikit.Shared_Bytes;
 with Ada.Directories;
 with AUnit.Assertions; use AUnit.Assertions;
 with Viewer_Layout; use Viewer_Layout;
@@ -155,6 +157,28 @@ procedure Layout_Checks is
       end loop;
    end Check_Measure;
 
+   --  The lens doubles the images under the pointer about it and stays
+   --  inside the document area.
+   procedure Check_Magnifier is
+      use Guikit.Draw;
+      Area : constant Image_Rectangle := (100, 50, 800, 600);
+      Page : Image_Quad_Vectors.Vector;
+      Pixel : Guikit.Shared_Bytes.Byte_Vectors.Vector;
+   begin
+      Assert (Viewer_Magnifier.Lens (90, 300, 200, Area).Width = 0, "no lens outside the area");
+      Assert (Viewer_Magnifier.Lens (120, 300, 200, Area) = (100, 200, 120, 200), "lens kept inside the area");
+      for I in 1 .. 4 loop
+         Pixel.Append (255);
+      end loop;
+      Page.Append (Image_Quad'(Guikit.Shared_Bytes.To_Shared (Pixel), 1, 1, (100, 50, 400, 400), Area));
+      Page.Append (Image_Quad'(Guikit.Shared_Bytes.To_Shared (Pixel), 1, 1, (700, 500, 50, 50), Area));
+      Viewer_Magnifier.Draw (Page, 1, 300, 200, 200, Area, 2);
+      Assert (Page.Last_Index = 4, "frame and one repeated image" & Page.Last_Index'Image);
+      Assert (Page (3).Destination = (198, 98, 204, 204), "frame around the lens");
+      Assert (Page (4).Destination = (-100, -100, 800, 800), "image doubled about the pointer");
+      Assert (Page (4).Clip = (200, 100, 200, 200), "image clipped to the lens");
+   end Check_Magnifier;
+
    procedure Check_Index is
    begin
       for I in 1 .. 50_000 loop
@@ -272,6 +296,7 @@ procedure Layout_Checks is
 
 begin
    Check_Measure;
+   Check_Magnifier;
    Check_Ink;
    Check_Transforms;
 

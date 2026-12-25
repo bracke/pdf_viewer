@@ -79,6 +79,15 @@ Esc or F5 ends it and restores the previous layout.
 Ctrl+M measures: click two points on a page and the status bar shows the
 distance in millimetres, inches and points. Esc stops measuring.
 
+F2 shows a magnifying lens that follows the pointer over the page.
+
+SyncTeX: when a PDF has a .synctex.gz or .synctex file beside it, Ctrl+click
+(Cmd+click on macOS) on the page shows the source line that produced it. Set
+source_editor in the settings to open that line instead, for example
+`code --goto %f:%l` or `emacsclient +%l %f`; %f is the file and %l the line,
+and arguments are split at spaces. For the other direction, an editor can run
+`pdf_viewer --forward LINE:FILE document.pdf` to open the document at that line.
+
 The desktop attempts an empty password first. Enter a requested password in
 the masked field and press Enter. Esc cancels the attempt. The strict and
 repair control reopens the file with the opposite recovery policy.

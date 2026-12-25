@@ -20,6 +20,7 @@ with Pdflib.Navigation;
 with Viewer_Details;
 with Ada.Directories;
 with Ada.Real_Time; use Ada.Real_Time;
+with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Glfw.Input.Mouse;
 with Glfw.Open_Requests;
@@ -37,6 +38,8 @@ with Pdflib.Pages;
 with Pdflib.Rendering;
 with Viewer_Images;
 with Viewer_Measure;
+with Viewer_Magnifier;
+with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
 package body Viewer_Desktop is
@@ -100,6 +103,7 @@ package body Viewer_Desktop is
       X, Y : Integer := 0;
       Pressed, Overflow : Boolean := False;
       Dirty : Boolean := True;
+      Track : Boolean := False;
    end record;
    overriding procedure Refresh (Object : not null access Window);
    overriding procedure Key_Changed
@@ -147,6 +151,9 @@ package body Viewer_Desktop is
       end if;
       Object.X := Integer (X);
       Object.Y := Integer (Y);
+      if Object.Track then
+         Object.Dirty := True;
+      end if;
    end Mouse_Position_Changed;
    overriding procedure Mouse_Button_Changed
      (Object : not null access Window; Button : Mouse.Button; State : Glfw.Input.Button_State; Mods : K.Modifiers)
@@ -155,7 +162,9 @@ package body Viewer_Desktop is
       if Button = Mouse.Left_Button then
          Object.Pressed := State = Glfw.Input.Pressed;
          if Object.Pressed then
-            Enqueue (Object, (Click => True, Shift => Mods.Shift, X => Object.X, Y => Object.Y, others => <>));
+            Enqueue (Object, (Click => True, Shift => Mods.Shift, X => Object.X, Y => Object.Y,
+                              Primary => (if Hostkit.Host.Current = Hostkit.Host.MacOS then Mods.Super
+                                          else Mods.Control), others => <>));
          end if;
       end if;
    end Mouse_Button_Changed;
@@ -174,7 +183,7 @@ package body Viewer_Desktop is
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
-      Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Quit);
+      Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Quit);
    type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
    type Location is record
       Page : Positive := 1;
@@ -247,6 +256,7 @@ package body Viewer_Desktop is
         (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input) := null;
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
-      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null)
+      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
+      Source_Target : String := "")
       return Boolean is separate;
 end Viewer_Desktop;

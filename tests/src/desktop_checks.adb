@@ -3,6 +3,10 @@ with Ada.Strings.Unbounded;
 with Viewer_State;
 with Viewer_Files;
 with Viewer_Settings;
+with Viewer_SyncTeX;
+with Guikit.Draw;
+with Zlib;
+with Ada.Streams.Stream_IO;
 with Ada.Directories;
 with AUnit.Assertions; use AUnit.Assertions;
 with Viewer_Sessions; use Viewer_Sessions;
@@ -425,6 +429,148 @@ procedure Desktop_Checks is
               "continuous facing pages" & Index'Image);
    end Facing_Check;
 
+   --  SyncTeX records of a copy of mixed.pdf: a plain parse, a gzip load,
+   --  both directions of search, then a forward search and a primary click
+   --  in the desktop.
+   procedure SyncTeX_Check is
+      package F renames Viewer_Files;
+      package S renames Viewer_SyncTeX;
+      use Ada.Strings.Unbounded;
+      LF : constant Character := ASCII.LF;
+      Dir : constant String := Ada.Directories.Full_Name (".") & "/synctex-" & F.Random_ID;
+      Records : constant String :=
+        "SyncTeX Version:1" & LF & "Input:1:/work/./main.tex" & LF & "Input:2:/work/chapter.tex" & LF
+        & "Output:pdf" & LF & "Magnification:1000" & LF & "Unit:1" & LF & "X Offset:0" & LF & "Y Offset:0" & LF
+        & "Content:" & LF & "!100" & LF & "{1" & LF & "[1,5:4736286,4736286:30000000,2000000,0" & LF
+        & "h1,6:4736286,6000000:20000000,655360,0" & LF & "]" & LF & "}1" & LF & "{3" & LF
+        & "h2,30:4736286,20000000:20000000,655360,0" & LF & "x2,31,4:5000000,30000000" & LF & "}3" & LF
+        & "Postamble:" & LF;
+      Item : S.Index;
+      Valid : Boolean;
+      Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
+      Index : Natural := 0;
+      Found : Boolean := False;
+      procedure Write (Path : String; Data : Zlib.Byte_Array) is
+         use Ada.Streams.Stream_IO;
+         Output : File_Type;
+      begin
+         Create (Output, Out_File, Path);
+         Zlib.Byte_Array'Write (Stream (Output), Data);
+         Close (Output);
+      end Write;
+      function Bytes (Value : String) return Zlib.Byte_Array is
+         Result : Zlib.Byte_Array (0 .. Value'Length - 1);
+      begin
+         for I in Value'Range loop
+            Result (I - Value'First) := Character'Pos (Value (I));
+         end loop;
+         return Result;
+      end Bytes;
+      procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
+      begin
+         Tree := Nodes;
+      end Capture;
+      procedure Inspect_Source
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 2_000, "bounded SyncTeX run");
+         if Page = 3 and then not Found then
+            for N of Tree loop
+               Found := Found or else Ada.Strings.Unbounded.Index (N.Name, "/work/chapter.tex:30") > 0;
+            end loop;
+            Send := (Pointer => (if Index mod 2 = 0 then Viewer_Desktop.Down else Viewer_Desktop.Up),
+                     X => 500, Y => 400, Primary => True, others => <>);
+         elsif Found then
+            Send.Stop := True;
+         end if;
+      end Inspect_Source;
+      Packing : Zlib.Status_Code;
+      Line : S.Source;
+      Place : S.Location;
+      Target : Unbounded_String;
+      Number : Natural;
+   begin
+      S.Parse ("not SyncTeX" & LF, Item, Valid);
+      Assert (not Valid, "text without a SyncTeX header");
+      S.Parse (Records, Item, Valid);
+      Assert (Valid, "plain SyncTeX");
+      Line := S.Inverse (Item, (1, 100.0, 85.0));
+      Assert (Line.File = "/work/./main.tex" and then Line.Line = 6, "innermost box" & Line.Line'Image);
+      Assert (S.Inverse (Item, (1, 100.0, 60.0)).Line = 5, "enclosing box");
+      Assert (S.Inverse (Item, (3, 500.0, 500.0)).Line = 31, "nearest record");
+      Assert (S.Inverse (Item, (2, 100.0, 100.0)).Line = 0, "page without records");
+      Place := S.Forward (Item, "chapter.tex", 30);
+      Assert (Place.Page = 3 and then abs (Place.Y - 304.03) < 0.1, "forward to a line" & Place.Y'Image);
+      Assert (S.Forward (Item, "/work/main.tex", 6).Page = 1, "recorded ./ components");
+      Assert (S.Forward (Item, "chapter.tex", 29).Page = 3, "nearest later line");
+      Assert (S.Forward (Item, "other.tex", 1).Page = 0 and then S.Forward (Item, "chapter.tex", 32).Page = 0,
+              "no records");
+      S.Split_Target ("30:chapter.tex", Target, Number);
+      Assert (Target = "chapter.tex" and then Number = 30, "target");
+      S.Split_Target ("x:chapter.tex", Target, Number);
+      Assert (Number = 0, "malformed target");
+      Ada.Directories.Create_Directory (Dir);
+      Ada.Directories.Copy_File (Root & "tests/fixtures/mixed.pdf", Dir & "/doc.pdf");
+      Assert (S.Sidecar (Dir & "/doc.pdf") = "", "no SyncTeX file yet");
+      Write (Dir & "/doc.synctex.gz", Zlib.GZip (Bytes (Records), Status => Packing));
+      Assert (S.Sidecar (Dir & "/doc.pdf") = Dir & "/doc.synctex.gz", "gzip SyncTeX file");
+      S.Load (Dir & "/doc.synctex.gz", Item, Valid);
+      Assert (Valid and then S.Forward (Item, "chapter.tex", 30).Page = 3, "gzip load");
+      declare
+         Inputs : Viewer_Chooser.Paths.Vector;
+      begin
+         Inputs.Append (Dir & "/doc.pdf");
+         Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Source'Access,
+                                      Observe_Tree => Capture'Access, Source_Target => "30:chapter.tex")
+                 and then Found, "forward and inverse search" & Index'Image);
+      end;
+      Ada.Directories.Delete_Tree (Dir);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the copied document and propagate.
+         if Ada.Directories.Exists (Dir) then
+            Ada.Directories.Delete_Tree (Dir);
+         end if;
+         raise;
+   end SyncTeX_Check;
+
+   --  F2 adds a framed lens over the page at the pointer and removes it again.
+   procedure Magnifier_Check is
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index, Plain : Natural := 0;
+      Done : Boolean := False;
+      procedure Inspect_Lens
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Page, Ink);
+      begin
+         Index := Index + 1;
+         case Index is
+            when 1 => Send := (Pointer => Viewer_Desktop.Move, X => 600, Y => 300, others => <>);
+            when 2 =>
+               Plain := Quads;
+               Send.Key := K.F2;
+            when 3 =>
+               Assert (Quads >= Plain + 2, "lens frame and page images" & Plain'Image & Quads'Image);
+               Send := (Pointer => Viewer_Desktop.Move, X => 620, Y => 320, others => <>);
+            when 4 =>
+               Assert (Quads >= Plain + 2, "lens follows the pointer");
+               Send.Key := K.F2;
+            when 5 =>
+               Assert (Quads = Plain, "lens removed" & Quads'Image);
+               Done := True;
+               Send.Stop := True;
+            when others => raise Program_Error;
+         end case;
+      end Inspect_Lens;
+   begin
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Lens'Access) and then Done,
+              "magnifier" & Index'Image);
+   end Magnifier_Check;
+
    --  A presentation steps single fitted pages, turns them by itself and
    --  returns to the facing layout it started from.
    procedure Presentation_Check is
@@ -547,4 +693,6 @@ begin
    Reload_Check;
    Facing_Check;
    Presentation_Check;
+   Magnifier_Check;
+   SyncTeX_Check;
 end Desktop_Checks;

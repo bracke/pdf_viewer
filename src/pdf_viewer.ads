@@ -22,8 +22,10 @@ package Pdf_Viewer is
    --  @param Action Selected invocation.
    --  @param Files Initial desktop tabs or smoke test inputs.
    --  @param Path User-selected input for structural checks.
+   --  @param Forward SyncTeX target LINE:FILE to show in the first desktop file.
    --  @return Zero for success, 77 for unavailable live smoke, one for failure.
    function Run
-     (Action : Command; Path : String := ""; Files : Viewer_Chooser.Paths.Vector := Viewer_Chooser.Paths.Empty_Vector)
+     (Action : Command; Path : String := ""; Files : Viewer_Chooser.Paths.Vector := Viewer_Chooser.Paths.Empty_Vector;
+      Forward : String := "")
       return Natural;
 end Pdf_Viewer;

@@ -102,6 +102,48 @@ procedure Tick is
       end if;
    end Advance_Presentation;
 
+   --  Show the forward-search target once the first document and its
+   --  SyncTeX file are read.
+   procedure Advance_Forward is
+      use type Viewer_SyncTeX.Loader.State;
+   begin
+      if Forward_Line = 0 or else Tabs (First_Tab).Id = 0
+        or else Inspect (App, Tabs (First_Tab).Id).Pages = 0
+      then
+         return;
+      end if;
+      declare
+         Path : constant String := To_String (Tabs (First_Tab).Source);
+         Status : constant Viewer_SyncTeX.Loader.State := Viewer_SyncTeX.Loader.Request (Path);
+         Place : Viewer_SyncTeX.Location;
+      begin
+         if Status = Viewer_SyncTeX.Loader.Loading then
+            return;
+         end if;
+         Place := Viewer_SyncTeX.Loader.Forward (Path, To_String (Forward_File), Forward_Line);
+         Forward_Line := 0;
+         if Place.Page in 1 .. Inspect (App, Tabs (First_Tab).Id).Pages then
+            Select_Tab (First_Tab);
+            declare
+               Target : Navigation.Destination := (Valid => True, Page => Place.Page, Mode => Navigation.XYZ,
+                                                   others => <>);
+            begin
+               for D of Known loop
+                  if D.Id = Tabs (First_Tab).Id and then D.Page.Index = Place.Page then
+                     Target.Has_Point := True;
+                     Target.Point := (0.0, Long_Float'Min (D.Page.Height, D.Page.Height - Place.Y + 24.0));
+                  end if;
+               end loop;
+               Jump (Place.Page, (if Target.Has_Point then Target else (others => <>)));
+            end;
+         else
+            Message := To_Unbounded_String
+              (Text (if Status = Viewer_SyncTeX.Loader.Ready then "synctex_none"
+                     elsif Status = Viewer_SyncTeX.Loader.Absent then "synctex_absent" else "synctex_failed"));
+         end if;
+      end;
+   end Advance_Forward;
+
    procedure Refresh_Tabs is
    begin
       for I in Tabs'Range loop
@@ -266,6 +308,7 @@ begin
    end if;
    Refresh_Tabs;
    Advance_Presentation;
+   Advance_Forward;
    Advance_Search;
    Service_Accessibility;
    Synchronize;

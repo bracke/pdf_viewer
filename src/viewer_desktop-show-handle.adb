@@ -56,7 +56,8 @@ procedure Handle (E : Event) is
          Config.Toggle_Reload => Toggle_Reload,
          Config.Toggle_Dark => Toggle_Dark,
          Config.Present => Present,
-         Config.Measure => Measure];
+         Config.Measure => Measure,
+         Config.Magnify => Magnify];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -380,6 +381,97 @@ procedure Handle (E : Event) is
       end loop;
    end Click_Controls;
 
+   --  Open a source line in the configured editor, or show it when there is none.
+   procedure Open_Source (Line : Viewer_SyncTeX.Source) is
+      Number : constant String := Ada.Strings.Fixed.Trim (Line.Line'Image, Ada.Strings.Left);
+      Where : constant String := To_String (Line.File) & ":" & Number;
+      Words : Hostkit.String_Vectors.Vector;
+      Program : Unbounded_String;
+      Start : Positive := 1;
+      Template : constant String := To_String (Settings.Source_Editor);
+      function Fill (Word : String) return String is
+         Value : Unbounded_String := To_Unbounded_String (Word);
+         procedure Put (Mark, Text : String) is
+            At_Mark : constant Natural := Index (Value, Mark);
+         begin
+            if At_Mark > 0 then
+               Replace_Slice (Value, At_Mark, At_Mark + 1, Text);
+            end if;
+         end Put;
+      begin
+         Put ("%f", To_String (Line.File));
+         Put ("%l", Number);
+         return To_String (Value);
+      end Fill;
+   begin
+      Message := To_Unbounded_String (Text ("source_line") & " " & Where);
+      if Template = "" or else not Can_Launch then
+         return;
+      end if;
+      for I in Template'Range loop
+         if Template (I) = ' ' or else I = Template'Last then
+            declare
+               Last : constant Natural := (if Template (I) = ' ' then I - 1 else I);
+            begin
+               if Last >= Start then
+                  if Program = Null_Unbounded_String then
+                     Program := To_Unbounded_String (Fill (Template (Start .. Last)));
+                  else
+                     Words.Append (To_Unbounded_String (Fill (Template (Start .. Last))));
+                  end if;
+               end if;
+            end;
+            Start := I + 1;
+         end if;
+      end loop;
+      if Program = Null_Unbounded_String or else not Hostkit.Process.Launch (To_String (Program), Words) then
+         Message := To_Unbounded_String (Text ("blocked") & " " & Where);
+      end if;
+   end Open_Source;
+
+   --  A primary click on the page looks its source line up in the SyncTeX file.
+   --  @return True when the click was such a lookup.
+   function Source_Click return Boolean is
+      use type Viewer_SyncTeX.Loader.State;
+      Path : constant String := To_String (Tab.Source);
+      Height : Long_Float := 0.0;
+      Status : Viewer_SyncTeX.Loader.State;
+      procedure Find_Height is
+      begin
+         for D of Known loop
+            if D.Id = Tab.Id and then D.Document = Info.Version.Document and then D.Page.Index = Tab.Page then
+               Height := D.Page.Height;
+            end if;
+         end loop;
+      end Find_Height;
+   begin
+      if not E.Primary or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
+         return False;
+      end if;
+      Find_Height;
+      Status := Viewer_SyncTeX.Loader.Request (Path);
+      if Status /= Viewer_SyncTeX.Loader.Ready or else Height = 0.0 then
+         Message := To_Unbounded_String
+           (Text (case Status is
+                     when Viewer_SyncTeX.Loader.Absent => "synctex_absent",
+                     when Viewer_SyncTeX.Loader.Failed => "synctex_failed",
+                     when others => "loading"));
+         return True;
+      end if;
+      declare
+         P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+         Line : constant Viewer_SyncTeX.Source :=
+           Viewer_SyncTeX.Loader.Inverse (Path, (Tab.Page, P.X, Height - P.Y));
+      begin
+         if Line.Line = 0 then
+            Message := To_Unbounded_String (Text ("synctex_none"));
+         else
+            Open_Source (Line);
+         end if;
+      end;
+      return True;
+   end Source_Click;
+
    --  The first click of a measurement marks its start, the second its end.
    --  @return True when the click was a measured point.
    function Measure_Click return Boolean is
@@ -407,7 +499,7 @@ procedure Handle (E : Event) is
    procedure Click is
    begin
       Drag_Text := False;
-      if Measure_Click then
+      if Measure_Click or else Source_Click then
          return;
       end if;
       Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
@@ -437,7 +529,7 @@ procedure Handle (E : Event) is
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
-      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present)];
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present), (K.F2, Magnify)];
 
    procedure Apply_Key (Map : Key_Map) is
    begin

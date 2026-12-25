@@ -46,7 +46,8 @@ package body Pdf_Viewer is
    end Can_Present;
 
    function Run
-     (Action : Command; Path : String := ""; Files : Viewer_Chooser.Paths.Vector := Viewer_Chooser.Paths.Empty_Vector)
+     (Action : Command; Path : String := ""; Files : Viewer_Chooser.Paths.Vector := Viewer_Chooser.Paths.Empty_Vector;
+      Forward : String := "")
       return Natural is
       Catalog : Messages.Runtime.Instance;
       Locale : constant String := Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale);
@@ -141,7 +142,7 @@ package body Pdf_Viewer is
          if not (if Action = Live and then Files.Is_Empty
                  then Viewer_Window.Show (Text ("title"), Text ("welcome"), Text ("quit"), False, True)
                  else Viewer_Desktop.Show (Files, Local'Access, Action = Headless, Action = Live,
-                                           Set_Locale => Change'Access))
+                                           Set_Locale => Change'Access, Source_Target => Forward))
          then
             Ada.Text_IO.Put_Line (Text ("failed"));
             return 1;

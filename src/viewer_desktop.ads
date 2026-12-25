@@ -44,6 +44,7 @@ package Viewer_Desktop is
    --  @param Smoke Require framebuffer readback.
    --  @param Set_Locale Update the caller's message resolver.
    --  @param Observe_Tree Inspect the same nodes published to the live accessibility session.
+   --  @param Source_Target SyncTeX target LINE:FILE to show in the first file once its SyncTeX file is read.
    --  @param State_Directory Explicit private store for isolated tests. Headless defaults disable storage.
    --  @param Observe Headless inspection callback. Receives the active tab,
    --    physical page, number of quads and readback check, and may send input.
@@ -55,6 +56,7 @@ package Viewer_Desktop is
         (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input) := null;
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
-      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null)
+      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
+      Source_Target : String := "")
       return Boolean;
 end Viewer_Desktop;

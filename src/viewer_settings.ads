@@ -1,4 +1,5 @@
 with Ada.Containers.Indefinite_Vectors;
+with Ada.Strings.Unbounded;
 with Viewer_Files;
 with Guikit.Draw;
 
@@ -60,6 +61,7 @@ package Viewer_Settings is
    --  @enum Toggle_Dark Toggle dark page colours.
    --  @enum Present Start or stop a presentation.
    --  @enum Measure Measure distances on the page.
+   --  @enum Magnify Show a magnifying lens at the pointer.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
@@ -70,7 +72,7 @@ package Viewer_Settings is
                    Previous_Tab, Close_Tab, Switch_Mode, Toggle_Sidebar,
                    Full_Screen, Focus, Next_Match, Previous_Match,
                    Copy_Selection, Select_Page, Change_Theme, Change_Language,
-                   Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure);
+                   Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.
@@ -85,6 +87,8 @@ package Viewer_Settings is
    --  @field Auto_Reload Reopen a document when its file changes on disk.
    --  @field Dark_Pages Show pages with their lightness inverted.
    --  @field Advance_Seconds Seconds per page when a presentation advances by itself.
+   --  @field Source_Editor Program and arguments that open a source line, split at spaces; %f stands for the
+   --  file and %l for the line. Empty shows the line in the status bar instead.
    --  @field Bindings Digit and Alt letter shortcuts.
    --  @field Recovered Backup was used.
    --  @field Recent At most twenty paths.
@@ -99,6 +103,7 @@ package Viewer_Settings is
       Auto_Reload : Boolean := True;
       Dark_Pages : Boolean := False;
       Advance_Seconds : Positive range 1 .. 3600 := 10;
+      Source_Editor : Ada.Strings.Unbounded.Unbounded_String;
       Bindings : Shortcuts := [others => Unassigned];
       Recovered : Boolean := False;
       Recent : Paths.Vector;

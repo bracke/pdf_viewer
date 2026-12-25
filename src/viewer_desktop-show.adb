@@ -6,7 +6,8 @@ function Show
         (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input) := null;
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
-      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null)
+      Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
+      Source_Target : String := "")
       return Boolean
 is
    Finder_Test : constant Boolean := Smoke and then not Headless and then Hostkit.Host.Current = Hostkit.Host.MacOS;
@@ -133,6 +134,10 @@ is
    Measuring : Boolean := False;
    Measure_Points, Measure_Page : Natural := 0;
    Measure_From, Measure_To : Geometry.Point := (0.0, 0.0);
+   --  A forward search still to show in the first tab: its source file and
+   --  line, with Line = 0 once it is done.
+   Forward_File : Unbounded_String;
+   Forward_Line : Natural := 0;
    Palette, Entering, Zooming, Information : Boolean := False;
    Searching, Drag_Text : Boolean := False;
    Draft : VT.Request;
@@ -625,6 +630,7 @@ begin
       return False;
    end if;
    Load_Preferences;
+   Viewer_SyncTeX.Split_Target (Source_Target, Forward_File, Forward_Line);
    if not Finder_Test then
       for Path of Files loop
          Add (Path);
