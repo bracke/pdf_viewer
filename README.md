@@ -93,6 +93,13 @@ page it covers and each note a note annotation, so other PDF readers show
 them. The source is never written. Encrypted and repaired documents, and
 documents that forbid copying text, are refused.
 
+"Save this page as a PNG image" writes the current page at 150 DPI (less
+for a page that would exceed 16 megapixels), without the local marks and as
+the PDF draws it, whatever the view's rotation or dark mode. "Save a copy
+of the PDF" writes the file's bytes unchanged. Both reopen the source and
+check that it is still the same file; encrypted documents are refused, and
+the image follows the document's permission to copy text.
+
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux
 uses wl-copy on Wayland and xclip on X11; macOS uses osascript. Windows is

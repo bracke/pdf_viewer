@@ -1,0 +1,58 @@
+with Imagelib;
+with Pdflib.Documents;
+with Viewer_Files;
+with Viewer_State;
+
+--  Save a page as a PNG image, or the whole document as an unchanged copy. Both
+--  reopen the source without repair, check that it is still the file the state
+--  belongs to, and go to a user-selected path through the same checks as other
+--  exports. The source PDF is never written.
+package Viewer_Page_Files is
+
+   --  Resolution of an exported page.
+   Export_DPI : constant := 150.0;
+
+   --  Most pixels of an exported page; a larger page is exported at a lower resolution.
+   Most_Pixels : constant := 16 * 1_024 * 1_024;
+
+   --  Resolution at which a page fits Most_Pixels.
+   --  @param Width Canonical width in points.
+   --  @param Height Canonical height in points.
+   --  @return At most Export_DPI; 0.0 for a page without area.
+   function Resolution (Width, Height : Long_Float) return Long_Float;
+
+   --  Render a page of an open document, highlights and local marks left out.
+   --  @param Doc The document.
+   --  @param Page Page number.
+   --  @param Picture Receives the page as opaque RGBA.
+   --  @param Ok Whether it rendered completely.
+   procedure Render (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean)
+     with Pre => Doc.Is_Open;
+
+   --  Write one page as PNG.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state of the document.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output ending in .png.
+   --  @param Page Page number.
+   --  @param Replace Explicit overwrite approval.
+   --  @param Permitted Session export authorization.
+   --  @return Ready, Exists without approval, Refused (path, permission, encrypted
+   --  or repaired document, a missing page or another file) or Failed.
+   function Save_Page
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+
+   --  Write an unchanged copy of the document.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state of the document.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output ending in .pdf.
+   --  @param Replace Explicit overwrite approval.
+   --  @return Ready, Exists without approval, Refused (path, encrypted or repaired
+   --  document or another file) or Failed.
+   function Save_As
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace : Boolean) return Viewer_State.Outcome;
+
+end Viewer_Page_Files;

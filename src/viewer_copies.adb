@@ -1,11 +1,7 @@
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
-with Pdflib.Contexts;
-with Pdflib.Documents;
 with Viewer_Highlights;
-with Viewer_Sessions;
-with Viewer_Sources;
 
 package body Viewer_Copies is
 
@@ -65,7 +61,6 @@ package body Viewer_Copies is
       return Result;
    end Markups;
 
-   --  Open Source as pdflib reads it and check that it is still the file the state belongs to.
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;

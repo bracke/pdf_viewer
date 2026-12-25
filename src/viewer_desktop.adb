@@ -42,6 +42,7 @@ with Viewer_Magnifier;
 with Viewer_Speech;
 with Viewer_Snapshots;
 with Viewer_Copies;
+with Viewer_Page_Files;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
@@ -180,7 +181,8 @@ package body Viewer_Desktop is
    type Fit_Mode is (Whole, Across, Free);
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
-      Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Reset_Marks, Forget_State,
+      Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
+      Reset_Marks, Forget_State,
       Clear_Recent, Recent_Files, Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,

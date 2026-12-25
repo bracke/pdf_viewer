@@ -27,6 +27,8 @@ package Viewer_Settings is
    --  @enum Export_JSON Write JSON.
    --  @enum Export_MD Write Markdown.
    --  @enum Export_PDF Save a copy of the PDF with the marks as annotations.
+   --  @enum Export_Page Save the current page as a PNG image.
+   --  @enum Save_Copy Save an unchanged copy of the PDF.
    --  @enum Information Show file information.
    --  @enum Actual_Size Actual Size command.
    --  @enum Zoom_Percent Zoom Percent command.
@@ -71,7 +73,7 @@ package Viewer_Settings is
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
-                   Export_JSON, Export_MD, Export_PDF, Information,
+                   Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
                    Show_Outline, Show_Annotations, Show_Local, Show_Thumbnails,
                    Fit_Page, Fit_Width, Larger, Smaller,

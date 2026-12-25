@@ -17,6 +17,8 @@ with Pdflib.Documents;
 with Pdflib.Geometry;
 with Pdflib.Limits;
 with Viewer_Copies;
+with Viewer_Page_Files;
+with Pdflib.Pages;
 procedure State_Checks is
    package D renames Ada.Directories;
    package F renames Viewer_Files;
@@ -188,6 +190,59 @@ procedure State_Checks is
       Assert (Inspect (Original).Digest = Value.Digest and then Count (Original) = Before, "source unchanged");
    end Check_PDF_Copy;
 
+   procedure Check_Page_Files is
+      Image : constant String := Temp & "/page.png";
+      Copy : constant String := Temp & "/unchanged.pdf";
+      Page : Pdflib.Pages.Page_Descriptor;
+      function Number (Data : String; At_Byte : Positive) return Natural is
+        (Character'Pos (Data (At_Byte)) * 2 ** 24 + Character'Pos (Data (At_Byte + 1)) * 2 ** 16
+         + Character'Pos (Data (At_Byte + 2)) * 2 ** 8 + Character'Pos (Data (At_Byte + 3)));
+      function Near (Pixels : Natural; Points : Long_Float) return Boolean is
+        (abs (Long_Float (Pixels) - Points * Viewer_Page_Files.Export_DPI / 72.0) <= 1.0);
+   begin
+      declare
+         Doc : Pdflib.Documents.Document;
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+      begin
+         Pdflib.Documents.Open_File (Doc, Original, Pdflib.Limits.Default_Profile, Code, Repair => False);
+         Pdflib.Pages.Get (Doc, 1, Page, Log, Code);
+         Assert (Code = Pdflib.Success, "page size");
+      end;
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Image, 1, False, True) = Ready, "png page");
+      declare
+         Data : constant String := To_String (F.Read (Image, 64 * 1_048_576));
+      begin
+         Assert (Data'Length > 33 and then Data (1 .. 8) = Character'Val (137) & "PNG" & ASCII.CR & ASCII.LF
+                 & Character'Val (26) & ASCII.LF, "png signature");
+         Assert (Near (Number (Data, 17), Page.Width) and then Near (Number (Data, 21), Page.Height),
+                 "png at the export resolution");
+      end;
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Image, 1, False, True) = Exists, "png overwrite");
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Image, 1, True, True) = Ready, "png confirmed");
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Image, 99, True, True) = Refused, "missing page");
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Temp & "/p.pdf", 1, True, True) = Refused,
+              "png extension");
+      Assert (Viewer_Page_Files.Save_Page (Store, Value, Original, Image, 1, True, False) = Refused, "png permission");
+      Assert (Viewer_Page_Files.Save_As (Store, Value, Original, Copy, False) = Ready, "save as");
+      Assert (F.Read (Copy, 64 * 1_048_576) = F.Read (Original, 64 * 1_048_576), "unchanged copy");
+      Assert (Viewer_Page_Files.Save_As (Store, Value, Original, Copy, False) = Exists, "save as overwrite");
+      Assert (Viewer_Page_Files.Save_As (Store, Value, Original, Original, True) = Refused, "save as source");
+      Assert (Viewer_Page_Files.Save_As (Store, Value, Original, Temp & "/c.png", True) = Refused, "save as extension");
+      declare
+         Other : Snapshot := Value;
+      begin
+         Other.Digest (1) := (if Other.Digest (1) = '0' then '1' else '0');
+         Assert (Viewer_Page_Files.Save_As (Store, Other, Original, Copy, True) = Refused, "save as another file");
+         Other := Value;
+         Other.Encrypted := True;
+         Assert (Viewer_Page_Files.Save_Page (Store, Other, Original, Image, 1, True, True) = Refused, "png protected");
+      end;
+      Assert (Viewer_Page_Files.Resolution (612.0, 792.0) = Viewer_Page_Files.Export_DPI, "letter at full resolution");
+      Assert (Viewer_Page_Files.Resolution (14_400.0, 14_400.0) * 200.0 <= Long_Float (4_096 + 1)
+              and then Viewer_Page_Files.Resolution (14_400.0, 14_400.0) > 0.0, "huge page fits the pixel cap");
+      Assert (Viewer_Page_Files.Resolution (0.0, 10.0) = 0.0, "no area");
+   end Check_Page_Files;
+
    procedure Check_Recovery is
    begin
       declare
@@ -239,6 +294,7 @@ begin
    Check_Exports;
    Check_Markups;
    Check_PDF_Copy;
+   Check_Page_Files;
 
    Check_Recovery;
    Config.Recent.Append (Original);

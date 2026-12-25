@@ -40,16 +40,23 @@ is
       end loop;
       return Start;
    end First_Tab;
-   type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF);
+   type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
+                         Write_PNG, Write_Copy);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
+      Page : Positive := 1;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
       Result : Local.Outcome := Local.Missing;
       Source, Target : Unbounded_String;
       Replace, Permitted, Locked : Boolean := False;
    end record;
+   --  Write a user-selected file on the writer task.
+   --  @param Store Private directory to protect.
+   --  @param Item The request, one of the Write kinds.
+   --  @return Its outcome.
+   function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is separate;
    task Writer is
       pragma Storage_Size (16 * 1024 * 1024);
       entry Start_Work (Item : Transfer);
@@ -226,7 +233,7 @@ is
    --  Exports need state and the document's permission; a PDF copy also an unprotected document.
    function Export_Enabled (Op : Command) return Boolean is
      (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
-      and then (Op /= Export_PDF or else not States (Tabs (Current).Slot).Data.Encrypted));
+      and then (Op in Export_JSON | Export_MD or else not States (Tabs (Current).Slot).Data.Encrypted));
    function Enabled (Op : Command) return Boolean is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
@@ -236,7 +243,8 @@ is
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
          when Browse_Marks => Has_State,
-         when Export_JSON | Export_MD | Export_PDF => Export_Enabled (Op),
+         when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
+         when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
          when others => Document_Enabled (Op));
    Limit : constant Time := Clock + Seconds (30);
    Status : Pdflib.Status;

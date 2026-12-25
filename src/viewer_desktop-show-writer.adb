@@ -4,6 +4,7 @@ task body Writer is
    Request : Transfer;
    Config : Viewer_Settings.Config;
    Writable : Boolean := False;
+
 begin
    loop
       select
@@ -30,12 +31,8 @@ begin
             when Restore => Request.Result := Local.Load (Store, Request.Data);
             when Commit => Request.Result := Local.Save (Store, Request.Data);
             when Erase => Request.Result := Local.Delete (Store, Request.Data);
-            when Write_JSON | Write_MD =>
-               Request.Result := Local.Export (Store, Request.Data, To_String (Request.Source),
-                 To_String (Request.Target), Request.Kind = Write_MD, Request.Replace, Request.Permitted);
-            when Write_PDF =>
-               Request.Result := Viewer_Copies.Save (Store, Request.Data, To_String (Request.Source),
-                 To_String (Request.Target), Request.Replace, Request.Permitted);
+            when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy =>
+               Request.Result := Export_File (Store, Request);
          end case;
       exception
          when others =>  --  AQ: audited exception boundary. Return failure through Finish and keep serving requests.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added saving the current page as a PNG image and saving an unchanged copy of the PDF.
 * Added copying a page region as an image on Ctrl+K.
 * Added a split view on F10.
 * Added saving a copy of the PDF with the marks as PDF annotations.

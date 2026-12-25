@@ -161,6 +161,18 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Manage_Mark;
 
+      procedure Queue_Export is
+      begin
+         Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
+                                    when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
+                                    when others => Write_MD),
+                           Slot => T.Slot, Page => T.Page, Source => T.Source,
+                           Target => To_Unbounded_String (Input_Value),
+                           Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
+         Queued := True;
+         Finish;
+      end Queue_Export;
+
       procedure Accept_Field is
       begin
          if Key = K.Enter and then (Wide.Length (Field) > 0 or else Editing > 0) then
@@ -182,12 +194,7 @@ procedure Handle_Dialog (E : Event) is
                   end if;
                end;
             elsif Dialog = Export_Path then
-               Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
-                                          when others => Write_MD),
-                                 Slot => T.Slot, Source => T.Source, Target => To_Unbounded_String (Input_Value),
-                                 Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
-               Queued := True;
-               Finish;
+               Queue_Export;
             end if;
          else
             Edit (Field, E, 4096);
@@ -218,7 +225,7 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then Allowed (App, T.Id, Export_Text)
+              and then (Pending_Write.Kind = Write_Copy or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;
                Queued := True;

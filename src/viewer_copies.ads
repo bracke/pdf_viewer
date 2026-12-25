@@ -1,5 +1,9 @@
 with Pdflib.Annotation_Copies;
+with Pdflib.Contexts;
+with Pdflib.Documents;
 with Viewer_Files;
+with Viewer_Sessions;
+with Viewer_Sources;
 with Viewer_State;
 --  Save a new copy of the PDF with the local highlights and notes added as PDF
 --  annotations. The source PDF is never written: pdflib hands over its bytes and
@@ -11,6 +15,18 @@ package Viewer_Copies is
    --  @param Value Local state.
    --  @return Annotations in mark order.
    function Markups (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Markup_Vectors.Vector;
+   --  Open a source as pdflib reads it, without repair, and check that it is still
+   --  the file whose fingerprint the state holds.
+   --  @param Source Original PDF path; a link is refused.
+   --  @param Digest Expected fingerprint in hexadecimal.
+   --  @param Input Receives the open file.
+   --  @param Library Receives the context.
+   --  @param Doc Receives the document.
+   --  @param Outcome Ready, Refused (unreadable as is, encrypted or another file) or Failed.
+   procedure Open
+     (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
+      Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
+      Outcome : out Viewer_State.Outcome);
    --  Write the copy.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.

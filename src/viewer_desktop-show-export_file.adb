@@ -1,0 +1,19 @@
+separate (Viewer_Desktop.Show)
+function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is
+   Source : constant String := To_String (Item.Source);
+   Target : constant String := To_String (Item.Target);
+begin
+   case Item.Kind is
+      when Write_JSON | Write_MD =>
+         return Local.Export (Store, Item.Data, Source, Target, Item.Kind = Write_MD, Item.Replace, Item.Permitted);
+      when Write_PDF =>
+         return Viewer_Copies.Save (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
+      when Write_PNG =>
+         return Viewer_Page_Files.Save_Page
+           (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
+      when Write_Copy =>
+         return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
+      when others =>
+         raise Program_Error;
+   end case;
+end Export_File;

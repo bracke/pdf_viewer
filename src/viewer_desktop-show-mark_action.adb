@@ -39,7 +39,7 @@ begin
       when Browse_Marks => Dialog := Mark_List;
       when Recent_Files => Dialog := Recent_List;
       when Clear_Recent | Reset_Marks | Forget_State => Dialog := Confirm_Action;
-      when Export_JSON | Export_MD | Export_PDF => Dialog := Export_Path;
+      when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy => Dialog := Export_Path;
       when others => raise Program_Error;
    end case;
 end Mark_Action;

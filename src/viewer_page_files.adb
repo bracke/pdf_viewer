@@ -1,0 +1,216 @@
+with Ada.Containers;
+with Ada.Numerics.Long_Elementary_Functions;
+with Ada.Streams;
+with Hostkit.Fs;
+with Imagelib.Encoding;
+with Pdflib.Contexts;
+with Pdflib.Diagnostics;
+with Pdflib.Display_Lists;
+with Pdflib.Pages;
+with Pdflib.Rendering;
+with Viewer_Copies;
+with Viewer_Sources;
+
+package body Viewer_Page_Files is
+
+   package Local renames Viewer_State;
+   use type Pdflib.Status;
+   use type Pdflib.Byte_Count;
+   use type Local.Outcome;
+   use type Ada.Streams.Stream_Element_Offset;
+
+   --  Bytes handed to the file writer at a time.
+   Part : constant := 65_536;
+
+   function Resolution (Width, Height : Long_Float) return Long_Float is
+      Area : constant Long_Float := Width * Height;
+      Full : constant Long_Float := Area * (Export_DPI / 72.0) ** 2;
+   begin
+      if not (Width > 0.0 and then Height > 0.0) or else Area > Long_Float'Last / 4.0 then
+         return 0.0;
+      elsif Full <= Long_Float (Most_Pixels) then
+         return Export_DPI;
+      end if;
+      return 72.0 * Long_Float'Floor
+        (100.0 * Ada.Numerics.Long_Elementary_Functions.Sqrt (Long_Float (Most_Pixels) / Area)) / 100.0;
+   end Resolution;
+
+   procedure Render (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean)
+   is
+      Descriptor : Pdflib.Pages.Page_Descriptor;
+      List : Pdflib.Display_Lists.Display_List;
+      Surface : Pdflib.Rendering.Surface;
+      Log : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status := Pdflib.Invalid_Argument;
+      DPI : Long_Float := 0.0;
+   begin
+      Picture := (others => <>);
+      Ok := False;
+      if Page <= Pdflib.Pages.Count (Doc) then
+         Pdflib.Pages.Get (Doc, Page, Descriptor, Log, Result);
+      end if;
+      if Result = Pdflib.Success then
+         DPI := Resolution (Descriptor.Width, Descriptor.Height);
+         if DPI = 0.0 then
+            return;
+         end if;
+         List.Build (Doc, Page, Log, Result, Image_Resolution => DPI / 72.0);
+         if Result = Pdflib.Unsupported_Feature then
+            --  As on screen: what pdflib can draw, the rest left out.
+            List.Build (Doc, Page, Log, Result, Mode => Pdflib.Display_Lists.Best_Effort,
+                        Image_Resolution => DPI / 72.0);
+         end if;
+      end if;
+      if Result in Pdflib.Success | Pdflib.Incomplete_Rendering and then List.Is_Built then
+         Pdflib.Rendering.Render (List, DPI, Surface, Log, Result);
+      else
+         return;
+      end if;
+      if Result not in Pdflib.Success | Pdflib.Incomplete_Rendering or else Surface.Is_Empty
+        or else Surface.Width * Surface.Height > Most_Pixels
+      then
+         return;
+      end if;
+      Picture.Width := Surface.Width;
+      Picture.Height := Surface.Height;
+      Picture.Pixels.Reserve_Capacity (Ada.Containers.Count_Type (Surface.Width * Surface.Height * 4));
+      for Y in 0 .. Surface.Height - 1 loop
+         for X in 0 .. Surface.Width - 1 loop
+            declare
+               P : constant Pdflib.Rendering.Pixel_Value := Surface.Pixel (X, Y);
+            begin
+               --  Opaque white background: premultiplied and straight values agree.
+               Picture.Pixels.Append (Ada.Streams.Stream_Element (P.R));
+               Picture.Pixels.Append (Ada.Streams.Stream_Element (P.G));
+               Picture.Pixels.Append (Ada.Streams.Stream_Element (P.B));
+               Picture.Pixels.Append (255);
+            end;
+         end loop;
+      end loop;
+      Ok := True;
+   end Render;
+
+   --  Run Fill into Path when Source opens as the state's file and Path passes the export checks.
+   generic
+      Extension : String;
+      with procedure Fill
+        (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
+         Put : not null access procedure (Data : String); Ok : out Boolean);
+   function Write_Checked
+     (Store : Viewer_Files.Owner; Value : Local.Snapshot; Source, Path : String; Replace : Boolean)
+      return Local.Outcome;
+
+   function Write_Checked
+     (Store : Viewer_Files.Owner; Value : Local.Snapshot; Source, Path : String; Replace : Boolean)
+      return Local.Outcome
+   is
+      Check : Local.Outcome;
+   begin
+      if Value.Encrypted then
+         return Local.Refused;
+      end if;
+      Check := Local.Target (Store, Source, Path, Extension, Replace);
+      if Check /= Local.Ready then
+         return Check;
+      end if;
+      declare
+         Input : aliased Viewer_Sources.File;
+         Library : Pdflib.Contexts.Context;
+         Doc : Pdflib.Documents.Document;
+         Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
+         Usable : Boolean := True;
+         procedure Produce (Put : not null access procedure (Data : String); Ok : out Boolean) is
+         begin
+            Fill (Doc, Input, Put, Ok);
+            Usable := Ok;
+         end Produce;
+      begin
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check);
+         if Check /= Local.Ready then
+            return Check;
+         elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Produce'Access) then
+            return Local.Ready;
+         end if;
+         return (if Usable then Local.Failed else Local.Refused);
+      end;
+   end Write_Checked;
+
+   procedure Put_Bytes (Data : Imagelib.Byte_Array; Put : not null access procedure (Data : String)) is
+      First : Ada.Streams.Stream_Element_Offset := Data'First;
+   begin
+      while First <= Data'Last loop
+         declare
+            Last : constant Ada.Streams.Stream_Element_Offset :=
+              Ada.Streams.Stream_Element_Offset'Min (Data'Last, First + Part - 1);
+            Text : String (1 .. Natural (Last - First + 1));
+         begin
+            for I in Text'Range loop
+               Text (I) := Character'Val (Data (First + Ada.Streams.Stream_Element_Offset (I - 1)));
+            end loop;
+            Put (Text);
+            First := Last + 1;
+         end;
+      end loop;
+   end Put_Bytes;
+
+   function Save_Page
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome
+   is
+      procedure Fill
+        (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
+         Put : not null access procedure (Data : String); Ok : out Boolean)
+      is
+         pragma Unreferenced (Input);
+         Picture : Imagelib.Image;
+      begin
+         Render (Doc, Page, Picture, Ok);
+         if Ok then
+            Put_Bytes (Imagelib.Encoding.To_PNG (Picture), Put);
+         end if;
+      end Fill;
+      function Write is new Write_Checked ("png", Fill);
+   begin
+      if not Permitted then
+         return Local.Refused;
+      end if;
+      return Write (Store, Value, Source, Path, Replace);
+   end Save_Page;
+
+   function Save_As
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace : Boolean) return Viewer_State.Outcome
+   is
+      procedure Fill
+        (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
+         Put : not null access procedure (Data : String); Ok : out Boolean)
+      is
+         pragma Unreferenced (Doc);
+         Length : constant Pdflib.Byte_Count := Input.Length;
+         Offset : Pdflib.Byte_Count := 0;
+      begin
+         Ok := True;
+         while Ok and then Offset < Length loop
+            declare
+               Count : constant Pdflib.Byte_Count := Pdflib.Byte_Count'Min (Part, Length - Offset);
+               Buffer : Pdflib.Byte_Array (1 .. Positive (Count));
+               Text : String (1 .. Natural (Count));
+            begin
+               Input.Read_At (Offset, Buffer, Ok);
+               for I in Text'Range loop
+                  Text (I) := Character'Val (Buffer (I));
+               end loop;
+               if Ok then
+                  Put (Text);
+               end if;
+               Offset := Offset + Count;
+            end;
+         end loop;
+         Ok := Ok and then Input.Current;
+      end Fill;
+      function Write is new Write_Checked ("pdf", Fill);
+   begin
+      return Write (Store, Value, Source, Path, Replace);
+   end Save_As;
+
+end Viewer_Page_Files;
