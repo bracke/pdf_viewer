@@ -120,6 +120,14 @@ is
    Count : Natural := 0;
    Entry_Text : Secret;
    Sidebar, Focused, Choosing, Browsing : Boolean := False;
+   --  A presentation shows one fitted page at a time without controls.
+   --  Presented_From is the view to return to; Advancing turns pages every
+   --  Settings.Advance_Seconds, next at Next_Advance.
+   Presenting, Presented_Full_Screen, Advancing : Boolean := False;
+   Presented_Layout : Mode := Single;
+   Presented_Sizing : Fit_Mode := Whole;
+   Presented_Factor : Zoom := 1.0;
+   Next_Advance : Time := Time_First;
    Palette, Entering, Zooming, Information : Boolean := False;
    Searching, Drag_Text : Boolean := False;
    Draft : VT.Request;
@@ -402,6 +410,50 @@ is
        Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
    procedure Mark_Action (Op : Command) is separate;
    procedure Handle_Dialog (E : Event) is separate;
+   procedure Start_Presentation is
+      T : View renames Tabs (Current);
+   begin
+      Presenting := True;
+      Advancing := False;
+      Presented_Layout := T.Layout;
+      Presented_Sizing := T.Sizing;
+      Presented_Factor := T.Factor;
+      T.Layout := Single;
+      T.Sizing := Whole;
+      T.X := 0.0;
+      T.Y := 0.0;
+      T.Pinned := False;
+      Focused := True;
+      Presented_Full_Screen := not Headless and then not W.Full_Screen.Is_Full_Screen (Native);
+      if Presented_Full_Screen then
+         W.Full_Screen.Enter (Native, Win.Saved);
+      end if;
+      Move_View (App, T.Id);
+      Message := To_Unbounded_String (Text ("present_hint"));
+   end Start_Presentation;
+
+   procedure Stop_Presentation is
+      T : View renames Tabs (Current);
+   begin
+      Presenting := False;
+      Advancing := False;
+      Focused := False;
+      T.Layout := Presented_Layout;
+      T.Sizing := Presented_Sizing;
+      T.Factor := Presented_Factor;
+      if T.Layout in Spread | Continuous_Spread then
+         T.Page := Spread_Start (T.Page);
+      end if;
+      T.X := 0.0;
+      T.Y := 0.0;
+      if Presented_Full_Screen and then W.Full_Screen.Is_Full_Screen (Native) then
+         W.Full_Screen.Leave (Native, Win.Saved);
+      end if;
+      Presented_Full_Screen := False;
+      Move_View (App, T.Id);
+      Message := Null_Unbounded_String;
+   end Stop_Presentation;
+
    procedure Set_Section (Value : Section) is
    begin
       Panel_Mode := Value;

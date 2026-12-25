@@ -71,6 +71,11 @@ A tab whose file changes on disk reopens at the same page after a short
 wait. Reload changed files in the command list turns this off. Dark pages
 inverts page lightness for night reading while keeping colours apart.
 
+F5 starts a presentation: one fitted page at a time, full screen and
+without controls. Click, Space, Right or Page Down turn the page, Left or
+Page Up go back, and A turns pages every advance_seconds (10 by default).
+Esc or F5 ends it and restores the previous layout.
+
 The desktop attempts an empty password first. Enter a requested password in
 the masked field and press Enter. Esc cancels the attempt. The strict and
 repair control reopens the file with the opposite recovery policy.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Added a presentation mode on F5 with optional automatic page turning.
+
 * Added continuous facing pages, which scroll spreads as rows.
 
 * Added Dark pages, which inverts page and thumbnail lightness while keeping hue.

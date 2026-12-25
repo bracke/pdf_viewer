@@ -88,6 +88,20 @@ procedure Tick is
       Win.Dirty := True;
    end New_Generation;
 
+   --  Turn the page of a presentation that advances by itself, and stop at
+   --  the last page.
+   procedure Advance_Presentation is
+   begin
+      if Presenting and then Advancing and then Clock >= Next_Advance then
+         if Tabs (Current).Page < Inspect (App, Tabs (Current).Id).Pages then
+            Execute (Next_Page);
+            Next_Advance := Clock + Seconds (Settings.Advance_Seconds);
+         else
+            Advancing := False;
+         end if;
+      end if;
+   end Advance_Presentation;
+
    procedure Refresh_Tabs is
    begin
       for I in Tabs'Range loop
@@ -251,6 +265,7 @@ begin
       Win.Dirty := True;
    end if;
    Refresh_Tabs;
+   Advance_Presentation;
    Advance_Search;
    Service_Accessibility;
    Synchronize;

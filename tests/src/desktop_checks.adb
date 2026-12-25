@@ -2,6 +2,7 @@ with Viewer_Window;
 with Ada.Strings.Unbounded;
 with Viewer_State;
 with Viewer_Files;
+with Viewer_Settings;
 with Ada.Directories;
 with AUnit.Assertions; use AUnit.Assertions;
 with Viewer_Sessions; use Viewer_Sessions;
@@ -424,6 +425,69 @@ procedure Desktop_Checks is
               "continuous facing pages" & Index'Image);
    end Facing_Check;
 
+   --  A presentation steps single fitted pages, turns them by itself and
+   --  returns to the facing layout it started from.
+   procedure Presentation_Check is
+      package F renames Viewer_Files;
+      Path : constant String := Ada.Directories.Full_Name (".") & "/present-" & F.Random_ID;
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index : Natural := 0;
+      Finished, Restored : Boolean := False;
+      procedure Inspect_Presentation
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 20_000, "bounded presentation");
+         case Index is
+            when 1 => Send.Key := K.M;
+            when 2 => Send.Key := K.Page_Down;
+            when 3 =>
+               Assert (Page = 2, "facing pages before presenting");
+               Send.Key := K.F5;
+            when 4 => Send.Key := K.Space;
+            when 5 =>
+               Assert (Page = 3, "space turns one page at a time" & Page'Image);
+               Send.Key := K.Left;
+            when 6 =>
+               Assert (Page = 2, "left turns back");
+               Send.Key := K.A;
+            when others =>
+               if Page = 3 and then not Finished then
+                  Finished := True;
+                  Send.Key := K.Escape;
+               elsif Finished and then not Restored then
+                  Assert (Page = 2, "back on the spread start" & Page'Image);
+                  Restored := True;
+                  Send.Key := K.Page_Down;
+               elsif Restored then
+                  Assert (Page = 4, "facing layout restored" & Page'Image);
+                  Send.Stop := True;
+               end if;
+         end case;
+      end Inspect_Presentation;
+   begin
+      Ada.Directories.Create_Directory (Path);
+      declare
+         Store : F.Owner;
+         Config : Viewer_Settings.Config;
+      begin
+         Config.Advance_Seconds := 1;
+         Assert (F.Acquire (Store, Path) and then Viewer_Settings.Save (Store, Config), "presentation settings");
+      end;
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Presentation'Access, Path)
+              and then Finished, "presentation" & Index'Image);
+      Ada.Directories.Delete_Tree (Path);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the private settings and propagate.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_Tree (Path);
+         end if;
+         raise;
+   end Presentation_Check;
+
    --  A document rewritten on disk reopens by itself at the same page.
    procedure Reload_Check is
       package F renames Viewer_Files;
@@ -482,4 +546,5 @@ begin
    Storage;
    Reload_Check;
    Facing_Check;
+   Presentation_Check;
 end Desktop_Checks;

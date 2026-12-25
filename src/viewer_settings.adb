@@ -97,6 +97,9 @@ package body Viewer_Settings is
       if D.Find ("dark_pages") /= No_Node then
          Value.Dark_Pages := D.As_Boolean (D.Find ("dark_pages"));
       end if;
+      if D.Find ("advance_seconds") /= No_Node then
+         Value.Advance_Seconds := Positive (D.As_Integer (D.Find ("advance_seconds")));
+      end if;
       Value.Width := Positive (D.As_Integer (D.Find ("width")));
       Value.Height := Positive (D.As_Integer (D.Find ("height")));
       Value.Theme := Guikit.Draw.Theme_Kind'Value (D.As_String (D.Find ("theme")));
@@ -160,6 +163,7 @@ package body Viewer_Settings is
       D.Set (Root, "separate_cover", D.New_Boolean (Value.Separate_Cover));
       D.Set (Root, "auto_reload", D.New_Boolean (Value.Auto_Reload));
       D.Set (Root, "dark_pages", D.New_Boolean (Value.Dark_Pages));
+      D.Set (Root, "advance_seconds", D.New_Integer (Long_Long_Integer (Value.Advance_Seconds)));
       for Item of Value.Bindings loop
          D.Append (Keys, D.New_String (Item'Image));
       end loop;

@@ -223,6 +223,12 @@ procedure Execute (Op : Command) is
             Change_Reload;
          when Toggle_Dark =>
             Change_Dark;
+         when Present =>
+            if Presenting then
+               Stop_Presentation;
+            else
+               Start_Presentation;
+            end if;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

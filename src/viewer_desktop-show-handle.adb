@@ -54,7 +54,8 @@ procedure Handle (E : Event) is
          Config.Recent_Files => Recent_Files,
          Config.Reload => Reload,
          Config.Toggle_Reload => Toggle_Reload,
-         Config.Toggle_Dark => Toggle_Dark];
+         Config.Toggle_Dark => Toggle_Dark,
+         Config.Present => Present];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -407,7 +408,7 @@ procedure Handle (E : Event) is
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
-      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus)];
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present)];
 
    procedure Apply_Key (Map : Key_Map) is
    begin
@@ -430,6 +431,28 @@ procedure Handle (E : Event) is
          when others => Apply_Key (Primary_Keys);
       end case;
    end Primary_Input;
+
+   --  Presentations step pages with clicks and the usual keys, can turn
+   --  pages by themselves with A, and end with Esc or F5.
+   procedure Presentation_Input is
+   begin
+      if Key in K.Escape | K.F5 then
+         Stop_Presentation;
+      elsif E.Click or else Key in K.Space | K.Right | K.Down | K.Page_Down | K.Enter then
+         Execute (Next_Page);
+      elsif Key in K.Left | K.Up | K.Page_Up | K.Backspace then
+         Execute (Previous_Page);
+      elsif Key in K.Home | K.Key_End then
+         Jump (if Key = K.Home then 1 else Info.Pages);
+      elsif Key = K.A then
+         Advancing := not Advancing;
+         Message := To_Unbounded_String
+           (Text ("auto_advance") & "  " & Text (if Advancing then "on_state" else "off_state"));
+      else
+         return;
+      end if;
+      Next_Advance := Clock + Seconds (Settings.Advance_Seconds);
+   end Presentation_Input;
 
    procedure Pan is
    begin
@@ -543,6 +566,8 @@ begin
       Search_Input;
    elsif Entering then
       Number_Input;
+   elsif Presenting then
+      Presentation_Input;
    else
       Page_Input;
    end if;
