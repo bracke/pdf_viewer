@@ -58,7 +58,8 @@ procedure Handle (E : Event) is
          Config.Present => Present,
          Config.Measure => Measure,
          Config.Magnify => Magnify,
-         Config.Read_Aloud => Read_Aloud];
+         Config.Read_Aloud => Read_Aloud,
+         Config.Copy_Region => Copy_Region];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -497,10 +498,32 @@ procedure Handle (E : Event) is
       return True;
    end Measure_Click;
 
+   --  The first click of a copy marks one corner, the second the other.
+   --  @return True when the click was a corner.
+   function Snap_Click return Boolean is
+   begin
+      if not Snapping or else Info.Pages = 0 or else not On_Canvas then
+         return False;
+      elsif Snap_Points = 0 then
+         Snap_X := Page_X;
+         Snap_Y := Y;
+         Snap_Points := 1;
+         Message := To_Unbounded_String (Text ("copy_region_next"));
+      else
+         Snap_Region := (Integer'Min (Snap_X, Page_X), Integer'Min (Snap_Y, Y),
+                         Natural'Min (Viewer_Snapshots.Most_Side, Natural'Max (1, abs (Page_X - Snap_X))),
+                         Natural'Min (Viewer_Snapshots.Most_Side, Natural'Max (1, abs (Y - Snap_Y))));
+         Snap_Points := 2;
+         Snapping := False;
+         Message := To_Unbounded_String (Text ("copy_region_busy"));
+      end if;
+      return True;
+   end Snap_Click;
+
    procedure Click is
    begin
       Drag_Text := False;
-      if Measure_Click or else Source_Click then
+      if Snap_Click or else Measure_Click or else Source_Click then
          return;
       end if;
       Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
@@ -526,7 +549,7 @@ procedure Handle (E : Event) is
       (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
       (K.O, Choose), (K.W, Close_Tab), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
-      (K.M, Measure)];
+      (K.M, Measure), (K.K, Copy_Region)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
@@ -591,6 +614,23 @@ procedure Handle (E : Event) is
       Move_View (App, Tab.Id);
    end Pan;
 
+   --  Esc ends the innermost thing going on: a tool, focus mode, full
+   --  screen, and then the viewer.
+   procedure Leave is
+   begin
+      if Snapping then
+         Execute (Copy_Region);
+      elsif Measuring then
+         Execute (Measure);
+      elsif Focused then
+         Execute (Focus);
+      elsif not Headless and then W.Full_Screen.Is_Full_Screen (Native) then
+         Execute (Full_Screen);
+      else
+         Execute (Quit);
+      end if;
+   end Leave;
+
    procedure Reader_Input is
    begin
       if E.Click then
@@ -603,16 +643,7 @@ procedure Handle (E : Event) is
          case Key is
             when K.Home | K.Key_End =>
                Jump (if Key = K.Home then 1 else Info.Pages);
-            when K.Escape =>
-               if Measuring then
-                  Execute (Measure);
-               elsif Focused then
-                  Execute (Focus);
-               elsif not Headless and then W.Full_Screen.Is_Full_Screen (Native) then
-                  Execute (Full_Screen);
-               else
-                  Execute (Quit);
-               end if;
+            when K.Escape => Leave;
             when others => Apply_Key (Reader_Keys);
          end case;
       end if;

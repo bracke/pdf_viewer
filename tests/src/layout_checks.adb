@@ -1,8 +1,11 @@
+with Ada.Streams;
 with Interfaces;
 with Viewer_Highlights;
 with Viewer_Measure;
 with Viewer_Magnifier;
 with Viewer_Speech;
+with Viewer_Snapshots;
+with Imagelib;
 with Hostkit;
 with Hostkit.Host;
 with Ada.Strings.Unbounded;
@@ -185,6 +188,47 @@ procedure Layout_Checks is
 
    --  The speech command for each system keeps the text one argument and
    --  within the system's limit.
+   --  A copied region takes the frame's pixels, scaled and blended over
+   --  white, and the clipboard program suits the session.
+   procedure Check_Snapshot is
+      use Guikit.Draw;
+      use Ada.Strings.Unbounded;
+      use type Ada.Streams.Stream_Element;
+      Pixels : Guikit.Shared_Bytes.Byte_Vectors.Vector;
+      Images : Image_Quad_Vectors.Vector;
+      Picture : Imagelib.Image;
+      Program : Unbounded_String;
+      Arguments : Hostkit.String_Vectors.Vector;
+      From_Input : Boolean;
+      function At_Pixel (X, Y, Channel : Natural) return Ada.Streams.Stream_Element is
+        (Picture.Pixels.Element ((Y * Picture.Width + X) * 4 + Channel));
+   begin
+      --  A red pixel and a half-transparent blue one, stretched to 4 x 2.
+      Pixels.Append (255);
+      Pixels.Append (0, 2);
+      Pixels.Append (255);
+      Pixels.Append (0, 2);
+      Pixels.Append (255);
+      Pixels.Append (128);
+      Images.Append (Image_Quad'(Guikit.Shared_Bytes.To_Shared (Pixels), 2, 1, (10, 10, 4, 2), (0, 0, 100, 100)));
+      Picture := Viewer_Snapshots.Compose (Images, (9, 10, 6, 2));
+      Assert (Picture.Width = 6 and then Picture.Height = 2, "region size");
+      Assert (At_Pixel (0, 0, 0) = 255 and then At_Pixel (0, 0, 2) = 255, "white outside the images");
+      Assert (At_Pixel (1, 1, 0) = 255 and then At_Pixel (1, 1, 1) = 0, "scaled red");
+      Assert (At_Pixel (4, 0, 0) in 126 .. 128 and then At_Pixel (4, 0, 2) = 255 and then At_Pixel (4, 0, 3) = 255,
+              "blue blended over white, opaque");
+      Assert (Viewer_Snapshots.Command (Hostkit.Host.Linux, True, True, "/p.png", Program, Arguments, From_Input)
+              and then Program = "wl-copy" and then From_Input and then Arguments.Last_Index = 2, "Wayland");
+      Assert (Viewer_Snapshots.Command (Hostkit.Host.Linux, False, True, "/p.png", Program, Arguments, From_Input)
+              and then Program = "xclip" and then not From_Input and then Arguments (6) = "/p.png", "X11");
+      Assert (Viewer_Snapshots.Command (Hostkit.Host.MacOS, False, False, "/p'.png", Program, Arguments, From_Input)
+              and then Arguments (Arguments.Last_Index) = "/p'.png", "macOS path as an argument");
+      Assert (not Viewer_Snapshots.Command (Hostkit.Host.Linux, False, False, "/p.png", Program, Arguments,
+                                            From_Input)
+              and then not Viewer_Snapshots.Command (Hostkit.Host.Windows, False, False, "/p.png", Program,
+                                                     Arguments, From_Input), "no clipboard program");
+   end Check_Snapshot;
+
    procedure Check_Speech is
       use Ada.Strings.Unbounded;
       Program : Unbounded_String;
@@ -323,6 +367,7 @@ begin
    Check_Measure;
    Check_Magnifier;
    Check_Speech;
+   Check_Snapshot;
    Check_Ink;
    Check_Transforms;
 

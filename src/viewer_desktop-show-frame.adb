@@ -614,6 +614,10 @@ begin
       Sidebar_Pane;
    end if;
    Content;
+   if Snap_Points = 2 then
+      Snap_Points := 0;
+      Viewer_Snapshots.Start (Viewer_Snapshots.Compose (Images, Snap_Region), Deliver => not Headless);
+   end if;
    if Win.Track and then Has_Page then
       Viewer_Magnifier.Draw (Images, 1, Integer (Long_Float (Win.X) * Scale), Integer (Long_Float (Win.Y) * Scale),
                              Positive (240.0 * Scale), Clip, Natural (2.0 * Scale));

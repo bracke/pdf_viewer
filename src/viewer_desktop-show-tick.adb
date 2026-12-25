@@ -174,6 +174,18 @@ procedure Tick is
       end if;
    end Advance_Speech;
 
+   --  Say how the last copied region went.
+   procedure Report_Copy is
+   begin
+      case Viewer_Snapshots.Poll is
+         when Viewer_Snapshots.Copied => Message := To_Unbounded_String (Text ("copy_region_done"));
+         when Viewer_Snapshots.Failed => Message := To_Unbounded_String (Text ("copy_region_failed"));
+         when Viewer_Snapshots.Unsupported => Message := To_Unbounded_String (Text ("copy_region_unsupported"));
+         when Viewer_Snapshots.Idle | Viewer_Snapshots.Busy => return;
+      end case;
+      Win.Dirty := True;
+   end Report_Copy;
+
    procedure Refresh_Tabs is
    begin
       for I in Tabs'Range loop
@@ -340,6 +352,7 @@ begin
    Advance_Presentation;
    Advance_Forward;
    Advance_Speech;
+   Report_Copy;
    Advance_Search;
    Service_Accessibility;
    Synchronize;

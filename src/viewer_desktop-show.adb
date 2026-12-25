@@ -145,6 +145,12 @@ is
    --  Reading aloud speaks each page once its text is in, Spoken_Sent
    --  being the page last spoken.
    Reading_Aloud : Boolean := False;
+   --  Copying a region takes two clicks: Snap_Points of them so far, the
+   --  first at Snap_X, Snap_Y. With two, the next frame copies Snap_Region.
+   Snapping : Boolean := False;
+   Snap_Points : Natural := 0;
+   Snap_X, Snap_Y : Integer := 0;
+   Snap_Region : Image_Rectangle;
    Spoken_Sent : Natural := 0;
    Palette, Entering, Zooming, Information : Boolean := False;
    Searching, Drag_Text : Boolean := False;
@@ -203,6 +209,7 @@ is
    function Document_Enabled (Op : Command) return Boolean is
      (case Op is
          when Mark_Text => Can_Edit and then not Tabs (Current).Reader.Selection.Boxes.Is_Empty,
+         when Copy_Region => Allowed (App, Tabs (Current).Id, Copy_Text),
          when Copy_Selection => Allowed (App, Tabs (Current).Id, Copy_Text)
            and then Length (Tabs (Current).Reader.Selection.Content) > 0,
          when Next_Match | Previous_Match => not Tabs (Current).Reader.Hits.Is_Empty,

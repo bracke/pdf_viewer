@@ -536,6 +536,46 @@ procedure Desktop_Checks is
          raise;
    end SyncTeX_Check;
 
+   --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
+   procedure Snapshot_Check is
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
+      Index, Stage : Natural := 0;
+      procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
+      begin
+         Tree := Nodes;
+      end Capture;
+      function Shows (Value : String) return Boolean is
+        (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+      procedure Inspect_Copy
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Page, Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 2_000, "bounded copy" & Stage'Image);
+         Stage := Stage + (if Stage in 0 .. 4 then 1 else 0);
+         case Stage is
+            when 1 =>
+               Send.Key := K.K;
+               Send.Primary := True;
+            when 2 => Send := (Pointer => Viewer_Desktop.Down, X => 500, Y => 300, others => <>);
+            when 3 => Send := (Pointer => Viewer_Desktop.Up, X => 500, Y => 300, others => <>);
+            when 4 => Send := (Pointer => Viewer_Desktop.Down, X => 640, Y => 420, others => <>);
+            when 5 =>
+               if Shows (Text ("copy_region_done")) then
+                  Stage := 6;
+                  Send.Stop := True;
+               end if;
+            when others => null;
+         end case;
+      end Inspect_Copy;
+   begin
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Copy'Access,
+                                   Observe_Tree => Capture'Access) and then Stage = 6, "copied region" & Stage'Image);
+   end Snapshot_Check;
+
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -736,4 +776,5 @@ begin
    Magnifier_Check;
    SyncTeX_Check;
    Speech_Check;
+   Snapshot_Check;
 end Desktop_Checks;

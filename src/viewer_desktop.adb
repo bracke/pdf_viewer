@@ -40,6 +40,7 @@ with Viewer_Images;
 with Viewer_Measure;
 with Viewer_Magnifier;
 with Viewer_Speech;
+with Viewer_Snapshots;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
@@ -184,7 +185,8 @@ package body Viewer_Desktop is
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
-      Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Quit);
+      Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Copy_Region,
+      Quit);
    type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
    type Location is record
       Page : Positive := 1;
