@@ -59,12 +59,17 @@ For names beginning with a dash, use a relative path starting with `./`.
 Run `bin/pdf_viewer tests/fixtures/basic.pdf` to open a sample. Additional paths
 open in separate tabs. Use Ctrl+Tab to cycle them and Ctrl+W to close a tab.
 Page Up and Page Down navigate. Ctrl+plus and Ctrl+minus zoom, Ctrl+0 fits
-the page, Ctrl+R rotates, and M cycles single, spread and continuous modes.
+the page, Ctrl+R rotates, and M cycles single, spread, continuous and
+continuous facing modes.
 Ctrl+Shift+0 sets 100% (96 logical pixels per inch). Click the percentage
 or press Ctrl+Z to enter 10 through 800. Up and Down step through presets.
 Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar. F6 toggles focus mode and F11 toggles
 fullscreen. Esc dismisses the active prompt, exits a focused or fullscreen
 view, or quits. Use Ctrl+Q to quit immediately.
+
+A tab whose file changes on disk reopens at the same page after a short
+wait. Reload changed files in the command list turns this off. Dark pages
+inverts page lightness for night reading while keeping colours apart.
 
 The desktop attempts an empty password first. Enter a requested password in
 the masked field and press Enter. Esc cancels the attempt. The strict and

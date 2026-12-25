@@ -90,7 +90,7 @@ package Viewer_Settings is
       Width : Positive range 320 .. 16384 := 1024;
       Height : Positive range 240 .. 16384 := 768;
       Theme : Guikit.Draw.Theme_Kind := Guikit.Draw.Theme_Dark;
-      Mode : Natural range 0 .. 2 := 0;
+      Mode : Natural range 0 .. 3 := 0;
       Locale : Language := Automatic;
       Separate_Cover : Boolean := True;
       Auto_Reload : Boolean := True;

@@ -163,7 +163,7 @@ package body Viewer_Desktop is
       Enqueue (Object, (DX => Integer (Float (X) * 64.0), DY => Integer (Float (Y) * 64.0), others => <>));
    end Mouse_Scrolled;
 
-   type Mode is (Single, Spread, Continuous);
+   type Mode is (Single, Spread, Continuous, Continuous_Spread);
    type Fit_Mode is (Whole, Across, Free);
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,

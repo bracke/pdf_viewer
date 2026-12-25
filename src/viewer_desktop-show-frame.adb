@@ -151,92 +151,168 @@ function Frame return GPU.Submission_Batch is
    procedure Draw_Info is separate;
    procedure Draw_Dialog is separate;
    procedure Canvas is
-      Page, Second : Pages.Page_Descriptor;
-      P, Q : Placement;
-      Pair : constant Boolean := Tab.Layout = Spread and then Paired (Tab.Page) and then Tab.Page < Info.Pages;
-      Span : constant Positive := Integer'Max (1, (CW - 32) / (if Pair then 2 else 1));
-      function Fitted (Value : Pages.Page_Descriptor) return Zoom is
-        (Fit (Value, Tab.Turn, Integer'Max (1, Integer (Long_Float (Span) / Scale)),
-              Integer'Max (1, Integer (Long_Float (CH - 24) / Scale)), Tab.Sizing = Across));
-      X, Y : Long_Float;
-      function Page_Changed return Boolean is
-      begin
-         if Tab.Layout = Continuous then
-            if Tab.Y < -Long_Float (P.Height) - 12.0 and then Tab.Page < Info.Pages then
-               Tab.Page := Tab.Page + 1;
-               Tab.Y := Tab.Y + Long_Float (P.Height) + 12.0;
-               Move_View (App, Tab.Id);
-               Waiting := True;
-               return True;
-            elsif Tab.Y > 0.0 and then Tab.Page > 1 then
-               if Describe_Page (Tab.Page - 1, Second) then
-                  Place (Second, Tab.Factor, Scale, Tab.Turn, Q, Status);
-                  if Status = Success then
-                     Tab.Y := Tab.Y - Long_Float (Q.Height) - 12.0;
-                     Tab.Page := Tab.Page - 1;
-                     Move_View (App, Tab.Id);
-                     Waiting := True;
-                  end if;
-               end if;
-               return True;
-            end if;
-         end if;
-         return False;
-      end Page_Changed;
+      Facing : constant Boolean := Tab.Layout in Spread | Continuous_Spread;
+      Scrolling : constant Boolean := Tab.Layout in Continuous | Continuous_Spread;
 
-      procedure Draw_Adjacent is
-      begin
-         if Pair then
-            Place (Second, Tab.Factor, Scale, Tab.Turn, Q, Status);
-            if Status = Success then
+      --  First page of the row after the one starting at Start.
+      function Next_Row (Start : Positive) return Positive is
+        (Start + (if Facing and then Paired (Start) then 2 else 1));
+
+      --  Whether the row starting at Start shows two pages.
+      function Pair_At (Start : Positive) return Boolean is
+        (Facing and then Paired (Start) and then Start < Info.Pages);
+
+      procedure Lay_Out is
+         Page, Second : Pages.Page_Descriptor;
+         P, Q : Placement;
+         Pair : constant Boolean := Pair_At (Tab.Page);
+         Span : constant Positive :=
+           Integer'Max (1, (CW - 32) / (if Pair or else Tab.Layout = Continuous_Spread then 2 else 1));
+         Row_Height : Natural := 0;
+         X, Y : Long_Float;
+         function Fitted (Value : Pages.Page_Descriptor) return Zoom is
+           (Fit (Value, Tab.Turn, Integer'Max (1, Integer (Long_Float (Span) / Scale)),
+                 Integer'Max (1, Integer (Long_Float (CH - 24) / Scale)), Tab.Sizing = Across));
+
+         --  Where a row of pages Total pixels wide starts: centred in the
+         --  canvas for continuous facing pages, else as the first page.
+         function Row_Left (Total : Natural) return Long_Float is
+           (Long_Float (Left_Edge + 8 + Integer'Max
+              (0, ((if Tab.Layout = Continuous_Spread then CW - 16 else Span) - Total) / 2)));
+
+         --  Place the pages of the row starting at Start side by side, and
+         --  draw them at Row_Y when Draw is set. Size is the row's height.
+         --  False while one of its pages is not described yet.
+         function Place_Row (Start : Positive; Row_Y : Long_Float; Draw : Boolean; Size : out Natural)
+           return Boolean
+         is
+            Items : array (Start .. Natural'Min (Info.Pages, Next_Row (Start) - 1)) of Placement;
+            D : Pages.Page_Descriptor;
+            Total : Natural := 0;
+            Left : Long_Float;
+         begin
+            Size := 0;
+            for I in Items'Range loop
+               if not Describe_Page (I, D) then
+                  return False;
+               end if;
+               Place (D, Tab.Factor, Scale, Tab.Turn, Items (I), Status);
+               if Status /= Success then
+                  return False;
+               end if;
+               Total := Total + Items (I).Width + (if I > Start then 12 else 0);
+               Size := Natural'Max (Size, Items (I).Height);
+            end loop;
+            if Draw then
+               Left := Row_Left (Total) + Tab.X;
+               for I in Items'Range loop
+                  Items (I).Origin := (Left, Row_Y);
+                  Draw_Page (Items (I), I);
+                  Left := Left + Long_Float (Items (I).Width) + 12.0;
+               end loop;
+            end if;
+            return True;
+         end Place_Row;
+
+         --  Scroll to the next or previous row once the current one leaves
+         --  the canvas.
+         function Page_Changed return Boolean is
+            Previous : Positive;
+            Size : Natural;
+         begin
+            if not Scrolling then
+               return False;
+            elsif Tab.Y < -Long_Float (Row_Height) - 12.0 and then Next_Row (Tab.Page) <= Info.Pages then
+               Tab.Page := Next_Row (Tab.Page);
+               Tab.Y := Tab.Y + Long_Float (Row_Height) + 12.0;
+            elsif Tab.Y > 0.0 and then Tab.Page > 1 then
+               Previous := (if Facing then Spread_Start (Tab.Page - 1) else Tab.Page - 1);
+               if not Place_Row (Previous, 0.0, False, Size) then
+                  return True;
+               end if;
+               Tab.Y := Tab.Y - Long_Float (Size) - 12.0;
+               Tab.Page := Previous;
+            else
+               return False;
+            end if;
+            Move_View (App, Tab.Id);
+            Waiting := True;
+            return True;
+         end Page_Changed;
+
+         procedure Draw_Adjacent is
+            Start : Positive := Next_Row (Tab.Page);
+            Size : Natural;
+         begin
+            if Pair then
                Q.Origin := (P.Origin.X + Long_Float (P.Width) + 12.0, P.Origin.Y);
                Draw_Page (Q, Tab.Page + 1);
             end if;
-         elsif Tab.Layout = Continuous then
-            Y := P.Origin.Y + Long_Float (P.Height) + 12.0;
-            for I in Tab.Page + 1 .. Natural'Min (Info.Pages, Tab.Page + 40) loop
-               exit when Y >= Long_Float (Top + CH) or else not Describe_Page (I, Second);
+            if Scrolling then
+               Y := P.Origin.Y + Long_Float (Row_Height) + 12.0;
+               for Ignored in 1 .. 40 loop
+                  exit when Start > Info.Pages or else Y >= Long_Float (Top + CH)
+                    or else not Place_Row (Start, Y, True, Size);
+                  Y := Y + Long_Float (Size) + 12.0;
+                  Start := Next_Row (Start);
+               end loop;
+            end if;
+         end Draw_Adjacent;
+
+         --  Size the current row to the canvas when fitting and place its
+         --  pages. False when there is no room for them.
+         function Fit_And_Place return Boolean is
+         begin
+            if Tab.Sizing /= Free then
+               Tab.Factor := Fitted (Page);
+               if Pair then
+                  Tab.Factor := Zoom'Min (Tab.Factor, Fitted (Second));
+               end if;
+            end if;
+            Place (Page, Tab.Factor, Scale, Tab.Turn, P, Status);
+            if Status = Success and then Pair then
                Place (Second, Tab.Factor, Scale, Tab.Turn, Q, Status);
-               exit when Status /= Success;
-               Q.Origin := (Long_Float (Left_Edge + 8 + Integer'Max (0, (Span - Q.Width) / 2)) + Tab.X, Y);
-               Draw_Page (Q, I);
-               Y := Y + Long_Float (Q.Height) + 12.0;
-            end loop;
+            end if;
+            if Status /= Success then
+               Message := To_Unbounded_String (Text ("limit"));
+               return False;
+            end if;
+            Row_Height := Natural'Max (P.Height, (if Pair then Q.Height else 0));
+            X := Row_Left (if Pair and then Tab.Layout = Continuous_Spread then P.Width + 12 + Q.Width else P.Width);
+            Y := Long_Float (Top + 8 + (if Scrolling then 0 else Integer'Max (0, (CH - P.Height - 16) / 2)));
+            return True;
+         end Fit_And_Place;
+
+      begin
+         if not Describe_Page (Tab.Page, Page) or else (Pair and then not Describe_Page (Tab.Page + 1, Second))
+           or else not Fit_And_Place
+         then
+            return;
          end if;
-      end Draw_Adjacent;
+         if Tab.Pinned then
+            Anchor (P, Tab.Anchor_Point, Tab.Target);
+            Tab.X := P.Origin.X - X;
+            Tab.Y := P.Origin.Y - Y;
+            Tab.Pinned := False;
+         end if;
+         if Page_Changed then
+            return;
+         end if;
+         Tab.X := Long_Float'Max (-Long_Float (P.Width) + 1.0, Long_Float'Min (Tab.X, Long_Float (CW - 1)));
+         Tab.Y := Long_Float'Max (-Long_Float (Row_Height) - 12.0, Long_Float'Min (Tab.Y, Long_Float (CH - 1)));
+         P.Origin := (X + Tab.X, Y + Tab.Y);
+         Tab.Mapping := P;
+         Draw_Page (P, Tab.Page);
+         Draw_Adjacent;
+      end Lay_Out;
 
    begin
-      if not Describe_Page (Tab.Page, Page) or else (Pair and then not Describe_Page (Tab.Page + 1, Second)) then
-         return;
+      --  Continuous facing pages scroll by rows, which start where spreads do.
+      if Tab.Layout = Continuous_Spread and then Tab.Page /= Spread_Start (Tab.Page) then
+         Tab.Page := Spread_Start (Tab.Page);
+         Move_View (App, Tab.Id);
       end if;
-      if Tab.Sizing /= Free then
-         Tab.Factor := Fitted (Page);
-         if Pair then
-            Tab.Factor := Zoom'Min (Tab.Factor, Fitted (Second));
-         end if;
-      end if;
-      Place (Page, Tab.Factor, Scale, Tab.Turn, P, Status);
-      if Status /= Success then
-         Message := To_Unbounded_String (Text ("limit"));
-         return;
-      end if;
-      X := Long_Float (Left_Edge + 8 + Integer'Max (0, (Span - P.Width) / 2));
-      Y := Long_Float (Top + 8 + (if Tab.Layout = Continuous then 0 else Integer'Max (0, (CH - P.Height - 16) / 2)));
-      if Tab.Pinned then
-         Anchor (P, Tab.Anchor_Point, Tab.Target);
-         Tab.X := P.Origin.X - X;
-         Tab.Y := P.Origin.Y - Y;
-         Tab.Pinned := False;
-      end if;
-      if Page_Changed then
-         return;
-      end if;
-      Tab.X := Long_Float'Max (-Long_Float (P.Width) + 1.0, Long_Float'Min (Tab.X, Long_Float (CW - 1)));
-      Tab.Y := Long_Float'Max (-Long_Float (P.Height) - 12.0, Long_Float'Min (Tab.Y, Long_Float (CH - 1)));
-      P.Origin := (X + Tab.X, Y + Tab.Y);
-      Tab.Mapping := P;
-      Draw_Page (P, Tab.Page);
-      Draw_Adjacent;
+      Lay_Out;
    end Canvas;
    procedure Toolbar is
    begin
@@ -261,7 +337,8 @@ function Frame return GPU.Submission_Batch is
       Add_Button (Rotate_Left, "-90", 46);
       Add_Button (Rotate_Right, "+90", 46);
       Add_Button (Switch_Mode, Text (case Tab.Layout is
-                    when Single => "single", when Spread => "spread", when Continuous => "continuous"), 114);
+                    when Single => "single", when Spread => "spread", when Continuous => "continuous",
+                    when Continuous_Spread => "continuous_spread"), 114);
       Add_Button (Toggle_Sidebar, Text ("sidebar"), 85);
       Add_Button (Focus, "F6", 42);
       Add_Button (Full_Screen, "F11", 48);

@@ -21,7 +21,7 @@ procedure Execute (Op : Command) is
       Settings.Separate_Cover := not Settings.Separate_Cover;
       Settings_Dirty := Can_Write and then Settings.Writable;
       for T of Tabs loop
-         if T.Id /= 0 and then T.Layout = Spread then
+         if T.Id /= 0 and then T.Layout in Spread | Continuous_Spread then
             T.Page := Spread_Start (T.Page);
             T.X := 0.0;
             T.Y := 0.0;
@@ -120,14 +120,15 @@ procedure Execute (Op : Command) is
       Tab.Future.Count := 0;
       if Op = Next_Page then
          declare
-            Step : constant Positive := (if Tab.Layout = Spread and then Paired (Tab.Page) then 2 else 1);
+            Step : constant Positive :=
+              (if Tab.Layout in Spread | Continuous_Spread and then Paired (Tab.Page) then 2 else 1);
          begin
             if Tab.Page + Step <= Info.Pages then
                Tab.Page := Tab.Page + Step;
             end if;
          end;
       else
-         Tab.Page := Integer'Max (1, Tab.Page - (if Tab.Layout = Spread then 2 else 1));
+         Tab.Page := Integer'Max (1, Tab.Page - (if Tab.Layout in Spread | Continuous_Spread then 2 else 1));
       end if;
       Tab.Warnings := Diagnostics.No_Flags;
       Tab.X := 0.0;
@@ -156,8 +157,8 @@ procedure Execute (Op : Command) is
    procedure Fit_Or_Switch is
    begin
       if Op = Switch_Mode then
-         Tab.Layout := (if Tab.Layout = Continuous then Single else Mode'Succ (Tab.Layout));
-         if Tab.Layout = Spread then
+         Tab.Layout := (if Tab.Layout = Mode'Last then Single else Mode'Succ (Tab.Layout));
+         if Tab.Layout in Spread | Continuous_Spread then
             Tab.Page := Spread_Start (Tab.Page);
          end if;
       end if;

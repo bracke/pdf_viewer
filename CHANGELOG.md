@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Added continuous facing pages, which scroll spreads as rows.
+
 * Added Dark pages, which inverts page and thumbnail lightness while keeping hue.
 
 * Reopen a document automatically at the same page when its file changes on

@@ -2,7 +2,8 @@
 
 The Hostkit configuration directory contains a pdf_viewer directory.
 writer.lock serializes writers without blocking another reader. settings.toml
-contains width, height, theme, locale, layout mode, the separate_cover flag,
+contains width, height, theme, locale, layout mode, the separate_cover,
+auto_reload and dark_pages flags,
 nine primary-modifier digit shortcuts, 26 Alt letter shortcuts and at most twenty recent paths. The parser accepts at most
 512 KiB and four nesting levels. Older nine-slot settings load with the
 Alt slots unassigned and a separate cover by default. Removing one recent
@@ -13,7 +14,7 @@ source bytes followed by .json. The document stores schema, fingerprint,
 revision, pages, repair, rebuilt, encrypted and basis. The basis string is
 pdflib-canonical-v1. Incompatible state is left untouched. Page numbers
 are one-based. Positions use canonical x and y, logical zoom, clockwise
-rotation in degrees, mode (single, spread, continuous) and fit (whole,
+rotation in degrees, mode (single, spread, continuous, continuous facing) and fit (whole,
 width, free), with mode and fit numbered from zero.
 
 Each mark has a random hexadecimal id, UTC creation and modification times,

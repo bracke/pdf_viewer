@@ -539,3 +539,6 @@ da.reloaded = Genindlæst efter at filen blev ændret.
 en.toggle_dark = Dark pages
 de.toggle_dark = Dunkle Seiten
 da.toggle_dark = Mørke sider
+en.continuous_spread = Continuous facing
+de.continuous_spread = Fortlaufend doppelseitig
+da.continuous_spread = Fortløbende opslag

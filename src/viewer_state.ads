@@ -49,7 +49,8 @@ package Viewer_State is
       Anchor : Pdflib.Geometry.Point := (0.0, 0.0);
       Factor : Viewer_Layout.Zoom := 1.0;
       Turn : Viewer_Layout.Rotation := 0;
-      Mode, Fit : Natural range 0 .. 2 := 0;
+      Mode : Natural range 0 .. 3 := 0;
+      Fit : Natural range 0 .. 2 := 0;
    end record;
    --  Shared digest state with revision acknowledgements.
    --  @field Digest Source fingerprint.

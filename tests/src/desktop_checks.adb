@@ -383,6 +383,47 @@ procedure Desktop_Checks is
          when others => raise Program_Error;
       end case;
    end Observe;
+   --  Continuous facing pages show spreads as rows that scroll into each other.
+   procedure Facing_Check is
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Index : Natural := 0;
+      Scrolled : Boolean := False;
+      procedure Inspect_Facing
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Ink);
+      begin
+         Index := Index + 1;
+         case Index is
+            when 1 .. 3 => Send.Key := K.M;
+            when 4 =>
+               Assert (Page = 1 and then Quads > 0, "cover row");
+               Send.Key := K.Page_Down;
+            when 5 =>
+               Assert (Page = 2 and then Quads >= 2, "facing row");
+               Send.Key := K.G;
+               Send.Primary := True;
+            when 6 => Send.Character_Input := '3';
+            when 7 => Send.Key := K.Enter;
+            when 8 =>
+               Assert (Page = 2, "a jump lands on the row start" & Page'Image);
+               Send.Key := K.Down;
+            when 9 .. 400 =>
+               if Page = 4 then
+                  Scrolled := True;
+                  Send.Stop := True;
+               else
+                  Send.Key := K.Down;
+               end if;
+            when others => raise Program_Error;
+         end case;
+      end Inspect_Facing;
+   begin
+      Inputs.Append (Root & "tests/fixtures/mixed.pdf");
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Facing'Access) and then Scrolled,
+              "continuous facing pages" & Index'Image);
+   end Facing_Check;
+
    --  A document rewritten on disk reopens by itself at the same page.
    procedure Reload_Check is
       package F renames Viewer_Files;
@@ -440,4 +481,5 @@ begin
            "reader inspection" & Step'Image);
    Storage;
    Reload_Check;
+   Facing_Check;
 end Desktop_Checks;
