@@ -80,17 +80,40 @@ procedure Limit_Checks is
       Data := F.Read (Dir & "/settings.toml");
       Assert (Length (Data) > 1, "recovered file");
    end Check_Preferences;
+   procedure Check_Charges is
+   begin
+      for Edge in Viewer_Limits.Edge_Size loop
+         declare
+            Amount : constant Viewer_Limits.Charge := Viewer_Limits.Preview (Edge);
+            Used : constant Viewer_Limits.Charge := Viewer_Limits.Capacity - Amount;
+         begin
+            Assert (Viewer_Limits.Fits (Used, Amount) and then not Viewer_Limits.Fits (Used + 1, Amount)
+                    and then Viewer_Limits.Release (Viewer_Limits.Reserve (Used, Amount), Amount) = Used, "bound");
+         end;
+      end loop;
+   end Check_Charges;
+   procedure Check_Chooser is
+   begin
+      Viewer_Chooser.Browse (Folder, Dir & "/absent");
+      Assert (Folder.Failed, "bad directory");
+      Assert (F.Write (Dir & "/view.PDF", "x"), "case fixture");
+      Viewer_Chooser.Browse (Folder, Dir);
+      Assert (Folder.Names.Contains ("view.PDF")
+              and then Viewer_Chooser.Resolve (Folder, "view.PDF") = Dir & "/view.PDF"
+              and then Viewer_Chooser.Resolve (Folder, "") = ""
+              and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
+      --  A root has no parent: Ada.Directories raises Use_Error for one.
+      Assert (Viewer_Chooser.Is_Root ("/") and then Viewer_Chooser.Is_Root ("\\server\share\")
+              and then Viewer_Chooser.Is_Root ("\\server\share") and then not Viewer_Chooser.Is_Root (Dir)
+              and then not Viewer_Chooser.Is_Root ("\\server\share\dir"), "roots");
+      Folder.Folder := To_Unbounded_String ("/");
+      Assert (Viewer_Chooser.Resolve (Folder, "../") = "/", "root has no parent");
+      Viewer_Chooser.Browse (Folder, "/");
+      Assert (not Folder.Names.Contains ("../"), "no parent entry at the root");
+   end Check_Chooser;
 
 begin
-   for Edge in Viewer_Limits.Edge_Size loop
-      declare
-         Amount : constant Viewer_Limits.Charge := Viewer_Limits.Preview (Edge);
-         Used : constant Viewer_Limits.Charge := Viewer_Limits.Capacity - Amount;
-      begin
-         Assert (Viewer_Limits.Fits (Used, Amount) and then not Viewer_Limits.Fits (Used + 1, Amount)
-                 and then Viewer_Limits.Release (Viewer_Limits.Reserve (Used, Amount), Amount) = Used, "bound");
-      end;
-   end loop;
+   Check_Charges;
    Set (Input, UTF.Encode ([Char (255), Char (16#0800#), Char (16#D7FF#), Char (16#10000#), Char (16#10FFFF#)]), Ok);
    Assert (Ok and then Length (Input) = 5, "Unicode password");
    for I in reverse 0 .. 4 loop
@@ -143,22 +166,7 @@ begin
    File.Acquire (Root & "tests/fixtures/absent.pdf", Result);
    Assert (Result /= Success, "absent source");
    Check_Preferences;
-   Viewer_Chooser.Browse (Folder, Dir & "/absent");
-   Assert (Folder.Failed, "bad directory");
-   Assert (F.Write (Dir & "/view.PDF", "x"), "case fixture");
-   Viewer_Chooser.Browse (Folder, Dir);
-   Assert (Folder.Names.Contains ("view.PDF")
-           and then Viewer_Chooser.Resolve (Folder, "view.PDF") = Dir & "/view.PDF"
-           and then Viewer_Chooser.Resolve (Folder, "") = ""
-           and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
-   --  A root has no parent: Ada.Directories raises Use_Error for one.
-   Assert (Viewer_Chooser.Is_Root ("/") and then Viewer_Chooser.Is_Root ("\\server\share\")
-           and then Viewer_Chooser.Is_Root ("\\server\share") and then not Viewer_Chooser.Is_Root (Dir)
-           and then not Viewer_Chooser.Is_Root ("\\server\share\dir"), "roots");
-   Folder.Folder := To_Unbounded_String ("/");
-   Assert (Viewer_Chooser.Resolve (Folder, "../") = "/", "root has no parent");
-   Viewer_Chooser.Browse (Folder, "/");
-   Assert (not Folder.Names.Contains ("../"), "no parent entry at the root");
+   Check_Chooser;
    D.Delete_Tree (Dir);
 exception
    when others =>  --  AQ: audited exception boundary. Stop workers and remove test data before propagating.

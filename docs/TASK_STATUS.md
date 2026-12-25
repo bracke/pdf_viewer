@@ -462,3 +462,14 @@ has no headless test.
   rendering defects found in the uncommitted pdflib D37 work were left to its
   owner.
 * SKIP — Live frame presentation had no window server.
+
+An Ada Quality source scan of all 87 tracked Ada files with the standard
+policy then found no unaudited broad handlers. The fixes had raised Draw_Page
+and the Limit_Checks body above the complexity limit of 15. Draw_Page now
+requests missing tiles through a nested procedure, and Limit_Checks has
+separate charge and chooser checks. The repeated scan reported no SRC-03
+finding. Its one remaining DOC-01 finding is pdf_viewer_main.ads, whose
+leading comment documents a library procedure rather than a package. The
+earlier lists of 33 to 40 complex files and 28 to 38 handlers predate the
+refactor recorded in obj/evidence/refactor-quality.json. Validation builds,
+the 13 tests and 14 development checks passed again. Live frame skipped.

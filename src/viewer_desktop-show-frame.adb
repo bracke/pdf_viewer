@@ -96,6 +96,19 @@ function Frame return GPU.Submission_Batch is
          end if;
       end Draw_Overlays;
 
+      --  Ask the workers for a missing tile. A full work budget frees up as
+      --  running jobs finish, so it waits rather than reporting the limit.
+      procedure Request_Missing (Request : Tile_Request) is
+         Code : Pdflib.Status;
+      begin
+         Request_Tile (App, Tab.Id, Request, Code);
+         if Code = Success or else (Code = Resource_Limit_Exceeded and then Pending (App) > 0) then
+            Waiting := True;
+         else
+            Message := To_Unbounded_String (Text ("limit"));
+         end if;
+      end Request_Missing;
+
    begin
       if R <= L or else B <= T then
          return;
@@ -123,13 +136,7 @@ function Frame return GPU.Submission_Batch is
                end if;
                Has_Page := Has_Page or else Code in Success | Incomplete_Rendering;
                if Code = Invalid_State and then not Tab.Failed then
-                  Request_Tile (App, Tab.Id, Request, Code);
-                  --  A full work budget frees up as running jobs finish.
-                  if Code = Success or else (Code = Resource_Limit_Exceeded and then Pending (App) > 0) then
-                     Waiting := True;
-                  else
-                     Message := To_Unbounded_String (Text ("limit"));
-                  end if;
+                  Request_Missing (Request);
                elsif Code = Incomplete_Rendering then
                   Incomplete := True;
                end if;
