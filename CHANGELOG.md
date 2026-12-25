@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Added Dark pages, which inverts page and thumbnail lightness while keeping hue.
+
 * Reopen a document automatically at the same page when its file changes on
   disk, after a short wait and with retries while a writer finishes. Toggle it
   with Reload changed files.

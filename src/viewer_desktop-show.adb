@@ -189,7 +189,7 @@ is
      (case Op is
          when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
          when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
-         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload => True,
+         when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
          when Recent_Files => not Settings.Recent.Is_Empty,
          when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
          when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
@@ -287,7 +287,7 @@ is
       pragma Unreferenced (Mapping);
       use type Diagnostics.Quality_Flags;
    begin
-      Viewer_Images.Put (Pictures, Version, Request, Image, Outcome, Status);
+      Viewer_Images.Put (Pictures, Version, Request, Image, Outcome, Status, Settings.Dark_Pages);
       if Status /= Success then
          Message := To_Unbounded_String (Text ("limit"));
       end if;
@@ -302,9 +302,13 @@ is
 
    procedure Receive_Thumbnail (Version : Stamp; Page, Width, Height : Positive; Data : Byte_Array) is
       Bytes : Byte_Vectors.Vector;
+      Pixels : Byte_Array := Data;
    begin
       if Width <= 96 and then Height <= 96 and then Data'Length = Width * Height * 4 then
-         for B of Data loop
+         if Settings.Dark_Pages then
+            Viewer_Images.Darken (Pixels);
+         end if;
+         for B of Pixels loop
             Bytes.Append (B);
          end loop;
          Thumbs (1 + Page mod Thumbs'Length) := (Version, Page, Width, Height, Guikit.Shared_Bytes.To_Shared (Bytes));

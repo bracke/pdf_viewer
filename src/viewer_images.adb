@@ -19,9 +19,29 @@ package body Viewer_Images is
       return 0;
    end Find;
 
+   procedure Darken (Pixels : in out Pdflib.Byte_Array) is
+      I : Natural := Pixels'First;
+   begin
+      while I + 3 <= Pixels'Last loop
+         declare
+            R : constant Integer := Integer (Pixels (I));
+            G : constant Integer := Integer (Pixels (I + 1));
+            B : constant Integer := Integer (Pixels (I + 2));
+            Shift : constant Integer :=
+              255 - Integer'Max (R, Integer'Max (G, B)) - Integer'Min (R, Integer'Min (G, B));
+         begin
+            Pixels (I) := Byte (R + Shift);
+            Pixels (I + 1) := Byte (G + Shift);
+            Pixels (I + 2) := Byte (B + Shift);
+         end;
+         I := I + 4;
+      end loop;
+   end Darken;
+
    procedure Put
      (Store : in out Cache; Version : Viewer_Sessions.Stamp; Request : Viewer_Sessions.Tile_Request;
-      Surface : Pdflib.Rendering.Surface; Outcome : Pdflib.Status; Result : out Pdflib.Status)
+      Surface : Pdflib.Rendering.Surface; Outcome : Pdflib.Status; Result : out Pdflib.Status;
+      Dark : Boolean := False)
    is
       Index : Natural := Find (Store, Version, Request);
       Raw : Guikit.Draw.Byte_Vectors.Vector;
@@ -52,8 +72,11 @@ package body Viewer_Images is
       end loop;
       Raw.Reserve_Capacity (Ada.Containers.Count_Type (Surface.Height * Surface.Stride));
       declare
-         Data : constant Byte_Array := Surface.Bytes;
+         Data : Byte_Array := Surface.Bytes;
       begin
+         if Dark then
+            Darken (Data);
+         end if;
          for I in Data'Range loop
             if (I - Data'First) mod 4 = 3 and then Data (I) /= 255 then
                return;

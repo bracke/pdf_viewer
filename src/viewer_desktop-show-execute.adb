@@ -41,6 +41,22 @@ procedure Execute (Op : Command) is
         (Text ("toggle_reload") & "  " & Text (if Settings.Auto_Reload then "on_state" else "off_state"));
    end Change_Reload;
 
+   --  Pages and thumbnails already converted are dropped and fetched again
+   --  in the new colours, from the session cache where it still holds them.
+   procedure Change_Dark is
+   begin
+      Settings.Dark_Pages := not Settings.Dark_Pages;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      for T of Tabs loop
+         if T.Id /= 0 then
+            Viewer_Images.Retire (Pictures, T.Id);
+         end if;
+      end loop;
+      Thumbs := [others => <>];
+      Message := To_Unbounded_String
+        (Text ("toggle_dark") & "  " & Text (if Settings.Dark_Pages then "on_state" else "off_state"));
+   end Change_Dark;
+
    procedure Move_Match is
    begin
       R.Notice := Null_Unbounded_String;
@@ -204,6 +220,8 @@ procedure Execute (Op : Command) is
             Change_Cover;
          when Toggle_Reload =>
             Change_Reload;
+         when Toggle_Dark =>
+            Change_Dark;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

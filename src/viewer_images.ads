@@ -14,9 +14,17 @@ package Viewer_Images is
    --  @param Surface Opaque white-backed PDF tile.
    --  @param Outcome Rendering status including incomplete appearances.
    --  @param Result Conversion or admission status.
+   --  @param Dark Store the pixels with their lightness inverted (Darken).
    procedure Put
      (Store : in out Cache; Version : Viewer_Sessions.Stamp; Request : Viewer_Sessions.Tile_Request;
-      Surface : Pdflib.Rendering.Surface; Outcome : Pdflib.Status; Result : out Pdflib.Status);
+      Surface : Pdflib.Rendering.Surface; Outcome : Pdflib.Status; Result : out Pdflib.Status;
+      Dark : Boolean := False);
+   --  Invert the lightness of opaque RGBA pixels while keeping their hue, for
+   --  reading at night. White paper becomes black and pure colours stay. Each
+   --  channel moves by 255 minus the pixel's largest and smallest channel, so
+   --  the result stays in range and applying it twice restores the pixel.
+   --  @param Pixels RGBA bytes, four per pixel; alpha is left unchanged.
+   procedure Darken (Pixels : in out Pdflib.Byte_Array);
    --  Emit an exact tile above the page background, clipped to the viewport.
    --  @param Store Frame cache.
    --  @param Version Current session generation.

@@ -1,4 +1,5 @@
 with Viewer_Limits;
+with Viewer_Images;
 with Ada.Directories;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
@@ -73,10 +74,12 @@ procedure Limit_Checks is
       Assert (Settings.Save (Store, Config), "same configuration");
       Config.Width := 781;
       Config.Auto_Reload := False;
+      Config.Dark_Pages := True;
       Assert (Settings.Save (Store, Config), "new revision");
       Config.Auto_Reload := True;
-      Assert (Settings.Load (Store, Config) and then not Config.Auto_Reload and then Config.Width = 781,
-              "automatic reload preference");
+      Config.Dark_Pages := False;
+      Assert (Settings.Load (Store, Config) and then not Config.Auto_Reload and then Config.Dark_Pages
+              and then Config.Width = 781, "reload and dark page preferences");
       Test_Read (Dir & "/settings.toml");
       Test_Read (Dir & "/absent");
       Assert (F.Write (Dir & "/settings.toml", "[", True) and then Settings.Load (Store, Config)
@@ -96,6 +99,16 @@ procedure Limit_Checks is
          end;
       end loop;
    end Check_Charges;
+   procedure Check_Darken is
+      Pixels : Byte_Array := [255, 255, 255, 255, 0, 0, 0, 255, 255, 0, 0, 255, 200, 100, 50, 128, 64, 64, 64, 255];
+      Original : constant Byte_Array := Pixels;
+   begin
+      Viewer_Images.Darken (Pixels);
+      Assert (Pixels = [0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 255, 205, 105, 55, 128, 191, 191, 191, 255],
+              "inverted lightness keeps hue and alpha");
+      Viewer_Images.Darken (Pixels);
+      Assert (Pixels = Original, "darkening twice restores the pixels");
+   end Check_Darken;
    procedure Check_Chooser is
    begin
       Viewer_Chooser.Browse (Folder, Dir & "/absent");
@@ -118,6 +131,7 @@ procedure Limit_Checks is
 
 begin
    Check_Charges;
+   Check_Darken;
    Set (Input, UTF.Encode ([Char (255), Char (16#0800#), Char (16#D7FF#), Char (16#10000#), Char (16#10FFFF#)]), Ok);
    Assert (Ok and then Length (Input) = 5, "Unicode password");
    for I in reverse 0 .. 4 loop

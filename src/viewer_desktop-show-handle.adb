@@ -53,7 +53,8 @@ procedure Handle (E : Event) is
          Config.Change_Language => Change_Language,
          Config.Recent_Files => Recent_Files,
          Config.Reload => Reload,
-         Config.Toggle_Reload => Toggle_Reload];
+         Config.Toggle_Reload => Toggle_Reload,
+         Config.Toggle_Dark => Toggle_Dark];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
