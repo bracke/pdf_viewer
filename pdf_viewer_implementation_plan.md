@@ -61,12 +61,17 @@ local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never w
 documents are refused. A second user decision the same day extends it to form filling: values entered in text,
 choice, check box and radio fields are held in the tab, drawn over their fields and written into that copy
 (pdflib SPECIFICATION D42). Read-only, password, signature and push-button fields are never filled, nothing is
-submitted, calculated or run, and entered values are not saved anywhere else. "Save this page as a PNG image"
+submitted, calculated or run. A further decision keeps entered values in the document's private local state
+beside its marks (at most 512 values of 4 KiB each, never for encrypted sources), restored when the same
+digest opens again and removed with that state. "Save this page as a PNG image"
 and "Save a copy of the PDF" (the source's bytes unchanged) also write only new, user-chosen files.
+A later user decision the same day adds digital-signature verification through pdflib's
+Signatures.Get_Signatures (pdflib SPECIFICATION D40), checked once per opened document on a worker with no
+trust anchors, no network access and no document actions. Details lists each signature's verdict, signer,
+time and reason; without anchors a signer is never reported as trusted.
 
-No PDF authoring, editing, flattening, redaction, embedded annotation creation, digital-signature
-verification, signing, form filling/submission, password retention, decrypted copies, attachment
-extraction, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
+No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
+signing, form submission, password retention, decrypted copies, attachment extraction, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
 action execution. No script engine or fallback external PDF renderer may be linked or invoked.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by

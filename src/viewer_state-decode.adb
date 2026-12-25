@@ -70,6 +70,27 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       V.Entries.Append (M);
    end Read_Mark;
 
+   --  Entered form values; older files have none.
+   procedure Read_Fields is
+      Fields : Node;
+   begin
+      V.Fields.Clear;
+      if not Is_Present (D.Member (Root, "fields")) then
+         return;
+      end if;
+      Fields := Member (Root, "fields", Array_Value);
+      if D.Length (Fields) > Most_Fields then
+         raise Bad;
+      end if;
+      for I in 1 .. D.Length (Fields) loop
+         if D.Kind (D.Element (Fields, I)) /= Object_Value then
+            raise Bad;
+         end if;
+         V.Fields.Append (Field_Value'(To_Unbounded_String (Text (D.Element (Fields, I), "name")),
+                                       To_Unbounded_String (Text (D.Element (Fields, I), "value"))));
+      end loop;
+   end Read_Fields;
+
    function Read_Rotation return Viewer_Layout.Rotation is
       Turn : constant Natural := Number (Root, "rotation");
    begin
@@ -106,6 +127,7 @@ begin
    for I in 1 .. D.Length (List) loop
       Read_Mark (D.Element (List, I));
    end loop;
+   Read_Fields;
    if not Valid (V) then
       return Damaged;
    end if;

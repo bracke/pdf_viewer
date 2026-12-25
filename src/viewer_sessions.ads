@@ -1,4 +1,5 @@
 with Viewer_Details;
+with Viewer_Signatures;
 with Viewer_Text;
 with Viewer_Layout;
 with Pdflib.Rendering;
@@ -182,6 +183,12 @@ package Viewer_Sessions is
    procedure Describe
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
       Details : Boolean := False);
+   --  Check the document's digital signatures on a worker, offline and without trust anchors.
+   --  The result goes to Poll's Signed.
+   --  @param App Owning controller.
+   --  @param Id Tab.
+   --  @param Result Admission status.
+   procedure Verify (App : in out Controller; Id : Session_Id; Result : out Pdflib.Status);
    --  One tile in a fixed page grid. The view and annotation intent, opaque
    --  white background and sRGB output are invariant across this cache.
    --  @field Page Physical page.
@@ -238,6 +245,7 @@ package Viewer_Sessions is
    --  @param Unavailable Failed sidebar request, with its page and section.
    --  @param Geometry Receive a page description from a worker.
    --  @param Text_Ready Accepted search, selection or accessibility result.
+   --  @param Signed The checked signatures of a document, and whether the check was incomplete.
    procedure Poll
      (App : in out Controller;
       Receive : access procedure (Version : Stamp; Page, Width, Height : Positive; Data : Pdflib.Byte_Array) := null;
@@ -248,7 +256,8 @@ package Viewer_Sessions is
       Geometry : access procedure (Version : Stamp; Page : Pdflib.Pages.Page_Descriptor) := null;
       Details : access procedure (Version : Stamp; Value : Viewer_Details.Panel) := null;
       Unavailable : access procedure (Version : Stamp; Page : Positive; Panel : Boolean) := null;
-      Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null);
+      Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null;
+      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null);
    --  Outstanding requests, including unpublished results.
    --  @param App Controller.
    --  @return Number of leases held by jobs.

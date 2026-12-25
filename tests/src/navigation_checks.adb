@@ -7,6 +7,10 @@ with Pdflib.Limits;
 with Pdflib.Navigation;
 with Pdflib.Cancellation;
 with Viewer_Details; use Viewer_Details;
+with Viewer_Signatures;
+with Pdflib.Testing.Signing;
+with Pdflib.Testing.Writer;
+with Interfaces;
 procedure Navigation_Checks is
    use type Navigation.Target_Kind;
    Doc : Documents.Document;
@@ -21,6 +25,42 @@ procedure Navigation_Checks is
               and then not Web ("https://example.org@bad.org") and then not Web ("https://bad.org/" & ASCII.LF)
               and then not Web ("https://bad.org/%00") and then not Web ("https://a..b"), "URL policy");
    end Check_Links;
+
+   --  A signed document checks as unchanged with an unverified signer; one changed byte makes it invalid.
+   procedure Check_Signatures is
+      use type Interfaces.Unsigned_8;
+      use type Viewer_Signatures.Verdict;
+      W : Pdflib.Testing.Writer.Writer;
+      Found : Viewer_Signatures.Lists.Vector;
+      Partial : Boolean;
+   begin
+      Pdflib.Testing.Signing.Base (W);
+      Pdflib.Testing.Signing.Sign (W, 5, 10);
+      declare
+         Data : Byte_Array := Pdflib.Testing.Writer.Bytes (W);
+      begin
+         Doc.Open_Memory (Data, Limits.Default_Profile, Result);
+         Assert (Result = Success, "signed open");
+         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+         Assert (not Partial and then Natural (Found.Length) = 1, "one signature");
+         Assert (Found (1).Result = Viewer_Signatures.Unverified_Signer and then not Found (1).Weak
+                 and then not Found (1).Changed_Later, "unchanged, signer not verified " & Found (1).Result'Image);
+         Assert (Found (1).Signer = "Pdflib Test Signer" and then Found (1).Reason = "Test"
+                 and then Found (1).Field = "Approval" and then Index (Found (1).Time, "2027-") = 1, "signer details");
+         Doc.Close;
+         Data (Data'First + 10) := Data (Data'First + 10) xor 1;
+         Doc.Open_Memory (Data, Limits.Default_Profile, Result);
+         Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+         Assert (Result = Success and then Natural (Found.Length) = 1
+                 and then Found (1).Result = Viewer_Signatures.Invalid,
+                 "changed after signing");
+         Doc.Close;
+      end;
+      Doc.Open_Memory (Fixture_PDFs.Basic, Limits.Default_Profile, Result);
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Found, Partial);
+      Assert (Found.Is_Empty and then not Partial, "unsigned");
+      Doc.Close;
+   end Check_Signatures;
 
    procedure Check_Basic is
    begin
@@ -40,6 +80,7 @@ begin
 
    Check_Links;
    Check_Basic;
+   Check_Signatures;
    Doc.Open_Memory (Fixture_PDFs.Navigation_Sample, Limits.Default_Profile, Result);
    Assert (Result = Success, "navigation open");
    Read (Doc, 1, Cancel'Unchecked_Access, A);

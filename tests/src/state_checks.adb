@@ -266,6 +266,39 @@ procedure State_Checks is
       Assert (Viewer_Page_Files.Resolution (0.0, 10.0) = 0.0, "no area");
    end Check_Page_Files;
 
+   --  Entered form values: limits, protected files, and a save and restore.
+   procedure Check_Field_Values is
+   begin
+      Value := Inspect (Original);
+      declare
+         Filled : Snapshot := Value;
+         Back : Snapshot := Value;
+      begin
+         Assert (Put_Field (Filled, "Name", "Grace") and then Put_Field (Filled, "Name", "Ada Grace")
+                 and then Put_Field (Filled, "Agree", "Yes") and then Natural (Filled.Fields.Length) = 2
+                 and then Filled.Fields (1).Value = "Ada Grace", "entered values");
+         Assert (not Put_Field (Filled, "", "x")
+                 and then not Put_Field (Filled, "Bad", [1 => Character'Val (16#FF#)])
+                 and then not Put_Field (Filled, "Long", [1 .. 4097 => 'v']), "invalid values refused");
+         declare
+            Full : Snapshot := Filled;
+            Locked : Snapshot := Filled;
+         begin
+            for I in 3 .. Most_Fields loop
+               Assert (Put_Field (Full, "F" & I'Image, "v"), "room for values");
+            end loop;
+            Assert (not Put_Field (Full, "One more", "v") and then Put_Field (Full, "Name", "kept"), "value cap");
+            Locked.Fields.Clear;
+            Locked.Encrypted := True;
+            Assert (not Put_Field (Locked, "Name", "x") and then Locked.Fields.Is_Empty,
+                    "never for protected files");
+         end;
+         Assert (Save (Store, Filled) = Ready and then Load (Store, Back) = Ready
+                 and then Field_Values."=" (Back.Fields, Filled.Fields), "entered values restored");
+         Assert (Delete (Store, Filled) = Ready, "forget entered values");
+      end;
+   end Check_Field_Values;
+
    procedure Check_Recovery is
    begin
       declare
@@ -289,6 +322,7 @@ procedure State_Checks is
          Assert (F.Write (Path, "{}") and then Load (Store, Value) = Damaged, "incomplete schema");
          Assert (F.Write (Path & ".bak", "[]") and then Load (Store, Value) = Damaged, "invalid backup");
          Assert (Delete (Store, Value) = Ready, "discard corrupt data");
+         Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,
                  "no automatic protected quotes");

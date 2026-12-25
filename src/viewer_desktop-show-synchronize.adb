@@ -137,6 +137,11 @@ procedure Synchronize is
          begin
             if not T.Restored then
                T.Restored := True;
+               for F of S.Data.Fields loop
+                  if not T.Fills.Contains (F.Name) then
+                     T.Fills.Include (F.Name, F.Value);
+                  end if;
+               end loop;
                if S.Data.Revision > 0 then
                   T.Page := P.Page;
                   T.Factor := P.Factor;

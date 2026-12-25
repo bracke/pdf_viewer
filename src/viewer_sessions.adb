@@ -216,6 +216,8 @@ package body Viewer_Sessions is
       Reply : Viewer_Text.Reply;
       Describing, Full : Boolean := False;
       Panel : Viewer_Details.Panel;
+      Verifying, Signed_Partial : Boolean := False;
+      Signed : Viewer_Signatures.Lists.Vector;
       Descriptor : Pages.Page_Descriptor;
       Content_Item : Content_Access;
       Tile : Pixels_Access;
@@ -662,33 +664,9 @@ package body Viewer_Sessions is
 
    procedure Describe
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
-      Details : Boolean := False) is
-      Info : constant Snapshot := Inspect (App, Id);
-      J : Job;
-   begin
-      Result := Invalid_State;
-      if not Allowed (App, Id, Read_Page) or else Page > Info.Pages then
-         return;
-      end if;
-      for A of App.Data.Active loop
-         if A /= null and then A.Version = Info.Version and then A.Describing and then A.Page = Page
-           and then (not Details or else A.Full)
-         then
-            Result := Success;
-            return;
-         end if;
-      end loop;
-      J := new Work;
-      J.Describing := True;
-      J.Full := Details;
-      J.Background := Details;
-      J.Charge := (if Details then 1_048_576 else 0);
-      J.Page := Page;
-      J.Version := Info.Version;
-      J.Owner := App.Data.List (Find (App.Data, Id)).Owner;
-      J.Owner.References := J.Owner.References + 1;
-      Submit (App.Data, J, Result);
-   end Describe;
+      Details : Boolean := False) is separate;
+
+   procedure Verify (App : in out Controller; Id : Session_Id; Result : out Pdflib.Status) is separate;
 
    procedure Request_Tile
      (App : in out Controller; Id : Session_Id; Request : Tile_Request; Result : out Pdflib.Status;
@@ -808,7 +786,8 @@ package body Viewer_Sessions is
       Geometry : access procedure (Version : Stamp; Page : Pdflib.Pages.Page_Descriptor) := null;
       Details : access procedure (Version : Stamp; Value : Viewer_Details.Panel) := null;
       Unavailable : access procedure (Version : Stamp; Page : Positive; Panel : Boolean) := null;
-      Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null)
+      Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null;
+      Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null)
    is
       S : constant State_Access := App.Data;
       J : Job;
@@ -930,6 +909,13 @@ package body Viewer_Sessions is
             Invalidate (S, T);
          elsif J.Reading then
             Accept_Text;
+         elsif J.Verifying then
+            --  A signature check belongs to the document, not to a viewport.
+            if J.Version.Document = Info.Version.Document and then not Cancellation.Is_Requested (J.Token)
+              and then Signed /= null
+            then
+               Signed (J.Version, J.Signed, J.Signed_Partial or else J.Info.Result /= Success);
+            end if;
          elsif J.Version = Info.Version and then not Cancellation.Is_Requested (J.Token) then
             Accept_View;
          end if;

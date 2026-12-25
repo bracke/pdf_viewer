@@ -65,5 +65,21 @@ begin
       end;
    end loop;
    D.Set_Member (Root, "marks", List);
+   if not Value.Fields.Is_Empty then
+      declare
+         Fields : constant Node := D.New_Array;
+      begin
+         for F of Value.Fields loop
+            declare
+               Obj : constant Node := D.New_Object;
+            begin
+               Text (Obj, "name", To_String (F.Name));
+               Text (Obj, "value", To_String (F.Value));
+               D.Append (Fields, Obj);
+            end;
+         end loop;
+         D.Set_Member (Root, "fields", Fields);
+      end;
+   end if;
    return Jsonlib.Serializers.To_String (D, Root);
 end Encode;

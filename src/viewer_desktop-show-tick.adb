@@ -357,7 +357,7 @@ begin
    Collect_Input;
    Drain_Opens;
    Poll (App, Receive_Thumbnail'Access, Display'Access, Geometry_Ready'Access, Receive_Details'Access,
-         Unavailable'Access, Receive_Text'Access);
+         Unavailable'Access, Receive_Text'Access, Receive_Signed'Access);
    if Pending (App) /= Before then
       Win.Dirty := True;
    end if;

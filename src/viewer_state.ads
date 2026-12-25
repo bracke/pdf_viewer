@@ -52,6 +52,18 @@ package Viewer_State is
       Mode : Natural range 0 .. 3 := 0;
       Fit : Natural range 0 .. 2 := 0;
    end record;
+   --  A value entered in a form field.
+   --  @field Name The field's fully qualified name, UTF-8.
+   --  @field Value The entered value, UTF-8: text, an option's export value or a button state.
+   type Field_Value is record
+      Name, Value : Ada.Strings.Unbounded.Unbounded_String;
+   end record;
+   --  Entered form values in the order they were first changed.
+   package Field_Values is new Ada.Containers.Vectors (Positive, Field_Value);
+   --  The most form values kept for one document.
+   Most_Fields : constant := 512;
+   --  The longest field name or value kept, in bytes.
+   Longest_Field : constant := 4096;
    --  Shared digest state with revision acknowledgements.
    --  @field Digest Source fingerprint.
    --  @field Pages Physical page count.
@@ -60,6 +72,7 @@ package Viewer_State is
    --  @field Encrypted Source requires protected-state policy.
    --  @field Place Reading position.
    --  @field Entries Local marks.
+   --  @field Fields Entered form values; never kept for encrypted sources.
    --  @field Revision Latest in-memory edit.
    --  @field Saved Last successful write.
    type Snapshot is record
@@ -68,6 +81,7 @@ package Viewer_State is
       Repair, Rebuilt, Encrypted : Boolean := False;
       Place : Position;
       Entries : Marks.Vector;
+      Fields : Field_Values.Vector;
       Revision, Saved : Natural := 0;
    end record;
    --  Storage result.
@@ -92,6 +106,12 @@ package Viewer_State is
    --  @param Index Zero to append, otherwise existing mark index.
    --  @return Whether committed in memory.
    function Put (Value : in out Snapshot; Item : Mark; Index : Natural := 0) return Boolean;
+   --  Keep or replace the entered value of one form field.
+   --  @param Value State to edit.
+   --  @param Name The field's name.
+   --  @param Entered The value.
+   --  @return Whether committed in memory; False for encrypted sources, invalid UTF-8 or a full list.
+   function Put_Field (Value : in out Snapshot; Name, Entered : String) return Boolean;
    --  Remove one mark.
    --  @param Value State to edit.
    --  @param Index Existing mark.

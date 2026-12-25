@@ -19,6 +19,8 @@ with Messages.Result;
 with Messages.Runtime;
 with Hostkit.Resources;
 with Pdflib;
+with Pdflib.Testing.Signing;
+with Pdflib.Testing.Writer;
 
 procedure Desktop_Checks is
    package K renames Glfw.Input.Keys;
@@ -622,11 +624,64 @@ procedure Desktop_Checks is
                                    Observe_Tree => Capture'Access) and then Stage = 6, "copied region" & Stage'Image);
    end Snapshot_Check;
 
+   --  A signed document announces its signature, and Details lists it with the signer.
+   procedure Signature_Check is
+      Path : constant String := Ada.Directories.Full_Name (".") & "/signed-" & Viewer_Files.Random_ID & ".pdf";
+      Inputs : Viewer_Chooser.Paths.Vector;
+      Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
+      Index, Stage : Natural := 0;
+      W : Pdflib.Testing.Writer.Writer;
+      procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
+      begin
+         Tree := Nodes;
+      end Capture;
+      function Shows (Value : String) return Boolean is
+        (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+      procedure Inspect_Signed
+        (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+      is
+         pragma Unreferenced (Active, Page, Quads, Ink);
+      begin
+         Index := Index + 1;
+         Assert (Index < 2_000, "bounded signature check" & Stage'Image);
+         if Stage = 0 and then Shows (Text ("signatures_found")) then
+            Send.Key := K.F4;
+            Stage := 2;
+         elsif Stage = 2 and then Shows (Text ("signature_unverified") & "  Pdflib Test Signer  2027-") then
+            Stage := 3;
+            Send.Stop := True;
+         end if;
+      end Inspect_Signed;
+   begin
+      Pdflib.Testing.Signing.Base (W);
+      Pdflib.Testing.Signing.Sign (W, 5, 10);
+      declare
+         use Ada.Streams.Stream_IO;
+         Output : File_Type;
+      begin
+         Create (Output, Out_File, Path);
+         Pdflib.Byte_Array'Write (Stream (Output), Pdflib.Testing.Writer.Bytes (W));
+         Close (Output);
+      end;
+      Inputs.Append (Path);
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Signed'Access,
+                                   Observe_Tree => Capture'Access) and then Stage = 3,
+              "signature in Details" & Stage'Image);
+      Ada.Directories.Delete_File (Path);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the temporary signed document and propagate.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_File (Path);
+         end if;
+         raise;
+   end Signature_Check;
+
    --  A click on a text field opens its dialog; the typed value is kept for a saved copy and shown
    --  in the accessibility tree.
    procedure Fill_Check is
       use type Guikit.Draw.Accessibility_Role;
       use type Ada.Strings.Unbounded.Unbounded_String;
+      Path : constant String := Ada.Directories.Full_Name (".") & "/fill-state-" & Viewer_Files.Random_ID;
       Inputs : Viewer_Chooser.Paths.Vector;
       Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
       Index, Stage : Natural := 0;
@@ -654,7 +709,8 @@ procedure Desktop_Checks is
          Assert (Index < 2_000, "bounded fill" & Stage'Image);
          case Stage is
             when 0 =>
-               if Field > 0 then
+               --  Give the saved state time to load, so the value is kept with it.
+               if Field > 0 and then Index > 30 then
                   Send := (Pointer => Viewer_Desktop.Down, X => Tree (Field).X + Tree (Field).Width / 2,
                            Y => Tree (Field).Y + Tree (Field).Height / 2, others => <>);
                   Stage := 1;
@@ -670,10 +726,16 @@ procedure Desktop_Checks is
                Send.Key := K.Enter;
                Stage := 4;
             when 4 =>
-               if Shows (Text ("field_changed")) and then Field > 0 then
+               if Shows (Text ("field_kept")) and then Field > 0 then
                   Assert (Tree (Field).Description = "Ada!",
                           "value " & Ada.Strings.Unbounded.To_String (Tree (Field).Description));
                   Stage := 5;
+                  Send.Stop := True;
+               end if;
+            when 10 =>
+               --  Reopened: the value comes back from the saved state without any input.
+               if Field > 0 and then Tree (Field).Description = "Ada!" then
+                  Stage := 11;
                   Send.Stop := True;
                end if;
             when others => null;
@@ -681,8 +743,19 @@ procedure Desktop_Checks is
       end Inspect_Fill;
    begin
       Inputs.Append (Root & "tests/fixtures/basic.pdf");
-      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Fill'Access,
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Fill'Access, Path,
                                    Observe_Tree => Capture'Access) and then Stage = 5, "filled a field" & Stage'Image);
+      Stage := 10;
+      Index := 0;
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Fill'Access, Path,
+                                   Observe_Tree => Capture'Access) and then Stage = 11, "kept a field" & Stage'Image);
+      Ada.Directories.Delete_Tree (Path);
+   exception
+      when others =>  --  AQ: audited exception boundary. Remove the temporary desktop profile and propagate.
+         if Ada.Directories.Exists (Path) then
+            Ada.Directories.Delete_Tree (Path);
+         end if;
+         raise;
    end Fill_Check;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
@@ -888,4 +961,5 @@ begin
    Snapshot_Check;
    Split_Check;
    Fill_Check;
+   Signature_Check;
 end Desktop_Checks;

@@ -418,6 +418,7 @@ is
       for T of Tabs loop
          if T.Id = Version.Id and then T.Page = Value.Page then
             T.Panel := Value;
+            T.Panel.Entries.Prepend_Vector (T.Signatures);
             if Panel_Mode not in Results | Marks then
                T.Row := 1;
             end if;
@@ -425,6 +426,54 @@ is
          end if;
       end loop;
    end Receive_Details;
+
+   function Signature_Caption (S : Viewer_Signatures.Summary) return String is
+      use type Pdflib.Signatures.Signature_Kind;
+      function Part (Present : Boolean; Value : String) return String is (if Present then "  " & Value else "");
+   begin
+      return Text (case S.Result is
+                      when Viewer_Signatures.Valid => "signature_valid",
+                      when Viewer_Signatures.Unverified_Signer => "signature_unverified",
+                      when Viewer_Signatures.Invalid => "signature_invalid",
+                      when Viewer_Signatures.Not_Checked => "signature_unchecked")
+        & Part (S.Kind = Pdflib.Signatures.Document_Timestamp, Text ("signature_timestamp"))
+        & Part (S.Kind = Pdflib.Signatures.Certification, Text ("signature_certified"))
+        & Part (Length (S.Signer) > 0, To_String (S.Signer)) & Part (Length (S.Time) > 0, To_String (S.Time))
+        & Part (Length (S.Reason) > 0, To_String (S.Reason))
+        & Part (S.Changed_Later, Text ("signature_changed_later")) & Part (S.Weak, Text ("signature_weak"));
+   end Signature_Caption;
+
+   procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) is
+   begin
+      for I in Tabs'Range loop
+         if Tabs (I).Id = Version.Id and then Tabs (I).Signed_Document = Version.Document then
+            declare
+               T : View renames Tabs (I);
+            begin
+               T.Signatures.Clear;
+               for S of Value loop
+                  T.Signatures.Append
+                    (Viewer_Details.Row'(Category => Viewer_Details.Signature,
+                                         Caption => To_Unbounded_String (Signature_Caption (S)),
+                                         Field_Name => S.Field, others => <>));
+               end loop;
+               if Partial then
+                  T.Signatures.Append
+                    (Viewer_Details.Row'(Category => Viewer_Details.Signature,
+                                         Caption => To_Unbounded_String (Text ("signatures_partial")),
+                                         others => <>));
+               end if;
+               if T.Panel.Page > 0 then
+                  T.Panel.Entries.Prepend_Vector (T.Signatures);
+               end if;
+               if I = Current and then not Value.Is_Empty then
+                  Message := To_Unbounded_String (Text ("signatures_found"));
+               end if;
+               Win.Dirty := True;
+            end;
+         end if;
+      end loop;
+   end Receive_Signed;
 
    procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
    begin
@@ -450,6 +499,8 @@ is
       Tab.Reader := (others => <>);
       Tab.Panel := (others => <>);
       Tab.Fills.Clear;
+      Tab.Signatures.Clear;
+      Tab.Signed_Document := 0;
       Tab.Past.Count := 0;
       Tab.Future.Count := 0;
       Viewer_Images.Retire (Pictures, Tab.Id);
@@ -526,6 +577,31 @@ is
    --  through its dialog.
    --  @param T The tab.
    --  @param Item The field's widget on the shown page.
+   --  Keep an entered form value in the tab, in every tab of the same document, and in the
+   --  document's saved state when it can be written.
+   --  @param T The tab.
+   --  @param Name The field's name.
+   --  @param Value The entered value.
+   procedure Keep_Field (T : in out View; Name : Unbounded_String; Value : Unbounded_String) is
+      Slot : constant Natural := T.Slot;
+      Kept : Boolean := False;
+   begin
+      T.Fills.Include (Name, Value);
+      if Slot > 0 and then Can_Write and then States (Slot).Loaded and then not States (Slot).Blocked
+        and then not States (Slot).Removed
+      then
+         Kept := Local.Put_Field (States (Slot).Data, To_String (Name), To_String (Value));
+         if Kept then
+            States (Slot).Due := Time_First;
+            for Other of Tabs loop
+               if Other.Id /= 0 and then Other.Slot = Slot then
+                  Other.Fills.Include (Name, Value);
+               end if;
+            end loop;
+         end if;
+      end if;
+      Message := To_Unbounded_String (Text (if Kept then "field_kept" else "field_changed"));
+   end Keep_Field;
    procedure Change_Field (T : in out View; Item : Viewer_Details.Row) is separate;
 
    procedure Browse (Path : String) is

@@ -93,12 +93,23 @@ page it covers and each note a note annotation, so other PDF readers show
 them. The source is never written. Encrypted and repaired documents, and
 documents that forbid copying text, are refused.
 
+Digital signatures are checked when a signed document opens, offline and
+without running anything from the document. The status line says the
+document is signed, and Details lists each signature at the top: whether
+the document is unchanged since signing, the signer, the time and the
+reason, and whether it was changed later in ways the signature permits.
+No certificates are trusted yet, so an intact signature reads "Signed,
+document unchanged; signer not verified" rather than "valid".
+
 Form fields can be filled in. A click on a check box or radio button
 changes it; a click on a text field or list opens a small dialog (Enter
 keeps the value, Esc cancels). Entered values are drawn over their fields
-and kept only in the tab: "Save a copy with marks and filled-in fields as
-PDF" writes them into a new file, with an appearance in Helvetica for text
-and lists. Read-only, password, signature and push-button fields are left
+and kept with the document's private reading state, like local marks, so
+they come back when the same file is opened again; forgetting the
+document's state removes them. The PDF itself is never changed: "Save a
+copy with marks and filled-in fields as PDF" writes them into a new file,
+with an appearance in Helvetica for text and lists. Without writable state
+(a second window, or no free state slot) values stay in the tab only. Read-only, password, signature and push-button fields are left
 alone, nothing is submitted or calculated, and encrypted documents are
 not filled. Screen readers see the fields as check boxes, combo boxes and
 text inputs and can activate them.

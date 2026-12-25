@@ -1,5 +1,6 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
+with Ada.Strings.Wide_Wide_Unbounded;
 with Pdflib.Cancellation;
 with Pdflib.Documents;
 with Pdflib.Forms;
@@ -15,7 +16,8 @@ package Viewer_Details is
    --  @enum Field Read-only form field.
    --  @enum Information Document property.
    --  @enum Widget A form field widget on the page that can be filled in.
-   type Kind is (Outline, Link, Annotation, Field, Information, Widget);
+   --  @enum Signature A checked digital signature of the document.
+   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature);
    --  Sanitized display row.
    --  @field Category Sidebar group.
    --  @field Caption User-visible inert title.
@@ -61,6 +63,12 @@ package Viewer_Details is
       Partial, Inert_Activity : Boolean := False;
       Version : Ada.Strings.Unbounded.Unbounded_String;
    end record;
+   --  Document text made safe to show: at most 160 characters, control and bidirectional
+   --  override characters replaced by spaces.
+   --  @param Input Text from the document.
+   --  @return UTF-8 text.
+   function Safe (Input : Ada.Strings.Wide_Wide_Unbounded.Unbounded_Wide_Wide_String)
+     return Ada.Strings.Unbounded.Unbounded_String;
    --  Check an unambiguous ASCII web target before display or confirmation.
    --  @param URI Absolute, literal URI.
    --  @return True for an accepted HTTP or HTTPS address.

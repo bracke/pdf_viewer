@@ -41,6 +41,8 @@ with Viewer_Images;
 with Viewer_Measure;
 with Viewer_Magnifier;
 with Viewer_Speech;
+with Viewer_Signatures;
+with Pdflib.Signatures;
 with Viewer_Snapshots;
 with Viewer_Copies;
 with Pdflib.Annotation_Copies;
@@ -228,6 +230,8 @@ package body Viewer_Desktop is
       Restored : Boolean := False;
       Past, Future : History;
       Panel : Viewer_Details.Panel;
+      Signatures : Viewer_Details.Rows.Vector;
+      Signed_Document : Viewer_Sessions.Generation := 0;
       Row : Positive := 1;
       Id : Session_Id := 0;
       Generation : Viewer_Sessions.Generation := 0;

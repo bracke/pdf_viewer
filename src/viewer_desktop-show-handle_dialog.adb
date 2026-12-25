@@ -127,8 +127,7 @@ procedure Handle_Dialog (E : Event) is
    procedure Fill_Field is
       procedure Keep (Value : String) is
       begin
-         T.Fills.Include (Filling.Field_Name, To_Unbounded_String (Value));
-         Message := To_Unbounded_String (Text ("field_changed"));
+         Keep_Field (T, Filling.Field_Name, To_Unbounded_String (Value));
          Finish;
       end Keep;
    begin

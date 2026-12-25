@@ -50,11 +50,43 @@ package body Viewer_State is
       and then (for all J in 1 .. Index - 1 => M.Id /= Value.Entries (J).Id)
       and then Valid_Date (M.Created) and then Valid_Date (M.Modified));
 
+   function Valid_Field (F : Field_Value) return Boolean is
+     (Length (F.Name) in 1 .. Longest_Field and then Length (F.Value) <= Longest_Field
+      and then Guikit.Utf8.Is_Valid (To_String (F.Name)) and then Guikit.Utf8.Is_Valid (To_String (F.Value)));
+
+   function Valid_Fields (Value : Snapshot) return Boolean is
+     (Value.Fields.Last_Index <= Most_Fields and then (not Value.Encrypted or else Value.Fields.Is_Empty)
+      and then (for all I in 1 .. Value.Fields.Last_Index => Valid_Field (Value.Fields (I))
+                and then (for all J in 1 .. I - 1 => Value.Fields (J).Name /= Value.Fields (I).Name)));
+
+   function Put_Field (Value : in out Snapshot; Name, Entered : String) return Boolean is
+      Item : constant Field_Value := (To_Unbounded_String (Name), To_Unbounded_String (Entered));
+   begin
+      if Value.Encrypted or else not Valid_Field (Item) then
+         return False;
+      end if;
+      for F of Value.Fields loop
+         if F.Name = Item.Name then
+            if F.Value /= Item.Value then
+               F.Value := Item.Value;
+               Value.Revision := Value.Revision + 1;
+            end if;
+            return True;
+         end if;
+      end loop;
+      if Value.Fields.Last_Index >= Most_Fields then
+         return False;
+      end if;
+      Value.Fields.Append (Item);
+      Value.Revision := Value.Revision + 1;
+      return True;
+   end Put_Field;
+
    function Valid (Value : Snapshot) return Boolean is
       Count : Natural := 0;
    begin
       if not Hex (Value.Digest) or else Value.Pages not in 1 .. 50_000 or else Value.Place.Page > Value.Pages
-        or else not Valid (Value.Place.Anchor) or else Value.Entries.Last_Index > 256
+        or else not Valid (Value.Place.Anchor) or else Value.Entries.Last_Index > 256 or else not Valid_Fields (Value)
       then
          return False;
       end if;

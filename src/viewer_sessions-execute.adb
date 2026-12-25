@@ -186,6 +186,9 @@ begin
       if J.Reading then
          Viewer_Text.Run (Doc, J.Request, J.Disclose, Cancel, J.Reply, Capture'Access);
          Result := J.Reply.Code;
+      elsif J.Verifying then
+         Viewer_Signatures.Read (Doc, Cancel, J.Signed, J.Signed_Partial);
+         Result := Success;
       elsif J.Describing then
          declare
             Log : Diagnostics.Diagnostic_List;
