@@ -418,3 +418,47 @@ Concurrent uncommitted pdflib work was excluded.
 The local logs under obj/evidence are d37-viewer.log, d37-viewer-tests.log,
 d37-pdflib-tests.log and d37-baseline.log. The isolated merge is preserved
 in pdflib-d37-candidate.bundle in that directory.
+
+## Sister merges and review fixes, 25 December 2026
+
+The original local main branches now carry the integrations. Pdflib moved from
+a142763 to ec6a792 from obj/evidence/pdflib-d37-candidate.bundle. Guikit moved
+from 775fd03 to d644c80. Both were fast-forwards and neither was pushed. The
+concurrent uncommitted pdflib work touched no merged path and kept its status.
+The viewer checkout became a Git repository with an initial import at 16c342f.
+
+A review of the guikit merge found two defects. Guikit 08c5f0c refuses an
+image frame when the icon atlas binding is not current instead of drawing it
+with its images hidden. Large previews again shrink beside exact image tiles.
+A regression test failed without the change, and all 196 guikit tests passed.
+The validation build passed. The uncommitted Device_Memory work in that
+checkout was excluded from the commit and left unstaged.
+
+A source review of the viewer found six defects. Commits 4e65712, e3876e2 and
+439b07b fix them, and a follow-up review found two gaps in those fixes.
+
+* Sidebar previews and details panels no longer set the tab result, so one
+  undecodable page leaves the document readable.
+* Tile jobs reserve their raster, the frame-thread transfer copy and a
+  display list allowance. Cached deliveries reserve the copy. A tile refused
+  while work is running is retried. Pdflib's profile bounds the real list size.
+* A caret past the end of a page resolves to its end. Limit_Checks now
+  expects this instead of Invalid_Argument.
+* The chooser offers and resolves no parent at "/", a drive or a share root.
+* The saved window size uses screen coordinates instead of framebuffer pixels.
+* A tab without a free state slot marks settings dirty only when the recent
+  list changes.
+
+Each new regression check failed on the unfixed source. The window size fix
+has no headless test.
+
+* PASS — All three viewer roots built in validation and development profiles.
+  The 13 viewer tests passed. Development check_all passed 14 checks covering
+  the link audits, soak, public PDF probes and headless Vulkan readback.
+* PASS — check_coverage measured 4466 of 4903 lines (91.08%) on 439b07b.
+  coverage/gcov-summary.txt still records the release-report measurement for
+  the earlier source fingerprint.
+* BLOCK — A01-04 remains open on the two pdflib P06-02 failures. The four
+  rendering defects found in the uncommitted pdflib D37 work were left to its
+  owner.
+* SKIP — Live frame presentation had no window server.
