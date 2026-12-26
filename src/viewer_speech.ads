@@ -3,7 +3,7 @@ with Hostkit;
 with Hostkit.Host;
 --  Read text aloud with the system's speech program: spd-say on Linux and
 --  say on macOS. Windows has no speech program to start without a shell, so
---  there is no speech there yet.
+--  there the text goes to its speech service through Hostkit.Speech.
 package Viewer_Speech is
    --  Most UTF-8 bytes handed to the speech program at once.
    Most_Bytes : constant := 16_000;
@@ -14,6 +14,7 @@ package Viewer_Speech is
    function Shorten (Text : String; Limit : Natural) return String;
    --  The program and arguments that speak a text. Arguments go to the
    --  system as a vector, so the text is never read as options or code.
+   --  Windows has no program: Speak hands it to Hostkit.Speech there.
    --  @param Host The system.
    --  @param Text UTF-8 text.
    --  @param Program Program to start.

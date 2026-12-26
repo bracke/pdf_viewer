@@ -2,6 +2,7 @@ with Ada.Containers;
 with Ada.Directories;
 with Ada.Environment_Variables;
 with Ada.Streams;
+with Hostkit.Image_Clipboard;
 with Hostkit.Private_Paths;
 with Hostkit.Process;
 with Imagelib.Encoding;
@@ -133,6 +134,19 @@ package body Viewer_Snapshots is
       end Take;
    end Status;
 
+   --  Put the picture on Windows' clipboard, as a bitmap with its PNG beside it.
+   function Deliver_Windows (Picture : Imagelib.Image; Data : Imagelib.Byte_Array) return State is
+      Pixels : Imagelib.Byte_Array (1 .. Ada.Streams.Stream_Element_Offset (Picture.Pixels.Length));
+   begin
+      if Picture.Width = 0 or else Picture.Height = 0 then
+         return Failed;
+      end if;
+      for I in Pixels'Range loop
+         Pixels (I) := Picture.Pixels (Natural (I - 1));
+      end loop;
+      return (if Hostkit.Image_Clipboard.Put (Picture.Width, Picture.Height, Pixels, Data) then Copied else Failed);
+   end Deliver_Windows;
+
    --  Write the PNG to a private file and hand it to the clipboard program.
    function Deliver_PNG (Data : Imagelib.Byte_Array) return State is
       Folder : constant String := Viewer_Files.Directory;
@@ -190,7 +204,9 @@ package body Viewer_Snapshots is
             declare
                Data : constant Imagelib.Byte_Array := Imagelib.Encoding.To_PNG (Image);
             begin
-               Status.Finish (if not Send then Copied else Deliver_PNG (Data));
+               Status.Finish (if not Send then Copied
+                              elsif Hostkit.Host.Current = Hostkit.Host.Windows then Deliver_Windows (Image, Data)
+                              else Deliver_PNG (Data));
             end;
          exception
             when others =>  --  AQ: audited exception boundary. A failed copy must not end the worker.

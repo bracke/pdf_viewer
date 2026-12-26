@@ -1,4 +1,5 @@
 with Hostkit.Process;
+with Hostkit.Speech;
 package body Viewer_Speech is
    use Ada.Strings.Unbounded;
    use type Hostkit.Host.Kind;
@@ -38,6 +39,9 @@ package body Viewer_Speech is
       Program : Unbounded_String;
       Arguments : Hostkit.String_Vectors.Vector;
    begin
+      if Hostkit.Host.Current = Hostkit.Host.Windows then
+         return Hostkit.Speech.Speak (Shorten (Text, Most_Bytes));
+      end if;
       return Command (Hostkit.Host.Current, Text, Program, Arguments)
         and then Hostkit.Process.Launch (To_String (Program), Arguments);
    end Speak;
@@ -55,7 +59,10 @@ package body Viewer_Speech is
          when Hostkit.Host.MacOS =>
             Arguments.Append (To_Unbounded_String ("say"));
             Started := Hostkit.Process.Launch ("/usr/bin/killall", Arguments);
-         when Hostkit.Host.Windows | Hostkit.Host.Unsupported =>
+         when Hostkit.Host.Windows =>
+            Hostkit.Speech.Stop;
+            Started := True;
+         when Hostkit.Host.Unsupported =>
             Started := True;
       end case;
    end Stop;

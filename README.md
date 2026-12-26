@@ -221,12 +221,15 @@ the image follows the document's permission to copy text.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux
-uses wl-copy on Wayland and xclip on X11; macOS uses osascript. Windows is
-not supported yet. Documents that forbid copying text forbid this too.
+uses wl-copy on Wayland and xclip on X11; macOS uses osascript. Windows
+puts it on its clipboard as a bitmap with the PNG beside it, through
+Hostkit, untried on Windows so far. Documents that forbid copying text
+forbid this too.
 
 F12 reads the shown page aloud, and each page you turn to after it, with the
 system's speech program: spd-say from speech-dispatcher on Linux and say on
-macOS. F12 again stops it. Windows has no speech yet. Documents whose
+macOS, and Windows' own speech service, reached through Hostkit and untried
+on Windows so far. F12 again stops it. Documents whose
 permissions forbid text extraction for accessibility are not read.
 
 SyncTeX: when a PDF has a .synctex.gz or .synctex file beside it, Ctrl+click
