@@ -108,8 +108,13 @@ preferences to start empty instead.
 writes a new PDF holding the original bytes unchanged followed by one
 incremental update: each highlight becomes a highlight annotation on every
 page it covers and each note a note annotation, so other PDF readers show
-them. The source is never written. Encrypted and repaired documents, and
-documents that forbid copying text, are refused.
+them. The source is never written. Documents that forbid copying text are
+refused. In an encrypted document the added annotations are encrypted with
+the document's own key; if it opens with a password, the viewer asks for it
+when you save, uses it for that save only and keeps it nowhere. A repaired
+document's copy gets a complete cross-reference table, so other readers open
+it without repair; only a document whose page tree had to be rebuilt from
+loose pages is still refused.
 
 Annotations that are already in the document can be changed in that copy
 too. Choose one in the Details or annotations list (F4), then run "Change
@@ -167,8 +172,9 @@ for each document it asks for confirmation; no backup is kept. The new
 file is written beside the original, keeps its permissions and then
 replaces it, so a failed save leaves the original as it was. The marks then
 live in the file, so they are removed from the viewer's private state and
-the document reopens. Encrypted and repaired documents cannot be saved
-into.
+the document reopens. Encrypted and repaired documents are saved into as
+the annotated copy describes; for an encrypted one only the marks are
+written, since its form values and annotation changes are never kept.
 
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the

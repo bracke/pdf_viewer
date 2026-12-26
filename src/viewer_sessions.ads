@@ -100,6 +100,15 @@ package Viewer_Sessions is
    --  Clear all bytes, including unused capacity.
    --  @param Item Masked entry.
    procedure Clear (Item : in out Secret);
+   --  Move an entry: Into gets From's text and From is cleared.
+   --  @param From The entry given up.
+   --  @param Into The entry that takes it, cleared first.
+   procedure Move (From : in out Secret; Into : in out Secret);
+   --  Lend the entry's text to Action for the length of the call, never returning it. Used only to open
+   --  a document again, to save marks into it.
+   --  @param Item Masked entry.
+   --  @param Action Receives the UTF-8 text.
+   procedure Use_Text (Item : Secret; Action : not null access procedure (Text : String));
    --  Masked character count.
    --  @param Item Masked entry.
    --  @return Number of Unicode scalar values.

@@ -167,7 +167,7 @@ is
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
-                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input);
+                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password);
    --  The widget whose field the fill dialog changes.
    Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
@@ -320,10 +320,10 @@ is
    Side_Width : Integer range 150 .. 480 := 200;
    Resize_Side : Boolean := False;
    Folder : Viewer_Chooser.Listing;
-   --  Exports need state and the document's permission; a PDF copy also an unprotected document.
+   --  Exports need state and the document's permission; a page image also an unprotected document.
    function Export_Enabled (Op : Command) return Boolean is
      (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
-      and then (Op in Export_JSON | Export_MD or else not States (Tabs (Current).Slot).Data.Encrypted));
+      and then (Op in Export_JSON | Export_MD | Export_PDF or else not States (Tabs (Current).Slot).Data.Encrypted));
    --  The attachment of the selected Details row, or 0.
    function Chosen_File return Natural;
    --  Ask where to save an attachment, proposing its safe file name.

@@ -145,10 +145,31 @@ package body Viewer_Copies is
       return Result;
    end Edits;
 
+   protected body Save_Key is
+      procedure Hold (From : in out Viewer_Sessions.Secret) is
+      begin
+         Viewer_Sessions.Move (From, Key);
+         Held := True;
+      end Hold;
+      procedure Take (Into : in out Viewer_Sessions.Secret; Found : out Boolean) is
+      begin
+         Found := Held;
+         if Held then
+            Viewer_Sessions.Move (Key, Into);
+            Held := False;
+         end if;
+      end Take;
+      procedure Drop is
+      begin
+         Viewer_Sessions.Clear (Key);
+         Held := False;
+      end Drop;
+   end Save_Key;
+
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
-      Outcome : out Local.Outcome)
+      Outcome : out Local.Outcome; Repair : Boolean := False; Unlock : Boolean := False)
    is
       Canonical : constant String := (if Hostkit.Fs.Is_Link (Source) then "" else Hostkit.Fs.Canonical_Path (Source));
       Hash : Pdflib.Documents.Source_Digest;
@@ -162,13 +183,32 @@ package body Viewer_Copies is
          Library.Create (Result => Result);
       end if;
       if Result = Pdflib.Success then
-         Doc.Open_Source (Input'Unchecked_Access, Library, Result, Repair => False);
+         if Unlock then
+            declare
+               Key : Viewer_Sessions.Secret;
+               Found : Boolean;
+               procedure Open_With (Password : String) is
+               begin
+                  Doc.Open_Source (Input'Unchecked_Access, Library, Result, Password => Password, Repair => Repair);
+               end Open_With;
+            begin
+               Save_Key.Take (Key, Found);
+               if Found then
+                  Viewer_Sessions.Use_Text (Key, Open_With'Access);
+               else
+                  Open_With ("");
+               end if;
+            end;
+         else
+            Doc.Open_Source (Input'Unchecked_Access, Library, Result, Repair => Repair);
+         end if;
       end if;
       if Result = Pdflib.Success then
          Doc.Fingerprint (Hash, Result);
       end if;
       Outcome :=
-        (if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
+        (if Unlock and then Result = Pdflib.Password_Required then Local.Needs_Password
+         elsif Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
             | Pdflib.Password_Required then Local.Refused
          elsif Result /= Pdflib.Success then Local.Failed
          elsif (for some I in Hash'Range =>
@@ -188,9 +228,7 @@ package body Viewer_Copies is
       Changes : constant Copies.Edit_Vectors.Vector := Edits (Value);
       Check : Local.Outcome;
    begin
-      if not Permitted or else Value.Encrypted
-        or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty)
-      then
+      if not Permitted or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty) then
          return Local.Refused;
       end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
@@ -218,7 +256,7 @@ package body Viewer_Copies is
             Ok := Written = Pdflib.Success;
          end Fill;
       begin
-         Open (Source, Value.Digest, Input, Library, Doc, Check);
+         Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then
@@ -239,8 +277,7 @@ package body Viewer_Copies is
       Mode : Natural := 0;
       Check : Local.Outcome;
    begin
-      if not Permitted or else Value.Encrypted
-        or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty)
+      if not Permitted or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty)
         or else Hostkit.Fs.Is_Link (Source) or else Hostkit.Fs.Kind_Of (Source) /= Hostkit.Fs.Ordinary_File_Entry
       then
          return Local.Refused;
@@ -269,7 +306,7 @@ package body Viewer_Copies is
             Ok := Written = Pdflib.Success;
          end Fill;
       begin
-         Open (Source, Value.Digest, Input, Library, Doc, Check);
+         Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Source, True, Fill'Access, Mode => Mode) then

@@ -18,6 +18,9 @@
 * Windows reads pages aloud through its speech service and copies regions as images to its clipboard, both
   through Hostkit; saving marks into an open PDF no longer fails there because the viewer holds the file.
   None of this has run on Windows yet.
+* Annotated copies and "Save marks into this PDF" work for encrypted documents, encrypting what they add with
+  the document's own key and asking for its password when it has one, used once and never kept, and for
+  repaired documents, whose copies open without repair (pdflib D52).
 * Signatures are also checked against the certificate authorities this computer trusts, and "Check revocation
   online" fetches the signers' CRLs and OCSP responses for the current document (pdflib D51). The viewer
   contacts the network only through that command.

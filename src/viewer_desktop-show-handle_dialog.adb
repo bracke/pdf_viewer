@@ -24,9 +24,25 @@ procedure Handle_Dialog (E : Event) is
          Mark_Index := 1;
       else
          Pending_Write := (others => <>);
+         Viewer_Copies.Save_Key.Drop;
+         Clear (Entry_Text);
          Finish;
       end if;
    end Leave_Dialog;
+   --  The password of a document to save into: Enter hands it to the save and writes again.
+   procedure Password_Key is
+   begin
+      case Key is
+         when K.Escape => Leave_Dialog;
+         when K.Enter =>
+            Viewer_Copies.Save_Key.Hold (Entry_Text);
+            Pending_Write.Result := Local.Missing;
+            Queued := True;
+            Finish;
+         when K.Backspace => Backspace (Entry_Text);
+         when others => Type_Character (Entry_Text, E.Char);
+      end case;
+   end Password_Key;
    --  Trust a certificate file, or stop trusting all, on the writer task.
    procedure Trust_Dialog is
    begin
@@ -417,6 +433,8 @@ procedure Handle_Dialog (E : Event) is
 begin
    if Dialog = Save_Error then
       Resolve_Save;
+   elsif Dialog = Save_Password then
+      Password_Key;
    elsif Key = K.Escape then
       Leave_Dialog;
    elsif Dialog = Bind_Keys then

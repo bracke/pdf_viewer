@@ -41,6 +41,20 @@ procedure Synchronize is
       end if;
       Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "saved_in_place" else "export_failed"));
    end Saved_In_Source;
+   --  A user's write: done, or waiting for an overwrite approval or the document's password.
+   procedure Written (Item : Transfer) is
+   begin
+      if Item.Result in Local.Exists | Local.Needs_Password then
+         --  Ask, then write again.
+         Pending_Write := Item;
+         Clear (Entry_Text);
+         Dialog := (if Item.Result = Local.Exists then Confirm_Overwrite else Save_Password);
+      elsif Item.Kind = Write_In_Place then
+         Saved_In_Source (Item);
+      else
+         Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "exported" else "export_failed"));
+      end if;
+   end Written;
    procedure Complete (Item : Transfer) is
       procedure Restore_Result is
       begin
@@ -91,15 +105,9 @@ procedure Synchronize is
             end if;
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
-         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages =>
-            if Item.Result = Local.Exists then
-               Pending_Write := Item;
-               Dialog := Confirm_Overwrite;
-            else
-               Message := To_Unbounded_String
-                 (Text (if Item.Result = Local.Ready then "exported" else "export_failed"));
-            end if;
-         when Write_In_Place => Saved_In_Source (Item);
+         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
+            | Write_In_Place =>
+            Written (Item);
          when Erase =>
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;

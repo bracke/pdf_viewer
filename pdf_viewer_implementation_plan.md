@@ -58,8 +58,8 @@ state are not a catalogue. There is no folder scanning, network synchronization,
 
 User decision 2026-12-25: one exception to the following list. "Save a copy with marks as PDF annotations"
 writes a new, user-chosen file holding the source's bytes unchanged plus one incremental update with the
-local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never written; encrypted and repaired
-documents are refused. A second user decision the same day extends it to form filling: values entered in text,
+local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never written; a later decision
+(2026-12-26, below) admits encrypted and repaired documents. A second user decision the same day extends it to form filling: values entered in text,
 choice, check box and radio fields are held in the tab, drawn over their fields and written into that copy
 (pdflib SPECIFICATION D42). Read-only, password, signature and push-button fields are never filled, nothing is
 submitted, calculated or run. A further decision keeps entered values in the document's private local state
@@ -103,6 +103,13 @@ signers whose revocation is unknown (pdflib SPECIFICATION D51) through httpclien
 once, 4 MiB each and 8 MiB in all, with 5 s to connect and 10 s per transfer, no redirects, cookies or
 credentials. The data is used for that check only and never stored. Asking tells each authority which
 certificate is being checked.
+User decision 2026-12-26: annotated copies and "Save marks into this PDF" also cover encrypted and repaired
+documents (pdflib SPECIFICATION D52). An encrypted document's update is encrypted with its own key; its marks
+are written, its form values and annotation changes still never kept. When the empty user password does not
+open it again, the save asks for the password in a masked dialog; Viewer_Copies.Save_Key holds it until that
+save takes it, wipes it then, and wipes it when the dialog is cancelled. It is never stored or logged. A
+repaired document is reopened with its repair policy, and its update lists every object without /Prev; a
+page tree rebuilt from loose pages stays refused.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

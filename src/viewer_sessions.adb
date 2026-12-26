@@ -41,24 +41,10 @@ package body Viewer_Sessions is
    end Finalize;
    function Length (Item : Secret) return Natural is (Item.Characters);
 
-   procedure Type_Character (Item : in out Secret; Value : Wide_Wide_Character) is
-   begin
-      if Wide_Wide_Character'Pos (Value) not in 32 .. 16#10FFFF#
-        or else Wide_Wide_Character'Pos (Value) in 16#D800# .. 16#DFFF#
-      then
-         return;
-      end if;
-      declare
-         Encoded : String := Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode ([1 => Value]);
-      begin
-         if Item.Used + Encoded'Length <= Item.Bytes'Length then
-            Item.Bytes (Item.Used + 1 .. Item.Used + Encoded'Length) := Encoded;
-            Item.Used := Item.Used + Encoded'Length;
-            Item.Characters := Item.Characters + 1;
-         end if;
-         CryptoLib.Secure_Wipe.Wipe (Encoded'Address, Encoded'Length);
-      end;
-   end Type_Character;
+   procedure Move (From : in out Secret; Into : in out Secret) is separate;
+   procedure Use_Text (Item : Secret; Action : not null access procedure (Text : String)) is separate;
+
+   procedure Type_Character (Item : in out Secret; Value : Wide_Wide_Character) is separate;
 
    procedure Backspace (Item : in out Secret) is
       Last : constant Natural := Item.Used;

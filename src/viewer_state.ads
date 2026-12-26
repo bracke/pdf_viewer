@@ -173,7 +173,9 @@ package Viewer_State is
    --  @enum Failed IO or serialization error.
    --  @enum Refused Policy refusal.
    --  @enum Exists Explicit replacement required.
-   type Outcome is (Ready, Missing, Recovered, Incompatible, Damaged, Read_Only, Conflict, Failed, Refused, Exists);
+   --  @enum Needs_Password The document opens only with its password, which the write must be given.
+   type Outcome is
+     (Ready, Missing, Recovered, Incompatible, Damaged, Read_Only, Conflict, Failed, Refused, Exists, Needs_Password);
    --  Derive the storage identity from a document session.
    --  @param Info Authenticated open.
    --  @return Initial state without any extracted text.

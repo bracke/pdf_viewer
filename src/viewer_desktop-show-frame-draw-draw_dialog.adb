@@ -96,6 +96,22 @@ procedure Draw_Dialog is
       end loop;
    end Recent_Rows;
 
+   --  The dialogs a write opens: overwriting, the document's password and a failed save.
+   procedure Save_Rows is
+   begin
+      if Dialog = Confirm_Overwrite then
+         Label (X, 92, CW, Text ("overwrite"));
+         Label (X, 136, CW, To_String (Pending_Write.Target));
+      elsif Dialog = Save_Password then
+         Label (X, 92, CW, Text ("save_password"));
+         Label (X, 136, CW, Mask (Entry_Text) & "|");
+         Label (X, 172, CW, Text ("save_password_hint"));
+      else
+         Label (X, 92, CW, Text ("save_failed"), Error_Text_Color);
+         Label (X, 136, CW, Text ("save_hint"));
+      end if;
+   end Save_Rows;
+
 begin
    case Dialog is
       when Bind_Keys =>
@@ -118,12 +134,8 @@ begin
          end if;
       when Fill_Text | Fill_Choice =>
          Fill_Rows;
-      when Confirm_Overwrite =>
-         Label (X, 92, CW, Text ("overwrite"));
-         Label (X, 136, CW, To_String (Pending_Write.Target));
-      when Save_Error =>
-         Label (X, 92, CW, Text ("save_failed"), Error_Text_Color);
-         Label (X, 136, CW, Text ("save_hint"));
+      when Confirm_Overwrite | Save_Password | Save_Error =>
+         Save_Rows;
       when Reading_Page => raise Program_Error;
    end case;
 end Draw_Dialog;

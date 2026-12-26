@@ -22,18 +22,37 @@ package Viewer_Copies is
    --  @param Value Local state.
    --  @return Annotations in mark order.
    function Markups (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Markup_Vectors.Vector;
-   --  Open a source as pdflib reads it, without repair, and check that it is still
-   --  the file whose fingerprint the state holds.
+   --  The password a save into an encrypted document opens it with, held from the moment the user
+   --  enters it until that save takes it, and never anywhere else. It is wiped when taken or dropped.
+   protected Save_Key is
+      --  Hold From's text, clearing From; any key held before is wiped.
+      --  @param From The entry.
+      procedure Hold (From : in out Viewer_Sessions.Secret);
+      --  Move the held text into Into, if there is one.
+      --  @param Into Receives the key.
+      --  @param Found Whether one was held.
+      procedure Take (Into : in out Viewer_Sessions.Secret; Found : out Boolean);
+      --  Wipe the held key.
+      procedure Drop;
+   private
+      Key : Viewer_Sessions.Secret;
+      Held : Boolean := False;
+   end Save_Key;
+   --  Open a source as pdflib reads it and check that it is still the file whose
+   --  fingerprint the state holds.
    --  @param Source Original PDF path; a link is refused.
    --  @param Digest Expected fingerprint in hexadecimal.
    --  @param Input Receives the open file.
    --  @param Library Receives the context.
    --  @param Doc Receives the document.
-   --  @param Outcome Ready, Refused (unreadable as is, encrypted or another file) or Failed.
+   --  @param Outcome Ready, Refused (unreadable, encrypted or another file), Needs_Password (with Unlock,
+   --  when the empty password and any held key do not open it) or Failed.
+   --  @param Repair Repair the file as pdflib would when opening it for reading.
+   --  @param Unlock Open an encrypted file with the empty password, or with the key Save_Key holds.
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
-      Outcome : out Viewer_State.Outcome);
+      Outcome : out Viewer_State.Outcome; Repair : Boolean := False; Unlock : Boolean := False);
    --  Write the copy.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.
@@ -42,9 +61,9 @@ package Viewer_Copies is
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
    --  @param Fills Form field values entered in the tab.
-   --  @return Ready, Exists without approval, Refused (path, permission, encrypted or
-   --  repaired document, no highlight, note or field value, a field value pdflib
-   --  refuses, or a source that is no longer the same file) or Failed.
+   --  @return Ready, Exists without approval, Needs_Password for an encrypted document that only opens
+   --  with its password, Refused (path, permission, no highlight, note or field value, a field value or
+   --  a repair pdflib refuses, or a source that is no longer the same file) or Failed.
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace, Permitted : Boolean;
@@ -56,8 +75,8 @@ package Viewer_Copies is
    --  @param Source The open document's path, a regular file and not a link.
    --  @param Permitted Whether the document's permissions allow the copy.
    --  @param Fills Field values to write.
-   --  @return Ready when replaced; Refused for nothing to write, an encrypted, changed or unsuitable source;
-   --  Failed otherwise, the source then unchanged.
+   --  @return Ready when replaced; Needs_Password as for Save; Refused for nothing to write, a changed or
+   --  unsuitable source; Failed otherwise, the source then unchanged.
    function Save_In_Place
      (Value : Viewer_State.Snapshot; Source : String; Permitted : Boolean;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector) return Viewer_State.Outcome;

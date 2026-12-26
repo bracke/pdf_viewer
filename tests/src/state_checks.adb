@@ -166,6 +166,9 @@ procedure State_Checks is
               and then Items (3).Modified = "              ", "note without a time");
    end Check_Markups;
 
+   --  Copies of, and saves into, encrypted and repaired documents (pdflib D52).
+   procedure Check_Protected_Copies is separate;
+
    --  The copy carries the marks as annotations; the source stays as it was.
    procedure Check_PDF_Copy is
       Copy : constant String := Temp & "/annotated.pdf";
@@ -191,8 +194,6 @@ procedure State_Checks is
       Assert (Viewer_Copies.Save (Store, Marked, Original, Original, True, True) = Refused, "never the source");
       Assert (Viewer_Copies.Save (Store, Marked, Original, Temp & "/x.json", True, True) = Refused, "extension");
       Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, False) = Refused, "permission");
-      Marked.Encrypted := True;
-      Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "protected state");
       Marked := Value;
       Marked.Digest (1) := (if Marked.Digest (1) = '0' then '1' else '0');
       Assert (Viewer_Copies.Save (Store, Marked, Original, Copy, True, True) = Refused, "another file");
@@ -661,6 +662,7 @@ begin
    Check_Exports;
    Check_Markups;
    Check_PDF_Copy;
+   Check_Protected_Copies;
    Check_Page_Files;
    Check_Attachment_Files;
    Check_Trusted;
