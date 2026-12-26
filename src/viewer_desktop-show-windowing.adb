@@ -451,12 +451,69 @@ package body Windowing is
       Show_Tab (Target, Slot);
    end Move_Tab;
 
-   procedure Let_Go_Tab (X, Y : Integer) is
+   --  The number of open tabs before tab I.
+   function Count_Before (I : Positive) return Natural is
+      Count : Natural := 0;
+   begin
+      for J in Tabs.all'First .. I - 1 loop
+         if Tabs (J).Id /= 0 then
+            Count := Count + 1;
+         end if;
+      end loop;
+      return Count;
+   end Count_Before;
+
+   function Tab_Place (I : Positive) return Natural is (Count_Before (I));
+
+   procedure Place_Tab (I : Positive; Place : Natural) is
+      Old : constant Views := Tabs.all;
+      Order : array (1 .. Old'Length) of Natural := [others => 0];
+      Count : Natural := 0;
+      Map : array (Old'Range) of Natural := [others => 0];
+      Target : Natural;
+   begin
+      for J in Old'Range loop
+         if Old (J).Id /= 0 and then J /= I then
+            Count := Count + 1;
+            Order (Count) := J;
+         end if;
+      end loop;
+      Target := Natural'Min (Place, Count) + 1;
+      Order (Target + 1 .. Count + 1) := Order (Target .. Count);
+      Order (Target) := I;
+      Count := Count + 1;
+      if Order (1 .. Count) = [for J in 1 .. Count => J] then
+         return;
+      end if;
+      Tabs.all := [others => <>];
+      for K in 1 .. Count loop
+         Tabs (K) := Old (Order (K));
+         Map (Order (K)) := K;
+      end loop;
+      Current := Map (Current);
+      Left_Tab := (if Map (Left_Tab) > 0 then Map (Left_Tab) else Left_Tab);
+      Right_Tab := (if Map (Right_Tab) > 0 then Map (Right_Tab) else Right_Tab);
+      Win.Dirty := True;
+   end Place_Tab;
+
+   --  Let go on its own tab bar: the tab takes the place it was let go at.
+   procedure Drop_On_Bar (X, Held : Integer) is
+      Page_X : constant Integer := Integer (Long_Float (X) * Scale);
+      Bar_X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
+   begin
+      if Held in Tabs.all'Range and then Tabs (Held).Id /= 0 and then Bar_X >= 0 then
+         Place_Tab (Held, Count_Before (First_Tab) + Bar_X / Tab_Span);
+      end if;
+      Win.Dirty := True;
+   end Drop_On_Bar;
+
+   procedure Let_Go_Tab (X, Y, Held : Integer) is
       Bar_Bottom : constant Integer := Integer (72.0 / Scale) + 48;
       OX, OY, PX, PY : Integer;
       Others_Open : Natural := 0;
    begin
       if X in 0 .. Window_Width and then Y in -48 .. Bar_Bottom then
+         Drop_On_Bar (X, Held);
          return;
       end if;
       Origin (This, OX, OY);
@@ -489,9 +546,13 @@ package body Windowing is
       if Tab_Held = 0 or else not (E.Dragging or else E.Released) then
          return False;
       elsif E.Released then
-         Tab_Held := 0;
-         Win.Hold := False;
-         Let_Go_Tab (E.X, E.Y);
+         declare
+            Held : constant Positive := Tab_Held;
+         begin
+            Tab_Held := 0;
+            Win.Hold := False;
+            Let_Go_Tab (E.X, E.Y, Held);
+         end;
       end if;
       return True;
    end Carry_Tab;
@@ -631,4 +692,86 @@ package body Windowing is
          Glfw.Shutdown;
       end if;
    end Cleanup;
+   procedure Keep_Session is
+      Back : constant Positive := This;
+      Order : array (1 .. Max_Windows) of Natural := [others => 0];
+      Count : Natural := 1;
+   begin
+      Order (1) := Focus_Window;
+      for I in Shells'Range loop
+         if I /= Focus_Window and then Shells (I).Live and then not Shells (I).Doomed then
+            Count := Count + 1;
+            Order (Count) := I;
+         end if;
+      end loop;
+      Settings.Session.Clear;
+      for K in 1 .. Count loop
+         if Shells (Order (K)).Live then
+            Switch_To (Order (K));
+            declare
+               Item : Viewer_Settings.Saved_Window;
+            begin
+               for I in Tabs.all'Range loop
+                  if Tabs (I).Id /= 0 then
+                     Item.Files.Append (To_String (Tabs (I).Source));
+                     if I = Current then
+                        Item.Active := Natural (Item.Files.Length);
+                     end if;
+                  end if;
+               end loop;
+               if not Item.Files.Is_Empty then
+                  Settings.Session.Append (Item);
+               end if;
+            end;
+         end if;
+      end loop;
+      Switch_To (Back);
+   end Keep_Session;
+
+   procedure Restore_Session is
+      function Present (Name : String) return Boolean is
+        (Ada.Directories.Exists (Name)
+         and then Ada.Directories."=" (Ada.Directories.Kind (Name), Ada.Directories.Ordinary_File));
+
+      --  Open the files of one saved window in the current window, then select its tab.
+      procedure Reopen (Item : Viewer_Settings.Saved_Window) is
+      begin
+         for Name of Item.Files loop
+            if Present (Name) then
+               Add (Name);
+            end if;
+         end loop;
+         if Item.Active > 0 then
+            for I in Tabs.all'Range loop
+               if Tabs (I).Id /= 0 and then To_String (Tabs (I).Source) = Item.Files (Item.Active) then
+                  Select_Tab (I);
+               end if;
+            end loop;
+         end if;
+      end Reopen;
+
+      Made : Natural;
+   begin
+      if not Files.Is_Empty or else Finder_Test or else not Persistent or else not Settings.Restore_Session then
+         return;
+      end if;
+      for K in Settings.Session.First_Index .. Settings.Session.Last_Index loop
+         declare
+            Item : constant Viewer_Settings.Saved_Window := Settings.Session (K);
+         begin
+            if K = Settings.Session.First_Index then
+               Reopen (Item);
+            elsif (for some Name of Item.Files => Present (Name)) then
+               New_Window (Made);
+               exit when Made = 0;
+               Switch_To (Made);
+               Reopen (Item);
+               Switch_To (1);
+            end if;
+         end;
+      end loop;
+      Focus_Window := 1;
+      Win.Dirty := True;
+   end Restore_Session;
+
 end Windowing;

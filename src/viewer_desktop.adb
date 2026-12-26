@@ -202,7 +202,7 @@ package body Viewer_Desktop is
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
-      New_Window, Move_To_Window, Close_Window,
+      New_Window, Move_To_Window, Close_Window, Move_Tab_Left, Move_Tab_Right,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,

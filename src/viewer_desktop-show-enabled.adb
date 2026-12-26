@@ -57,12 +57,16 @@ function Enabled (Op : Command) return Boolean is
          when Move_To_Window => Open_Count < Max_Windows and then Tabs (Current).Id /= 0
            and then (for some I in Tabs.all'Range => I /= Current and then Tabs (I).Id /= 0),
          when Close_Window => True,
+         when Move_Tab_Left => Tabs (Current).Id /= 0
+           and then (for some I in Tabs.all'First .. Current - 1 => Tabs (I).Id /= 0),
+         when Move_Tab_Right => Tabs (Current).Id /= 0
+           and then (for some I in Current + 1 .. Tabs.all'Last => Tabs (I).Id /= 0),
          when others => Tabs (Current).Id /= 0);
 begin
    return (case Op is
       when Edit_Annotation .. Restore_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
-      when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Close_Window => Window_Enabled (Op),
+      when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
       when Recent_Files => not Settings.Recent.Is_Empty,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,

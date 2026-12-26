@@ -346,11 +346,20 @@ is
       --  there, well away from the bar into a window of its own.
       --  @param X Where it was let go, in the window's screen coordinates.
       --  @param Y Where it was let go, in the window's screen coordinates.
-      procedure Let_Go_Tab (X, Y : Integer);
+      --  @param Held The tab, which on its own tab bar takes the place it was let go at.
+      procedure Let_Go_Tab (X, Y, Held : Integer);
       --  Take the pointer's moves while a tab is carried, and let go of it on release.
       --  @param E The event.
       --  @return Whether the event was a carried tab's.
       function Carry_Tab (E : Event) return Boolean;
+      --  The place of a tab among the window's open tabs, from 0.
+      --  @param I An open tab.
+      --  @return Its place.
+      function Tab_Place (I : Positive) return Natural;
+      --  Move an open tab of the current window to another place among its open tabs.
+      --  @param I The tab.
+      --  @param Place Its new place, from 0; past the last moves it to the end.
+      procedure Place_Tab (I : Positive; Place : Natural);
       --  Close the current window once this pass is over, or quit with the last.
       procedure Close_Window;
       --  Release the windows Close_Window marked.
@@ -360,6 +369,10 @@ is
       function Open_Count return Natural;
       --  Release every window and the shared parts of the desktop.
       procedure Cleanup;
+      --  Note every open window's tabs in the preferences, the one with the keyboard first.
+      procedure Keep_Session;
+      --  Reopen the windows and tabs of the last session that still exist, when no file was given.
+      procedure Restore_Session;
    end Windowing;
    use Windowing;
    --  Whether a command can run now.
@@ -929,6 +942,7 @@ begin
       end loop;
    end if;
    if Open_Window then
+      Restore_Session;
       Event_Loop;
    end if;
    Cleanup;

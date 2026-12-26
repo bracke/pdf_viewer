@@ -96,6 +96,13 @@ command menu does the same from the keyboard. Opening a file that is
 already open, in any window, shows its tab and brings that window forward.
 Files opened by the system or dropped go to the window that has the
 keyboard. Marks, saved positions and preferences are shared by all windows.
+Drag a tab along the tab bar to change its place, or move the current tab
+with Ctrl+Shift+Page Up and Ctrl+Shift+Page Down.
+
+Started without files, the viewer reopens the windows and tabs that were
+open when it last quit, skipping files that no longer exist. The window that
+had the keyboard comes back first. Set `restore_session = false` in the
+preferences to start empty instead.
 
 "Save a copy with marks as PDF annotations" (command menu, or a bound key)
 writes a new PDF holding the original bytes unchanged followed by one

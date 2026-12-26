@@ -76,7 +76,8 @@ procedure Handle (E : Event) is
          Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark, Config.Edit_Annotation => Edit_Annotation,
          Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation,
          Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
-         Config.Close_Window => Close_Window];
+         Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
+         Config.Move_Tab_Right => Move_Tab_Right];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -638,6 +639,16 @@ procedure Handle (E : Event) is
       end loop;
    end Apply_Key;
 
+   --  Ctrl+Shift+Page Up and Page Down move the current tab.
+   procedure Page_Key is
+   begin
+      if E.Shift then
+         Execute (if Key = K.Page_Up then Move_Tab_Left else Move_Tab_Right);
+      else
+         Apply_Key (Primary_Keys);
+      end if;
+   end Page_Key;
+
    procedure Primary_Input is
    begin
       case Key is
@@ -648,6 +659,7 @@ procedure Handle (E : Event) is
          when K.R => Execute (if E.Shift then Rotate_Left else Rotate_Right);
          when K.N => Execute (if E.Shift then New_Window else Add_Note);
          when K.W => Execute (if E.Shift then Close_Window else Close_Tab);
+         when K.Page_Up | K.Page_Down => Page_Key;
          when others => Apply_Key (Primary_Keys);
       end case;
    end Primary_Input;
@@ -754,6 +766,11 @@ procedure Handle (E : Event) is
       end if;
    end Navigate;
 
+   --  Shift with an arrow or, without the primary key, Page Up or Page Down extends the selection.
+   function Extends_Selection return Boolean is
+     (E.Shift and then Info.Pages > 0
+      and then (Key in K.Left | K.Right or else (Key in K.Page_Up | K.Page_Down and then not E.Primary)));
+
    procedure Text_Input is
    begin
       if Key = K.Escape and then Has_Text then
@@ -771,7 +788,7 @@ procedure Handle (E : Event) is
          Select_Text (Drag_Start, Drag_Start);
       elsif Moving_Selection then
          Continue_Drag;
-      elsif E.Shift and then Key in K.Left | K.Right | K.Page_Up | K.Page_Down and then Info.Pages > 0 then
+      elsif Extends_Selection then
          Extend_Selection;
       else
          Navigate;

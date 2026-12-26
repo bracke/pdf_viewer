@@ -346,6 +346,7 @@ procedure Execute (Op : Command) is
             Settings.Width := Integer'Max (320, Integer'Min (16384, Window_Width));
             Settings.Height := Integer'Max (240, Integer'Min (16384, Window_Height));
             Settings.Mode := Mode'Pos (Tab.Layout);
+            Keep_Session;
             Settings_Dirty := True;
          end if;
       else
@@ -367,6 +368,19 @@ procedure Execute (Op : Command) is
       Cycle (1);
    end Close_Current;
 
+   --  Open, close and move windows, and move tabs within a window.
+   procedure Windows_Command is
+      Made : Natural;
+   begin
+      case Op is
+         when New_Window => Windowing.New_Window (Made);
+         when Move_To_Window => Move_Tab;
+         when Close_Window => Windowing.Close_Window;
+         when Move_Tab_Left => Place_Tab (Current, Integer'Max (0, Tab_Place (Current) - 1));
+         when others => Place_Tab (Current, Tab_Place (Current) + 1);
+      end case;
+   end Windows_Command;
+
    procedure Window_Command is
    begin
       case Op is
@@ -386,14 +400,7 @@ procedure Execute (Op : Command) is
             Close_Current;
          when Reload =>
             Viewer_Sessions.Reload (App, Tab.Id, not Info.Repair_Mode, Status);
-         when New_Window =>
-            declare
-               Made : Natural;
-            begin
-               Windowing.New_Window (Made);
-            end;
-         when Move_To_Window => Move_Tab;
-         when Close_Window => Windowing.Close_Window;
+         when New_Window .. Move_Tab_Right => Windows_Command;
          when others => raise Program_Error;
       end case;
    end Window_Command;
@@ -413,7 +420,7 @@ begin
       when Quit =>
          Request_Quit;
       when Bookmark_Page .. Restore_Annotation => Mark_Action (Op);
-      when Full_Screen .. Close_Window | Toggle_Sidebar => Window_Command;
+      when Full_Screen .. Move_Tab_Right | Toggle_Sidebar => Window_Command;
       when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;
       when others => View_Options;

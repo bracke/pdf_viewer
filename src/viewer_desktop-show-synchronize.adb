@@ -114,6 +114,12 @@ procedure Synchronize is
                Writer_Busy := False;
                Writing_Action := False;
                Complete_In_Origin (Item);
+               --  Any window may have been waiting for the writer to settle.
+               for S of Shells loop
+                  if S.Live then
+                     S.Shell.Dirty := True;
+                  end if;
+               end loop;
             else
                null;
             end select;

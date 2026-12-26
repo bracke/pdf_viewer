@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Tabs can be reordered by dragging them along the tab bar, or with Ctrl+Shift+Page Up and Page Down.
+* Started without files, the viewer reopens the windows and tabs open when it last quit.
+* Fixed a window that could stop redrawing after a state save finished while another window was in front.
 * Added separate windows: Ctrl+Shift+N opens one, Ctrl+Shift+W closes one, and a tab dragged off the tab bar
   moves into a window of its own or into the window it is let go over.
 * Added changing the document's own annotations in the annotated copy: new text, removal and restoring, kept with the marks.

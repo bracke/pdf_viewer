@@ -722,6 +722,7 @@ procedure Desktop_Checks is
    procedure Annotation_Edit_Check is separate;
    --  Windows open, take a dragged tab, show an open file and close.
    procedure Window_Check is separate;
+   procedure Session_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -943,4 +944,5 @@ begin
    Shapes_Check;
    Annotation_Edit_Check;
    Window_Check;
+   Session_Check;
 end Desktop_Checks;

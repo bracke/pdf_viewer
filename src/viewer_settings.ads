@@ -1,4 +1,5 @@
 with Ada.Containers.Indefinite_Vectors;
+with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 with Viewer_Files;
 with Guikit.Draw;
@@ -96,6 +97,8 @@ package Viewer_Settings is
    --  @enum New_Window Open another window.
    --  @enum Move_To_Window Move the current tab into a window of its own.
    --  @enum Close_Window Close the current window and its tabs.
+   --  @enum Move_Tab_Left Move the current tab one place towards the start of the tab bar.
+   --  @enum Move_Tab_Right Move the current tab one place towards the end of the tab bar.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -111,11 +114,23 @@ package Viewer_Settings is
                    Copy_Region, Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box,
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
-                   Close_Window);
+                   Close_Window, Move_Tab_Left, Move_Tab_Right);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.
    package Paths is new Ada.Containers.Indefinite_Vectors (Positive, String);
+   --  Most windows and tabs a saved session keeps.
+   Session_Windows : constant := 4;
+   Session_Tabs : constant := 32;
+   --  The open documents of one window when the viewer last quit.
+   --  @field Files Tab paths in tab order.
+   --  @field Active The selected tab, from 1, or 0 for none.
+   type Saved_Window is record
+      Files : Paths.Vector;
+      Active : Natural range 0 .. Session_Tabs := 0;
+   end record;
+   --  Saved windows, the first being the one with the keyboard.
+   package Window_Lists is new Ada.Containers.Vectors (Positive, Saved_Window);
    --  Window and reading defaults.
    --  @field Width Window width.
    --  @field Height Window height.
@@ -133,6 +148,8 @@ package Viewer_Settings is
    --  @field Bindings Digit and Alt letter shortcuts.
    --  @field Recovered Backup was used.
    --  @field Recent At most twenty paths.
+   --  @field Restore_Session Reopen the last session's windows and tabs when started without files.
+   --  @field Session Windows and tabs open when the viewer last quit.
    --  @field Writable Compatible preferences.
    type Config is record
       Width : Positive range 320 .. 16384 := 1024;
@@ -150,6 +167,8 @@ package Viewer_Settings is
       Bindings : Shortcuts := [others => Unassigned];
       Recovered : Boolean := False;
       Recent : Paths.Vector;
+      Restore_Session : Boolean := True;
+      Session : Window_Lists.Vector;
       Writable : Boolean := True;
    end record;
    --  Insert or move a recent path to the top.

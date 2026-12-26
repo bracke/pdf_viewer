@@ -74,6 +74,65 @@ package body Viewer_Settings is
       return True;
    end Read_Recent;
 
+   function Valid_Path (Name : String) return Boolean is
+     (Name'Length in 1 .. 4096 and then Guikit.Utf8.Is_Valid (Name) and then (for all C of Name => C /= ASCII.NUL));
+
+   --  Read the saved windows: an array of path arrays and a matching array of selected tabs.
+   function Read_Session (D : in out Document; Value : in out Config) return Boolean is
+      List : constant Node := D.Find ("windows");
+      Chosen : constant Node := D.Find ("active");
+   begin
+      Value.Session.Clear;
+      if List = No_Node then
+         return True;
+      elsif D.Kind (List) /= Array_Value or else D.Kind (Chosen) /= Array_Value
+        or else D.Length (List) > Session_Windows or else D.Length (Chosen) /= D.Length (List)
+      then
+         return False;
+      end if;
+      for I in 1 .. D.Length (List) loop
+         declare
+            Files : constant Node := D.Element (List, I);
+            Item : Saved_Window;
+         begin
+            if D.Kind (Files) /= Array_Value or else D.Length (Files) > Session_Tabs then
+               return False;
+            end if;
+            for J in 1 .. D.Length (Files) loop
+               declare
+                  Name : constant String := D.As_String (D.Element (Files, J));
+               begin
+                  if not Valid_Path (Name) then
+                     return False;
+                  end if;
+                  Item.Files.Append (Name);
+               end;
+            end loop;
+            Item.Active := Natural (D.As_Integer (D.Element (Chosen, I)));
+            if Item.Active > Natural (Item.Files.Length) then
+               return False;
+            end if;
+            Value.Session.Append (Item);
+         end;
+      end loop;
+      return True;
+   end Read_Session;
+
+   --  Read the optional on and off preferences that are present.
+   procedure Read_Switches (D : in out Document; Value : in out Config) is
+      procedure Switch (Key : String; Item : in out Boolean) is
+      begin
+         if D.Find (Key) /= No_Node then
+            Item := D.As_Boolean (D.Find (Key));
+         end if;
+      end Switch;
+   begin
+      Switch ("separate_cover", Value.Separate_Cover);
+      Switch ("auto_reload", Value.Auto_Reload);
+      Switch ("restore_session", Value.Restore_Session);
+      Switch ("dark_pages", Value.Dark_Pages);
+   end Read_Switches;
+
    function Decode (Data : String; Value : out Config) return Boolean is
       D : Document;
       Error : Tomllib.Errors.Error_Info;
@@ -88,15 +147,7 @@ package body Viewer_Settings is
       if D.Find ("locale") /= No_Node then
          Value.Locale := Language'Value (D.As_String (D.Find ("locale")));
       end if;
-      if D.Find ("separate_cover") /= No_Node then
-         Value.Separate_Cover := D.As_Boolean (D.Find ("separate_cover"));
-      end if;
-      if D.Find ("auto_reload") /= No_Node then
-         Value.Auto_Reload := D.As_Boolean (D.Find ("auto_reload"));
-      end if;
-      if D.Find ("dark_pages") /= No_Node then
-         Value.Dark_Pages := D.As_Boolean (D.Find ("dark_pages"));
-      end if;
+      Read_Switches (D, Value);
       if D.Find ("source_editor") /= No_Node and then D.As_String (D.Find ("source_editor"))'Length <= 1024 then
          Value.Source_Editor := Ada.Strings.Unbounded.To_Unbounded_String (D.As_String (D.Find ("source_editor")));
       end if;
@@ -115,7 +166,7 @@ package body Viewer_Settings is
       if D.Find ("mode") /= No_Node then
          Value.Mode := Natural (D.As_Integer (D.Find ("mode")));
       end if;
-      return Read_Keys (D, Value) and then Read_Recent (D, Value);
+      return Read_Keys (D, Value) and then Read_Recent (D, Value) and then Read_Session (D, Value);
    exception
       when Constraint_Error | Kind_Error => return False;
    end Decode;
@@ -153,6 +204,29 @@ package body Viewer_Settings is
          return False;
    end Load;
 
+   --  Add the saved windows to the preferences document, when there are any.
+   procedure Put_Session (D : in out Document; Root : Node; Value : Config) is
+      Windows : constant Node := D.New_Array;
+      Active : constant Node := D.New_Array;
+   begin
+      if Value.Session.Is_Empty then
+         return;
+      end if;
+      for Item of Value.Session loop
+         declare
+            Files : constant Node := D.New_Array;
+         begin
+            for Name of Item.Files loop
+               D.Append (Files, D.New_String (Name));
+            end loop;
+            D.Append (Windows, Files);
+            D.Append (Active, D.New_Integer (Long_Long_Integer (Item.Active)));
+         end;
+      end loop;
+      D.Set (Root, "windows", Windows);
+      D.Set (Root, "active", Active);
+   end Put_Session;
+
    function Save (Store : Viewer_Files.Owner; Value : Config) return Boolean is
       D : Document;
       Root : constant Node := D.Root;
@@ -185,6 +259,8 @@ package body Viewer_Settings is
          D.Append (List, D.New_String (Item));
       end loop;
       D.Set (Root, "recent", List);
+      D.Set (Root, "restore_session", D.New_Boolean (Value.Restore_Session));
+      Put_Session (D, Root, Value);
       declare
          Data : constant String := Tomllib.Serializers.To_String (D);
       begin
