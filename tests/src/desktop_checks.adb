@@ -733,6 +733,7 @@ procedure Desktop_Checks is
    procedure Page_Copy_Check is separate;
    procedure Crop_Outline_Check is separate;
    procedure In_Place_Check is separate;
+   procedure Print_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -966,4 +967,5 @@ begin
    Page_Copy_Check;
    Crop_Outline_Check;
    In_Place_Check;
+   Print_Check;
 end Desktop_Checks;

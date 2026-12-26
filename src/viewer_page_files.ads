@@ -18,15 +18,19 @@ package Viewer_Page_Files is
    --  Resolution at which a page fits Most_Pixels.
    --  @param Width Canonical width in points.
    --  @param Height Canonical height in points.
-   --  @return At most Export_DPI; 0.0 for a page without area.
-   function Resolution (Width, Height : Long_Float) return Long_Float;
+   --  @param Wanted The resolution asked for, such as Export_DPI or a printer's.
+   --  @return At most Wanted; 0.0 for a page without area.
+   function Resolution (Width, Height : Long_Float; Wanted : Long_Float := Export_DPI) return Long_Float;
 
    --  Render a page of an open document, highlights and local marks left out.
    --  @param Doc The document.
    --  @param Page Page number.
    --  @param Picture Receives the page as opaque RGBA.
    --  @param Ok Whether it rendered completely.
-   procedure Render (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean)
+   --  @param Wanted The resolution asked for, lowered so the page fits Most_Pixels.
+   procedure Render
+     (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean;
+      Wanted : Long_Float := Export_DPI)
      with Pre => Doc.Is_Open;
 
    --  Write one page as PNG.

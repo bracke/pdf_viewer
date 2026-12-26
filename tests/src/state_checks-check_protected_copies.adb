@@ -64,41 +64,6 @@ procedure Check_Protected_Copies is
       return List.Length;
    end Notes;
 
-   --  The state of Path opened with Password through the session, as the viewer has it.
-   function Opened (Path, Password : String) return Snapshot is
-      Id : S.Session_Id;
-      Info : S.Snapshot;
-      Key : S.Secret;
-      Accepted : Boolean;
-      procedure Wait is
-      begin
-         while S.Pending (App) > 0 loop
-            S.Poll (App);
-            delay 0.001;
-         end loop;
-      end Wait;
-   begin
-      S.Open (App, Path, Id, Code);
-      Wait;
-      Key.Set (Password, Accepted);
-      S.Answer (App, Id, Key, Code);
-      Wait;
-      Info := S.Inspect (App, Id);
-      S.Close (App, Id);
-      Assert (Info.Result = Pdflib.Success, "locked source " & Info.Result'Image);
-      return Initial (Info);
-   end Opened;
-
-   --  Hold Text as the save key, as the password dialog does.
-   procedure Hold (Text : String) is
-      Key : S.Secret;
-      Accepted : Boolean;
-   begin
-      Key.Set (Text, Accepted);
-      Viewer_Copies.Save_Key.Hold (Key);
-      Assert (S.Length (Key) = 0, "the entry is cleared when held");
-   end Hold;
-
    Open_Path : constant String := Temp & "/open-encrypted.pdf";
    Locked_Path : constant String := Temp & "/locked.pdf";
    Broken_Path : constant String := Temp & "/broken.pdf";
@@ -114,20 +79,20 @@ begin
    Assert (Viewer_Copies.Save (Store, Marked, Open_Path, Copy, True, True) = Ready, "encrypted copy");
    Assert (Notes (Copy) = 1, "the note in the encrypted copy");
    --  A user password: asked for, used once, wrong ones asked for again.
-   Marked := Opened (Locked_Path, "u");
+   Marked := Inspect_Locked (Locked_Path, "u");
    Assert (Put (Marked, Note), "locked state");
    Assert (Viewer_Copies.Save (Store, Marked, Locked_Path, Copy, True, True) = Needs_Password, "asks");
-   Hold ("wrong");
+   Hold_Key ("wrong");
    Assert (Viewer_Copies.Save (Store, Marked, Locked_Path, Copy, True, True) = Needs_Password, "wrong password");
-   Hold ("u");
+   Hold_Key ("u");
    Assert (Viewer_Copies.Save (Store, Marked, Locked_Path, Copy, True, True) = Ready, "with the password");
    Assert (Notes (Copy, "u") = 1, "the note in the locked copy");
    Assert (Viewer_Copies.Save (Store, Marked, Locked_Path, Copy, True, True) = Needs_Password,
            "the password is not kept");
-   Hold ("u");
+   Hold_Key ("u");
    Viewer_Copies.Save_Key.Drop;
    Assert (Viewer_Copies.Save (Store, Marked, Locked_Path, Copy, True, True) = Needs_Password, "dropped");
-   Hold ("u");
+   Hold_Key ("u");
    Assert (Viewer_Copies.Save_In_Place (Marked, Locked_Path, True, Copies.Fill_Vectors.Empty_Vector) = Ready,
            "saved into the locked file");
    Assert (Notes (Locked_Path, "u") = 1, "the note in the locked file");

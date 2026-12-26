@@ -62,6 +62,41 @@ procedure State_Checks is
       Assert (Info.Result = Pdflib.Success, "state source");
       return Initial (Info);
    end Inspect;
+   --  The state of Path opened with Password through the session, as the viewer has it.
+   function Inspect_Locked (Path, Password : String) return Snapshot is
+      Id : S.Session_Id;
+      Info : S.Snapshot;
+      Key : S.Secret;
+      Accepted : Boolean;
+      procedure Wait is
+      begin
+         while S.Pending (App) > 0 loop
+            S.Poll (App);
+            delay 0.001;
+         end loop;
+      end Wait;
+   begin
+      S.Open (App, Path, Id, Code);
+      Wait;
+      Key.Set (Password, Accepted);
+      S.Answer (App, Id, Key, Code);
+      Wait;
+      Info := S.Inspect (App, Id);
+      S.Close (App, Id);
+      Assert (Info.Result = Pdflib.Success, "locked source " & Info.Result'Image);
+      return Initial (Info);
+   end Inspect_Locked;
+
+   --  Hold Text as the save key, as the password dialog does.
+   procedure Hold_Key (Text : String) is
+      Key : S.Secret;
+      Accepted : Boolean;
+   begin
+      Key.Set (Text, Accepted);
+      Viewer_Copies.Save_Key.Hold (Key);
+      Assert (S.Length (Key) = 0, "the entry is cleared when held");
+   end Hold_Key;
+
    M : Mark := (Kind => Highlight, Body_Text => To_Unbounded_String ("[link](file) <b>"),
                 Quote => To_Unbounded_String ("Reader"), others => <>);
    procedure Check_Round_Trip is
@@ -199,6 +234,9 @@ procedure State_Checks is
 
    --  Copies of, and saves into, encrypted and repaired documents (pdflib D52).
    procedure Check_Protected_Copies is separate;
+
+   --  Printing through a fake spooler.
+   procedure Check_Printing is separate;
 
    --  The copy carries the marks as annotations; the source stays as it was.
    procedure Check_PDF_Copy is
@@ -696,6 +734,7 @@ begin
    Check_Markups;
    Check_PDF_Copy;
    Check_Protected_Copies;
+   Check_Printing;
    Check_Page_Files;
    Check_Attachment_Files;
    Check_Trusted;

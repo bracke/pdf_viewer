@@ -31,6 +31,7 @@ begin
             when Clear_Trust =>
                Request.Result := Viewer_Trust.Forget (Store);
                Request.Anchors := Viewer_Trust.Load (Store);
+            when List_Printers | Print_Job => Print_Work (Request);
          end case;
       exception
          when others =>  --  AQ: audited exception boundary. Return failure through Finish and keep serving requests.

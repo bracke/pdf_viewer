@@ -210,7 +210,7 @@ package body Viewer_Desktop is
       New_Window, Move_To_Window, Close_Window, Move_Tab_Left, Move_Tab_Right,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Toggle_System_Trust, Check_Online,
-      Toggle_Auto_Revocation,
+      Toggle_Auto_Revocation, Print_Document,
       Present, Measure, Magnify, Read_Aloud, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
       Draw_Polygon, Add_Stamp, Adjust_Drawings,

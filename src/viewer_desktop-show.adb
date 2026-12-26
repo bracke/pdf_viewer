@@ -1,3 +1,5 @@
+with Hostkit;
+with Viewer_Printing;
 separate (Viewer_Desktop)
 function Show
   (Files : Viewer_Chooser.Paths.Vector; Text : not null access function (Key : String) return String;
@@ -73,7 +75,7 @@ is
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Add_Trust, Remove_Trust,
-                         Clear_Trust);
+                         Clear_Trust, List_Printers, Print_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -94,6 +96,9 @@ is
       Replace, Permitted, Locked : Boolean := False;
       --  The window that asked for a user's write, which hears how it went.
       Origin : Natural := 0;
+      --  The printers found, the default in Other; and what to print.
+      Printers : Hostkit.String_Vectors.Vector;
+      Job : Viewer_Printing.Options;
    end record;
    --  Write a user-selected file on the writer task.
    --  @param Store Private directory to protect.
@@ -120,6 +125,8 @@ is
       entry Start_Work (Item : Transfer);
       entry Finish (Item : out Transfer);
    end Writer;
+   --  On the writer task: find the printers, or print, for Request.
+   procedure Print_Work (Request : in out Transfer) is separate;
    task body Writer is separate;
    type Record_State is record
       Data : Local.Snapshot;
@@ -167,7 +174,12 @@ is
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
-                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password);
+                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password,
+                        Print_Setup);
+   --  The print dialog: the printers found, what is chosen, and the row the keys change.
+   Printer_Names : Hostkit.String_Vectors.Vector;
+   Print_Choice : Viewer_Printing.Options;
+   Print_Row : Positive := 1;
    --  The widget whose field the fill dialog changes.
    Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
@@ -778,49 +790,8 @@ is
    --  The new outline entry's title, or the chosen entry's new title, from the note dialog.
    procedure Keep_Outline_Title (Title : String) is separate;
    procedure Handle_Dialog (E : Event) is separate;
-   procedure Start_Presentation is
-      T : View renames Tabs (Current);
-   begin
-      Presenting := True;
-      Advancing := False;
-      Presented_Layout := T.Layout;
-      Presented_Sizing := T.Sizing;
-      Presented_Factor := T.Factor;
-      T.Layout := Single;
-      T.Sizing := Whole;
-      T.X := 0.0;
-      T.Y := 0.0;
-      T.Pinned := False;
-      Focused := True;
-      Presented_Full_Screen := not Headless and then not W.Full_Screen.Is_Full_Screen (Native);
-      if Presented_Full_Screen then
-         W.Full_Screen.Enter (Native, Win.Saved);
-      end if;
-      Move_View (App, T.Id);
-      Message := To_Unbounded_String (Text ("present_hint"));
-   end Start_Presentation;
-
-   procedure Stop_Presentation is
-      T : View renames Tabs (Current);
-   begin
-      Presenting := False;
-      Advancing := False;
-      Focused := False;
-      T.Layout := Presented_Layout;
-      T.Sizing := Presented_Sizing;
-      T.Factor := Presented_Factor;
-      if T.Layout in Spread | Continuous_Spread then
-         T.Page := Spread_Start (T.Page);
-      end if;
-      T.X := 0.0;
-      T.Y := 0.0;
-      if Presented_Full_Screen and then W.Full_Screen.Is_Full_Screen (Native) then
-         W.Full_Screen.Leave (Native, Win.Saved);
-      end if;
-      Presented_Full_Screen := False;
-      Move_View (App, T.Id);
-      Message := Null_Unbounded_String;
-   end Stop_Presentation;
+   procedure Start_Presentation is separate;
+   procedure Stop_Presentation is separate;
 
    --  The distance between the two measured points in millimetres, inches
    --  and points.

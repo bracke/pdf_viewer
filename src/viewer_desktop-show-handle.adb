@@ -65,6 +65,7 @@ procedure Handle (E : Event) is
          Config.Toggle_System_Trust => Toggle_System_Trust,
          Config.Check_Online => Check_Online,
          Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
+         Config.Print_Document => Print_Document,
          Config.Present => Present,
          Config.Measure => Measure,
          Config.Magnify => Magnify,
@@ -644,7 +645,8 @@ procedure Handle (E : Event) is
       (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
       (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
-      (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark)];
+      (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark),
+      (K.P, Print_Document)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),

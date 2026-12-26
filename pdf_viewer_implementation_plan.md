@@ -124,8 +124,15 @@ colour approximations and other unsupported features remain governed by the *act
 capability matrix. Do not equate opening a file with rendering every page. Never claim ISO PDF,
 PDF/A, PDF/X or accessibility conformance.
 
-OS printing and page-image export are useful future additions, but excluded from this baseline until
-explicitly scoped and a native printing/output backend is qualified. Exporting local reading notes
+User decision 2026-12-26: the viewer prints, from a Print dialog (Ctrl+P) that chooses the printer, the pages
+(every page or a list such as 1-3,7), copies, two-sided printing and whether marks and filled-in fields are
+included. A document whose permissions do not allow printing is refused. The work runs on the writer task,
+never the GUI thread. On Linux and macOS the PDF goes to CUPS's lp, with its arguments as a vector, in the C
+locale, bounded to 60 seconds and 64 KiB of output: the source itself after a fingerprint check, or with marks
+an annotated copy in a private temporary folder that is deleted once lp has it. lp cannot take an encrypted
+document, so its pages go as 300 dpi PNG pictures, after the same masked password prompt as saving; the
+pictures are deleted too. Windows has no program to hand a PDF to, so every page goes to the printer as a 300
+dpi picture through Hostkit.Printing (GDI). The printer list comes from lpstat or EnumPrinters. Exporting local reading notes
 is included; it does not produce a modified PDF. Local paths come only from explicit user choices.
 
 PDF links are inert descriptors. Internal destinations are handled by application commands for valid
@@ -358,8 +365,8 @@ accessibility paths; no alternative copy route. If policy data is inconsistent, 
 and apply the more restrictive applicable permission until explicitly resolved. These are application
 policy choices, not a claim that /P cryptographically prevents extraction by other software.
 Local reading position, geometry-only bookmarks and user-authored notes do not edit the PDF; they
-remain allowed. Neither user nor owner access enables PDF editing, form submission, printing or
-other out-of-scope operations.
+remain allowed. Neither user nor owner access enables PDF editing, form submission or other
+out-of-scope operations; printing follows the document's print permission (user decision 2026-12-26).
 
 For encrypted documents retain no decrypted page rasters, full extracted text, annotation/form
 contents, metadata snippets, or document quotes in persistent storage by default, even with owner
@@ -820,7 +827,7 @@ owning project. Do not fork its parsing/rendering logic or unnecessarily create 
 Decisions made for this baseline without an explicit user choice: provisional app/crate name,
 separate application rather than multi-format Books expansion, Books-matching dual-license proposal,
 Linux-first three-platform target, read-only viewer scope with local annotations, confirmed HTTP(S)
-link policy, printing/image export deferred, digest-based state, theme preserving page colors,
+link policy, printing/image export deferred (both since added by user decision), digest-based state, theme preserving page colors,
 initial resource limits and zoom range. New decisions: use native authentication and repair in V1,
 respect reported user-access copy and accessibility permissions, keep decrypted content out of
 persistent state by default, offer strict opening, and use sRGB unless output-profile presentation

@@ -25,6 +25,7 @@ function Enabled (Op : Command) return Boolean is
          when Go_Back => Tabs (Current).Past.Count > 0,
          when Go_Forward => Tabs (Current).Future.Count > 0,
          when Reload => Allowed (App, Tabs (Current).Id, Reopen),
+         when Print_Document => Has_State and then Allowed (App, Tabs (Current).Id, Print_Pages),
          when others => Allowed (App, Tabs (Current).Id, Read_Page));
    --  Whether a command that writes a file or the trusted certificates can run.
    function Saving_Enabled (Op : Command) return Boolean is

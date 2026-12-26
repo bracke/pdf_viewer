@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Printing: Ctrl+P opens a Print dialog for the printer, pages, copies, two-sided printing and marks. Linux
+  and macOS hand the PDF to CUPS's lp (encrypted documents as page pictures); Windows prints pages as pictures
+  through Hostkit's GDI printing, which has only been compile-checked. Documents that forbid printing are
+  refused.
 * "Save marks into this PDF" writes the marks, fields and annotation changes into the open file, after confirmation.
 * Pages can be reordered, left out or merged with another PDF's pages into a new PDF.
 * Pages can be turned, and another PDF's chosen pages inserted anywhere, in a new PDF; dragging thumbnails

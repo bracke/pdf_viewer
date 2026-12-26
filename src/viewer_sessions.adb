@@ -416,6 +416,7 @@ package body Viewer_Sessions is
             when Copy_Text | Export_Text | Expose_Selection =>
                return not Info.Inconsistent and then (Full or else Sec.Allowed.Copy);
             when Save_Content | Save_Quote => return not Sec.Encrypted;
+            when Print_Pages => return Full or else Sec.Allowed.Print;
             when Accessible_Text =>
                return not Info.Inconsistent and then (Full or else Sec.Allowed.Extract_For_Accessibility);
             when others => return True;

@@ -29,6 +29,9 @@ procedure Handle_Dialog (E : Event) is
          Finish;
       end if;
    end Leave_Dialog;
+   --  The print dialog's rows: printer, pages, copies, sides and marks. Up and Down choose a row,
+   --  Left and Right change it, the page list is typed, and Enter prints.
+   procedure Print_Key is separate;
    --  The password of a document to save into: Enter hands it to the save and writes again.
    procedure Password_Key is
    begin
@@ -430,11 +433,18 @@ procedure Handle_Dialog (E : Event) is
          when others => null;
       end case;
    end Document_Dialog;
+   --  The dialogs around a write: a failed save, the document's password and printing.
+   procedure Write_Dialog is
+   begin
+      case Dialog is
+         when Save_Error => Resolve_Save;
+         when Save_Password => Password_Key;
+         when others => Print_Key;
+      end case;
+   end Write_Dialog;
 begin
-   if Dialog = Save_Error then
-      Resolve_Save;
-   elsif Dialog = Save_Password then
-      Password_Key;
+   if Dialog in Save_Error | Save_Password | Print_Setup then
+      Write_Dialog;
    elsif Key = K.Escape then
       Leave_Dialog;
    elsif Dialog = Bind_Keys then

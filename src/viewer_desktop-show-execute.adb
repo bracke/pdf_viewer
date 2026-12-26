@@ -331,6 +331,14 @@ procedure Execute (Op : Command) is
       end if;
    end Tool_Command;
 
+   --  Find the printers on the writer task; the print dialog opens when they are known.
+   procedure Start_Print is
+   begin
+      Pending_Write := (Kind => List_Printers, Slot => Tab.Slot, others => <>);
+      Queued := True;
+      Message := To_Unbounded_String (Text ("printers_finding"));
+   end Start_Print;
+
    --  The commands that change how signatures are checked.
    procedure Signature_Option is
    begin
@@ -360,6 +368,7 @@ procedure Execute (Op : Command) is
             Change_Dark;
          when Toggle_System_Trust | Check_Online | Toggle_Auto_Revocation =>
             Signature_Option;
+         when Print_Document => Start_Print;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

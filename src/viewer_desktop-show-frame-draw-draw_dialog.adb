@@ -96,6 +96,31 @@ procedure Draw_Dialog is
       end loop;
    end Recent_Rows;
 
+   --  The print dialog: one row a choice, the one the keys change marked.
+   procedure Print_Rows is
+      function State (On : Boolean) return String is (Text (if On then "on_state" else "off_state"));
+      function Copies return String is
+         Image : constant String := Print_Choice.Copies'Image;
+      begin
+         return Image (Image'First + 1 .. Image'Last);
+      end Copies;
+      Rows : constant array (1 .. 5) of Unbounded_String :=
+        [To_Unbounded_String (Text ("print_printer") & "  "
+                              & (if Length (Print_Choice.Printer) > 0 then To_String (Print_Choice.Printer)
+                                 else Text ("print_default"))),
+         To_Unbounded_String (Text ("print_pages") & "  "
+                              & (if Wide.Length (Field) > 0 then Display_Field (Field, CW) else Text ("print_all"))),
+         To_Unbounded_String (Text ("print_copies") & "  " & Copies),
+         To_Unbounded_String (Text ("print_two_sided") & "  " & State (Print_Choice.Two_Sided)),
+         To_Unbounded_String (Text ("print_marks") & "  " & State (Print_Choice.Marks))];
+   begin
+      Label (X, 92, CW, Text ("print_document"));
+      for I in Rows'Range loop
+         Label (X, 100 + 36 * I, CW, (if I = Print_Row then "> " else "  ") & To_String (Rows (I)));
+      end loop;
+      Label (X, 100 + 36 * 6, CW, Text ("print_hint"));
+   end Print_Rows;
+
    --  The dialogs a write opens: overwriting, the document's password and a failed save.
    procedure Save_Rows is
    begin
@@ -136,6 +161,8 @@ begin
          Fill_Rows;
       when Confirm_Overwrite | Save_Password | Save_Error =>
          Save_Rows;
+      when Print_Setup =>
+         Print_Rows;
       when Reading_Page => raise Program_Error;
    end case;
 end Draw_Dialog;

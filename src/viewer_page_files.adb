@@ -23,20 +23,22 @@ package body Viewer_Page_Files is
    --  Bytes handed to the file writer at a time.
    Part : constant := 65_536;
 
-   function Resolution (Width, Height : Long_Float) return Long_Float is
+   function Resolution (Width, Height : Long_Float; Wanted : Long_Float := Export_DPI) return Long_Float is
       Area : constant Long_Float := Width * Height;
-      Full : constant Long_Float := Area * (Export_DPI / 72.0) ** 2;
+      Full : constant Long_Float := Area * (Wanted / 72.0) ** 2;
    begin
       if not (Width > 0.0 and then Height > 0.0) or else Area > Long_Float'Last / 4.0 then
          return 0.0;
       elsif Full <= Long_Float (Most_Pixels) then
-         return Export_DPI;
+         return Wanted;
       end if;
       return 72.0 * Long_Float'Floor
         (100.0 * Ada.Numerics.Long_Elementary_Functions.Sqrt (Long_Float (Most_Pixels) / Area)) / 100.0;
    end Resolution;
 
-   procedure Render (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean)
+   procedure Render
+     (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean;
+      Wanted : Long_Float := Export_DPI)
    is
       Descriptor : Pdflib.Pages.Page_Descriptor;
       List : Pdflib.Display_Lists.Display_List;
@@ -51,7 +53,7 @@ package body Viewer_Page_Files is
          Pdflib.Pages.Get (Doc, Page, Descriptor, Log, Result);
       end if;
       if Result = Pdflib.Success then
-         DPI := Resolution (Descriptor.Width, Descriptor.Height);
+         DPI := Resolution (Descriptor.Width, Descriptor.Height, Wanted);
          if DPI = 0.0 then
             return;
          end if;

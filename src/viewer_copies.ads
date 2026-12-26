@@ -49,10 +49,29 @@ package Viewer_Copies is
    --  when the empty password and any held key do not open it) or Failed.
    --  @param Repair Repair the file as pdflib would when opening it for reading.
    --  @param Unlock Open an encrypted file with the empty password, or with the key Save_Key holds.
+   --  @param Key With Unlock, the password to use instead of Save_Key's; the caller keeps and wipes it.
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
-      Outcome : out Viewer_State.Outcome; Repair : Boolean := False; Unlock : Boolean := False);
+      Outcome : out Viewer_State.Outcome; Repair : Boolean := False; Unlock : Boolean := False;
+      Key : access constant Viewer_Sessions.Secret := null);
+   --  Whether the state has anything a copy with marks would add.
+   --  @param Value The document's state.
+   --  @param Fills Field values entered in the tab.
+   --  @return True for a mark with an annotation, a field value or an annotation change.
+   function Has_Marks
+     (Value : Viewer_State.Snapshot; Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector) return Boolean;
+   --  Write the copy with marks to a path the program chose, such as a temporary file for printing,
+   --  without the checks a user-selected path gets.
+   --  @param Value The document's state.
+   --  @param Source Original PDF path.
+   --  @param Path Where to write; replaced if present.
+   --  @param Fills Field values entered in the tab.
+   --  @param Key The password, as for Open.
+   --  @return Ready, Needs_Password, Refused or Failed, as for Save.
+   function Write_Copy
+     (Value : Viewer_State.Snapshot; Source, Path : String; Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+      Key : access constant Viewer_Sessions.Secret := null) return Viewer_State.Outcome;
    --  Write the copy.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.

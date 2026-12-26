@@ -41,6 +41,21 @@ procedure Synchronize is
       end if;
       Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "saved_in_place" else "export_failed"));
    end Saved_In_Source;
+   --  The printers are known: the print dialog opens with the default printer chosen, every page,
+   --  one copy, and the earlier choices of sides and marks.
+   procedure Printers_Found (Item : Transfer) is
+   begin
+      Printer_Names := Item.Printers;
+      Print_Choice.Printer :=
+        (if Length (Item.Other) > 0 then Item.Other
+         elsif not Item.Printers.Is_Empty then Item.Printers.First_Element else Null_Unbounded_String);
+      Print_Choice.Pages := Null_Unbounded_String;
+      Print_Choice.Copies := 1;
+      Print_Row := 1;
+      Field := Wide.Null_Unbounded_Wide_Wide_String;
+      Message := Null_Unbounded_String;
+      Dialog := Print_Setup;
+   end Printers_Found;
    --  A user's write: done, or waiting for an overwrite approval or the document's password.
    procedure Written (Item : Transfer) is
    begin
@@ -51,6 +66,10 @@ procedure Synchronize is
          Dialog := (if Item.Result = Local.Exists then Confirm_Overwrite else Save_Password);
       elsif Item.Kind = Write_In_Place then
          Saved_In_Source (Item);
+      elsif Item.Kind = Print_Job then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "print_sent"
+                  elsif Item.Result = Local.Refused then "print_refused" else "print_failed"));
       else
          Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "exported" else "export_failed"));
       end if;
@@ -106,8 +125,9 @@ procedure Synchronize is
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
-            | Write_In_Place =>
+            | Write_In_Place | Print_Job =>
             Written (Item);
+         when List_Printers => Printers_Found (Item);
          when Erase =>
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;

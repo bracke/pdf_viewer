@@ -169,7 +169,8 @@ package body Viewer_Copies is
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
-      Outcome : out Local.Outcome; Repair : Boolean := False; Unlock : Boolean := False)
+      Outcome : out Local.Outcome; Repair : Boolean := False; Unlock : Boolean := False;
+      Key : access constant Viewer_Sessions.Secret := null)
    is
       Canonical : constant String := (if Hostkit.Fs.Is_Link (Source) then "" else Hostkit.Fs.Canonical_Path (Source));
       Hash : Pdflib.Documents.Source_Digest;
@@ -185,18 +186,22 @@ package body Viewer_Copies is
       if Result = Pdflib.Success then
          if Unlock then
             declare
-               Key : Viewer_Sessions.Secret;
-               Found : Boolean;
+               Held : Viewer_Sessions.Secret;
+               Found : Boolean := False;
                procedure Open_With (Password : String) is
                begin
                   Doc.Open_Source (Input'Unchecked_Access, Library, Result, Password => Password, Repair => Repair);
                end Open_With;
             begin
-               Save_Key.Take (Key, Found);
-               if Found then
-                  Viewer_Sessions.Use_Text (Key, Open_With'Access);
+               if Key /= null then
+                  Viewer_Sessions.Use_Text (Key.all, Open_With'Access);
                else
-                  Open_With ("");
+                  Save_Key.Take (Held, Found);
+                  if Found then
+                     Viewer_Sessions.Use_Text (Held, Open_With'Access);
+                  else
+                     Open_With ("");
+                  end if;
                end if;
             end;
          else
@@ -218,6 +223,44 @@ package body Viewer_Copies is
          else Local.Ready);
    end Open;
 
+   function Has_Marks (Value : Local.Snapshot; Fills : Copies.Fill_Vectors.Vector) return Boolean is
+     (not Markups (Value).Is_Empty or else not Fills.Is_Empty or else not Edits (Value).Is_Empty);
+
+   function Write_Copy
+     (Value : Local.Snapshot; Source, Path : String; Fills : Copies.Fill_Vectors.Vector;
+      Key : access constant Viewer_Sessions.Secret := null) return Local.Outcome
+   is
+      Items : constant Copies.Markup_Vectors.Vector := Markups (Value);
+      Changes : constant Copies.Edit_Vectors.Vector := Edits (Value);
+      Input : aliased Viewer_Sources.File;
+      Library : Pdflib.Contexts.Context;
+      Doc : Pdflib.Documents.Document;
+      Written : Pdflib.Status := Pdflib.Success;
+      Check : Local.Outcome;
+
+      procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
+         procedure Emit (Data : Pdflib.Byte_Array) is
+            Text : String (1 .. Data'Length);
+         begin
+            for I in Text'Range loop
+               Text (I) := Character'Val (Data (Data'First + I - 1));
+            end loop;
+            Put (Text);
+         end Emit;
+      begin
+         Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
+         Ok := Written = Pdflib.Success;
+      end Fill;
+   begin
+      Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True, Key => Key);
+      if Check /= Local.Ready then
+         return Check;
+      elsif Viewer_Files.Write_Parts (Path, not Hostkit.Fs.Entry_Is_Absent (Path), Fill'Access) then
+         return Local.Ready;
+      end if;
+      return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument then Local.Refused else Local.Failed);
+   end Write_Copy;
+
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace, Permitted : Boolean;
@@ -235,36 +278,7 @@ package body Viewer_Copies is
       if Check /= Local.Ready then
          return Check;
       end if;
-      declare
-         Input : aliased Viewer_Sources.File;
-         Library : Pdflib.Contexts.Context;
-         Doc : Pdflib.Documents.Document;
-         Written : Pdflib.Status := Pdflib.Success;
-         Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
-
-         procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
-            procedure Emit (Data : Pdflib.Byte_Array) is
-               Text : String (1 .. Data'Length);
-            begin
-               for I in Text'Range loop
-                  Text (I) := Character'Val (Data (Data'First + I - 1));
-               end loop;
-               Put (Text);
-            end Emit;
-         begin
-            Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
-            Ok := Written = Pdflib.Success;
-         end Fill;
-      begin
-         Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
-         if Check /= Local.Ready then
-            return Check;
-         elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then
-            return Local.Ready;
-         end if;
-         return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument then Local.Refused
-                 else Local.Failed);
-      end;
+      return Write_Copy (Value, Source, Path, Fills);
    end Save;
 
    function Save_In_Place
