@@ -79,7 +79,9 @@ procedure Handle (E : Event) is
          Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
          Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation,
          Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF,
-         Config.Save_In_Place => Save_In_Place];
+         Config.Save_In_Place => Save_In_Place, Config.Crop_Pages => Crop_Pages, Config.Remove_Crops => Remove_Crops,
+         Config.Add_Outline_Entry => Add_Outline_Entry, Config.Rename_Outline_Entry => Rename_Outline_Entry,
+         Config.Remove_Outline_Entry => Remove_Outline_Entry];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -574,8 +576,19 @@ procedure Handle (E : Event) is
       return True;
    end Measure_Click;
 
+   --  In crop mode the first click marks one corner of a crop box on the page and the second the other; with
+   --  Shift the box is every page's.
+   --  @return True when the click was a corner.
+   function Crop_Click return Boolean is separate;
+
    --  The first click of a copy marks one corner, the second the other.
    --  @return True when the click was a corner.
+   function Snap_Click return Boolean;
+
+   --  Whether a page tool took the click: copying a region, measuring, cropping or a SyncTeX lookup.
+   function Page_Tool_Click return Boolean is
+     (Snap_Click or else Measure_Click or else Crop_Click or else Source_Click);
+
    function Snap_Click return Boolean is
    begin
       if not Snapping or else Info.Pages = 0 or else not On_Canvas then
@@ -599,7 +612,7 @@ procedure Handle (E : Event) is
    procedure Click is
    begin
       Drag_Text := False;
-      if Snap_Click or else Measure_Click or else Source_Click then
+      if Page_Tool_Click then
          return;
       end if;
       Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
@@ -782,7 +795,9 @@ procedure Handle (E : Event) is
          Message := (if R.Scanning then To_Unbounded_String (Text ("search_cancelled")) else Null_Unbounded_String);
          R := (others => <>);
          Drag_Text := False;
-      elsif E.Click and then E.Shift and then Tab.Mapping.Width > 0 and then Info.Pages > 0 and then On_Canvas then
+      elsif E.Click and then E.Shift and then not Cropping and then Tab.Mapping.Width > 0 and then Info.Pages > 0
+        and then On_Canvas
+      then
          Drag_Start := Hit;
          Drag_Text := Drag_Start.Hit;
          if not Drag_Text then

@@ -1,6 +1,7 @@
 with Ada.Containers.Vectors;
 with Pdflib.Page_Copies;
 with Viewer_Files;
+with Viewer_Outline_Edits;
 with Viewer_State;
 
 --  New PDFs of a document's chosen pages, or of chosen pages of the document and another (pdflib SPECIFICATION
@@ -74,12 +75,17 @@ package Viewer_Page_Copies is
    --  @param Path The new file, ending in .pdf; it may be neither source.
    --  @param Pages The chosen pages of Source, used when Other is empty.
    --  @param List The page list of a merge, read with Merging; used when Other is not empty.
+   --  @param Crops The crop boxes of pages of Source, by page; each applies where its page is chosen.
+   --  @param Outline The edited outline that replaces the documents' when Edited.
+   --  @param Edited Whether the outline was edited.
    --  @param Replace Whether an existing file may be replaced.
    --  @return Ready when written; Exists when Path exists and Replace is False; Refused for an encrypted,
    --  changed or unsuitable source or path; Failed otherwise.
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Other, Path : String;
-      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "")
-      return Viewer_State.Outcome;
+      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
+      Crops : Pdflib.Page_Copies.Choice_Vectors.Vector := Pdflib.Page_Copies.Choice_Vectors.Empty_Vector;
+      Outline : Viewer_Outline_Edits.Item_Vectors.Vector := Viewer_Outline_Edits.Item_Vectors.Empty_Vector;
+      Edited : Boolean := False) return Viewer_State.Outcome;
 
 end Viewer_Page_Copies;

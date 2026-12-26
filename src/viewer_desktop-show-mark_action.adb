@@ -65,12 +65,12 @@ begin
       when Add_Note => Dialog := Edit_Note;
       when Browse_Marks => Dialog := Mark_List;
       when Recent_Files => Dialog := Recent_List;
-      when Clear_Recent | Reset_Marks | Forget_State => Dialog := Confirm_Action;
+      when Clear_Recent | Reset_Marks | Forget_State | Forget_Trust => Dialog := Confirm_Action;
       when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy | Trust_Certificate => Dialog := Export_Path;
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
-      when Forget_Trust => Dialog := Confirm_Action;
+      when Crop_Pages .. Remove_Outline_Entry => Page_Edit (Op);
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

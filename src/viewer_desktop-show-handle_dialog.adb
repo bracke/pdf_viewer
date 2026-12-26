@@ -302,7 +302,8 @@ procedure Handle_Dialog (E : Event) is
                            Data => V, Permitted => Allowed (App, T.Id, Export_Text),
                            Choices => (if Intent = Arrange_Pages then Pending_Pages
                                        else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
-                           Other => Pending_Other, List => Pending_List, others => <>);
+                           Other => Pending_Other, List => Pending_List, Crops => T.Crops,
+                           Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, others => <>);
          Queued := True;
          Finish;
       end Queue_Export;
@@ -363,6 +364,12 @@ procedure Handle_Dialog (E : Event) is
          if Dialog = Edit_Note and then Intent = Edit_Annotation then
             if Key = K.Enter then
                Keep_Annotation_Text;
+            else
+               Edit (Field, E, 4096);
+            end if;
+         elsif Dialog = Edit_Note and then Intent in Add_Outline_Entry | Rename_Outline_Entry then
+            if Key = K.Enter then
+               Keep_Outline_Title (Input_Value);
             else
                Edit (Field, E, 4096);
             end if;

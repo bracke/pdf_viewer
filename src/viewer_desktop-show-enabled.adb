@@ -65,17 +65,20 @@ function Enabled (Op : Command) return Boolean is
          when Move_Tab_Right => Tabs (Current).Id /= 0
            and then (for some I in Current + 1 .. Tabs.all'Last => Tabs (I).Id /= 0),
          when others => Tabs (Current).Id /= 0);
+   --  Cropping needs a page, and outline edits the current page's details, with an entry chosen in the outline.
+   function Page_Edit_Enabled (Op : Command) return Boolean is separate;
 begin
    return (case Op is
       when Edit_Annotation .. Recolour_Annotation => Annotation_Enabled (Op),
-      when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
+      when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus | Change_Theme | Change_Language | Shortcuts
+         | Toggle_Reload | Toggle_Dark => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
-      when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
       when Recent_Files => not Settings.Recent.Is_Empty,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
       when Export_JSON .. Forget_Trust | Save_In_Place => Saving_Enabled (Op),
+      when Crop_Pages .. Remove_Outline_Entry => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

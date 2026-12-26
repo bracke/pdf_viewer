@@ -88,6 +88,8 @@ from a typed page list or by appending a second file (pdflib SPECIFICATION D47);
 User decision 2026-12-26: such new PDFs can turn pages and insert chosen pages of the second file anywhere, keep
 page labels, the outline entries of kept pages and named destinations (pdflib SPECIFICATION D48), and the page
 list can be proposed by dragging thumbnails.
+User decision 2026-12-26: pages can be cropped and the outline edited for such new PDFs (pdflib SPECIFICATION D49);
+the crops and edits stay in the tab and the open document is not changed.
 User decision 2026-12-26: "Save marks into this PDF" is the one command that writes a source. It writes the
 annotated copy (pdflib SPECIFICATION D41 to D46) to a new file beside the source, checks the source still has the
 fingerprint the marks belong to, keeps its permission bits and renames it over the source; no backup is kept. The

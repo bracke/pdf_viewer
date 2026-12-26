@@ -51,6 +51,7 @@ with Viewer_Snapshots;
 with Viewer_Copies;
 with Pdflib.Annotation_Copies;
 with Pdflib.Page_Copies;
+with Viewer_Outline_Edits;
 with Pdflib.Forms;
 with Viewer_Page_Files;
 with Viewer_Page_Copies;
@@ -200,7 +201,8 @@ package body Viewer_Desktop is
       Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
       Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
       Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
-      Recolour_Annotation, Save_In_Place,
+      Recolour_Annotation, Save_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry,
+      Remove_Outline_Entry,
       Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
@@ -241,6 +243,11 @@ package body Viewer_Desktop is
       Fills : Fill_Maps.Map;
       --  The order the thumbnails were dragged into, every page once, or empty for the document's own order.
       Order : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      --  The pages given a crop box for new PDFs, each once, with Cropped set.
+      Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      --  The outline as edited for new PDFs, once Outline_Edited.
+      Outline_Edit : Viewer_Outline_Edits.Item_Vectors.Vector;
+      Outline_Edited : Boolean := False;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
       Reader : Reading;

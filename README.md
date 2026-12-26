@@ -141,6 +141,15 @@ path, which may be neither source; the sources are never written. Each page
 keeps its page label, the outline keeps the entries whose pages are kept,
 and links to pages that are left out go nowhere.
 
+"Crop pages for new PDFs" takes two clicks on the page, at opposite corners
+of the area to keep; with Shift held on the second click every page gets
+the same box. The box shows as a frame, and "Remove crops" forgets them all.
+In the sidebar's outline, "Add outline entry for this page", "Rename outline
+entry" and "Remove outline entry" edit the outline; removing an entry also
+removes those below it. Both kinds of change stay in the tab and are used by
+the next new PDF of pages, whose outline is then the edited one; the open
+document is not changed.
+
 "Save marks into this PDF" writes the marks, filled-in fields and
 annotation changes into the open file itself, as the annotated copy would
 hold them. It is the only command that changes a document. The first time

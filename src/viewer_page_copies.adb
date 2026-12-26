@@ -118,7 +118,7 @@ package body Viewer_Page_Copies is
             return False;
          end if;
          Seen (Item.Source).Insert (Page);
-         Pages.Append (Copies.Page_Choice'(Source => Item.Source, Page => Page, Turn => Item.Turn));
+         Pages.Append (Copies.Page_Choice'(Source => Item.Source, Page => Page, Turn => Item.Turn, others => <>));
          return True;
       end Add;
    begin
@@ -199,10 +199,25 @@ package body Viewer_Page_Copies is
               else Check);
    end Target;
 
+   --  Gives each page of the open document in Pages the crop box Crops has for it.
+   procedure Apply_Crops (Pages : in out Copies.Choice_Vectors.Vector; Crops : Copies.Choice_Vectors.Vector) is
+   begin
+      for C of Pages loop
+         for K of Crops loop
+            if C.Source = 1 and then K.Page = C.Page then
+               C.Cropped := True;
+               C.Crop := K.Crop;
+            end if;
+         end loop;
+      end loop;
+   end Apply_Crops;
+
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Other, Path : String;
-      Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "")
-      return Viewer_State.Outcome
+      Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
+      Crops : Copies.Choice_Vectors.Vector := Copies.Choice_Vectors.Empty_Vector;
+      Outline : Viewer_Outline_Edits.Item_Vectors.Vector := Viewer_Outline_Edits.Item_Vectors.Empty_Vector;
+      Edited : Boolean := False) return Viewer_State.Outcome
    is
       Check : Local.Outcome;
    begin
@@ -253,7 +268,10 @@ package body Viewer_Page_Copies is
                Put (Text);
             end Emit;
          begin
-            Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written);
+            Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written,
+                          Outline => (if Edited then Viewer_Outline_Edits.For_Copy (Outline, Chosen)
+                                      else Copies.Outline_Vectors.Empty_Vector),
+                          Replace_Outline => Edited);
             Ok := Written = Pdflib.Success;
          end Fill;
          --  The pages List names of the source and the other document, or every page of both without a list.
@@ -276,6 +294,7 @@ package body Viewer_Page_Copies is
                Choose_Listed;
             end if;
          end if;
+         Apply_Crops (Chosen, Crops);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then

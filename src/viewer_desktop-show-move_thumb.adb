@@ -8,7 +8,7 @@ begin
    elsif not Arranged (Tab, Count) then
       Tab.Order.Clear;
       for P in 1 .. Count loop
-         Tab.Order.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => P, Turn => 0));
+         Tab.Order.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, others => <>));
       end loop;
    end if;
    declare

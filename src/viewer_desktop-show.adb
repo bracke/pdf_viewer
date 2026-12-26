@@ -82,6 +82,10 @@ is
       --  The chosen pages of a new PDF of pages, and the other document of a merge with its page list.
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
       Other, List : Unbounded_String;
+      --  The tab's crop boxes and edited outline for a new PDF of pages.
+      Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
+      Outline_Edited : Boolean := False;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
@@ -178,7 +182,8 @@ is
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
      (if Dialog = Edit_Note then
-        (if Intent = Edit_Annotation then "annotation_text" elsif not Pen.Boxing then "note"
+        (if Intent = Edit_Annotation then "annotation_text"
+         elsif Intent in Add_Outline_Entry | Rename_Outline_Entry then "outline_title" elsif not Pen.Boxing then "note"
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
       elsif Dialog = Pick_Input then
@@ -227,6 +232,10 @@ is
    Measuring : Boolean := False;
    Measure_Points, Measure_Page : Natural := 0;
    Measure_From, Measure_To : Geometry.Point := (0.0, 0.0);
+   --  Cropping takes two clicks too: Crop_Points of them so far, the first at Crop_From on Crop_Page.
+   Cropping : Boolean := False;
+   Crop_Points, Crop_Page : Natural := 0;
+   Crop_From : Geometry.Point := (0.0, 0.0);
    --  A forward search still to show in the first tab: its source file and
    --  line, with Line = 0 once it is done.
    Forward_File : Unbounded_String;
@@ -578,20 +587,7 @@ is
       end if;
    end Receive_Thumbnail;
 
-   procedure Receive_Details (Version : Stamp; Value : Viewer_Details.Panel) is
-   begin
-      for T of Tabs.all loop
-         if T.Id = Version.Id and then T.Page = Value.Page then
-            T.Panel := Value;
-            T.Panel.Entries.Prepend_Vector (T.Files);
-            T.Panel.Entries.Prepend_Vector (T.Signatures);
-            if Panel_Mode not in Results | Marks then
-               T.Row := 1;
-            end if;
-            Win.Dirty := True;
-         end if;
-      end loop;
-   end Receive_Details;
+   procedure Receive_Details (Version : Stamp; Value : Viewer_Details.Panel) is separate;
 
    procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean)
      is separate;
@@ -768,7 +764,11 @@ is
        Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
    --  Give new text to, remove or restore the selected annotation of the document, in copies only.
    procedure Annotation_Action (Op : Command) is separate;
+   --  Crop mode, forgetting the crops, and adding, renaming and removing outline entries.
+   procedure Page_Edit (Op : Command) is separate;
    procedure Mark_Action (Op : Command) is separate;
+   --  The new outline entry's title, or the chosen entry's new title, from the note dialog.
+   procedure Keep_Outline_Title (Title : String) is separate;
    procedure Handle_Dialog (E : Event) is separate;
    procedure Start_Presentation is
       T : View renames Tabs (Current);

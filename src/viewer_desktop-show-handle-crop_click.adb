@@ -1,0 +1,67 @@
+separate (Viewer_Desktop.Show.Handle)
+function Crop_Click return Boolean is
+   Page : Pages.Page_Descriptor;
+   Found : Boolean := False;
+
+   --  Sets Box as the crop box of Number, replacing one it had.
+   procedure Set (Number : Positive; Box : Geometry.Rectangle) is
+   begin
+      for I in reverse 1 .. Tab.Crops.Last_Index loop
+         if Tab.Crops (I).Page = Number then
+            Tab.Crops.Delete (I);
+         end if;
+      end loop;
+      Tab.Crops.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => Number, Turn => 0, Cropped => True,
+                                                         Crop => Box));
+   end Set;
+   --  The crop box with corners A and B in default user space, for this page or, with Shift, every page.
+   procedure Finish (A, B : Geometry.Point) is
+      Box : constant Geometry.Rectangle :=
+        ((Long_Float'Min (A.X, B.X), Long_Float'Min (A.Y, B.Y)),
+         (Long_Float'Max (A.X, B.X), Long_Float'Max (A.Y, B.Y)));
+   begin
+      Crop_Points := 0;
+      if Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
+         Message := To_Unbounded_String (Text ("crop_too_small"));
+      elsif E.Shift then
+         for Number in 1 .. Info.Pages loop
+            Set (Number, Box);
+         end loop;
+         Message := To_Unbounded_String (Text ("pages_cropped"));
+      else
+         Set (Tab.Page, Box);
+         Message := To_Unbounded_String (Text ("page_cropped"));
+      end if;
+   end Finish;
+
+   --  The current page's descriptor, Found False until it is known.
+   procedure Find_Page is
+   begin
+      for D of Known loop
+         if D.Id = Tab.Id and then D.Document = Info.Version.Document and then D.Page.Index = Tab.Page then
+            Page := D.Page;
+            Found := True;
+         end if;
+      end loop;
+   end Find_Page;
+begin
+   if not Cropping or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
+      return False;
+   end if;
+   Find_Page;
+   declare
+      P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+   begin
+      if not Found then
+         Message := To_Unbounded_String (Text ("loading"));
+      elsif Crop_Points = 1 and then Crop_Page = Tab.Page then
+         Finish (Geometry.Apply (Page.From_Canonical, Crop_From), Geometry.Apply (Page.From_Canonical, P));
+      else
+         Crop_From := P;
+         Crop_Page := Tab.Page;
+         Crop_Points := 1;
+         Message := To_Unbounded_String (Text ("crop_next"));
+      end if;
+   end;
+   return True;
+end Crop_Click;

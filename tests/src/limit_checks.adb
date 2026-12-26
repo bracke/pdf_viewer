@@ -1,5 +1,7 @@
 with Viewer_Limits;
 with Viewer_Page_Copies;
+with Viewer_Outline_Edits;
+with Viewer_Details;
 with Pdflib.Page_Copies;
 with Viewer_Images;
 with Ada.Directories;
@@ -113,6 +115,46 @@ procedure Limit_Checks is
       Assert (Pixels = Original, "darkening twice restores the pixels");
    end Check_Darken;
    --  Turns, open ends, the other document of a merge and the list written back from pages.
+   --  Entries added after another and at the end, renamed, removed with those below, shown and mapped.
+   procedure Check_Outline_Edits is
+      package Edits renames Viewer_Outline_Edits;
+      List : Edits.Item_Vectors.Vector;
+      Rows : Viewer_Details.Rows.Vector;
+      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      function Seen return String is
+         Result : Unbounded_String;
+      begin
+         for E of List loop
+            Append (Result, " " & To_String (E.Title) & Ada.Strings.Fixed.Trim (E.Level'Image, Ada.Strings.Left)
+                    & "p" & Ada.Strings.Fixed.Trim (E.Page'Image, Ada.Strings.Left));
+         end loop;
+         return To_String (Result);
+      end Seen;
+   begin
+      Assert (Edits.Add (List, 0, "A", 1) = 1 and then Edits.Add (List, 0, "B", 3) = 2
+              and then Edits.Add (List, 0, "", 2) = 0, "entries at the end");
+      List (2).Level := 2;
+      Assert (Edits.Add (List, 1, "C", 2) = 3 and then Seen = " A1p1 B2p3 C1p2", "an entry after another " & Seen);
+      Edits.Rename (List, 3, "D");
+      Edits.Rename (List, 3, "");
+      Assert (Seen = " A1p1 B2p3 D1p2", "renamed " & Seen);
+      Rows.Append (Viewer_Details.Row'(Category => Viewer_Details.Information, others => <>));
+      Edits.Show (List, Rows);
+      Assert (Edits.Count (Rows) = 3 and then Edits.Item_Vectors."=" (Edits.From_Rows (Rows), List),
+              "shown in a panel");
+      Pages.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => 2, others => <>));
+      Pages.Append (Pdflib.Page_Copies.Page_Choice'(Source => 2, Page => 1, others => <>));
+      Pages.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => 1, others => <>));
+      declare
+         Copy : constant Pdflib.Page_Copies.Outline_Vectors.Vector := Edits.For_Copy (List, Pages);
+      begin
+         Assert (Copy (1).Page = 3 and then Copy (2).Page = 0 and then Copy (3).Page = 1
+                 and then Copy (2).Level = 2, "the pages of a new PDF");
+      end;
+      Edits.Remove (List, 1);
+      Assert (Seen = " D1p2", "removed with the entry below " & Seen);
+   end Check_Outline_Edits;
+
    procedure Check_Turns_And_Merges is
       use type Pdflib.Page_Copies.Source_Number;
       use type Pdflib.Page_Copies.Quarter_Turns;
@@ -171,6 +213,7 @@ procedure Limit_Checks is
                  "refused page list " & To_String (Bad));
       end loop;
       Check_Turns_And_Merges;
+      Check_Outline_Edits;
    end Check_Page_Lists;
    procedure Check_Chooser is
    begin

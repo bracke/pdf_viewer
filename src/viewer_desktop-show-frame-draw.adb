@@ -715,9 +715,13 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
    end Measure_Marks;
 
+   --  Show the current page's crop box as a frame, and the first corner of one being marked.
+   procedure Crop_Marks is separate;
+
    procedure Page_Content is
    begin
       Measure_Marks;
+      Crop_Marks;
       if Has_State then
          for M of States (Tab.Slot).Data.Entries loop
             Tints (Local_Boxes.Last_Index + 1 .. Local_Boxes.Last_Index + M.Boxes.Last_Index) := [others => M.Color];
