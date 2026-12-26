@@ -64,6 +64,7 @@ procedure Handle (E : Event) is
          Config.Toggle_Dark => Toggle_Dark,
          Config.Toggle_System_Trust => Toggle_System_Trust,
          Config.Check_Online => Check_Online,
+         Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
          Config.Present => Present,
          Config.Measure => Measure,
          Config.Magnify => Magnify,

@@ -731,7 +731,9 @@ is
             end loop;
          end if;
       end if;
-      Message := To_Unbounded_String (Text (if Kept then "field_kept" else "field_changed"));
+      Message := To_Unbounded_String
+        (Text (if Kept and then States (Slot).Data.Encrypted then "field_held"
+               elsif Kept then "field_kept" else "field_changed"));
    end Keep_Field;
    procedure Change_Field (T : in out View; Item : Viewer_Details.Row) is separate;
 

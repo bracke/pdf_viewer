@@ -57,10 +57,9 @@ procedure Execute (Op : Command) is
         (Text ("toggle_dark") & "  " & Text (if Settings.Dark_Pages then "on_state" else "off_state"));
    end Change_Dark;
 
-   --  Every tab's signatures are checked again with or without the computer's authorities.
-   procedure Change_System_Trust is
+   --  Every open tab's signatures are checked again.
+   procedure Check_All_Again is
    begin
-      Settings.System_Trust := not Settings.System_Trust;
       Settings_Dirty := Can_Write and then Settings.Writable;
       for S of Shells loop
          if S.Live then
@@ -69,9 +68,24 @@ procedure Execute (Op : Command) is
             end loop;
          end if;
       end loop;
+   end Check_All_Again;
+   --  Every tab's signatures are checked again with or without the computer's authorities.
+   procedure Change_System_Trust is
+   begin
+      Settings.System_Trust := not Settings.System_Trust;
+      Check_All_Again;
       Message := To_Unbounded_String
         (Text ("toggle_system_trust") & "  " & Text (if Settings.System_Trust then "on_state" else "off_state"));
    end Change_System_Trust;
+   --  Fetch revocation data whenever signatures are checked, or only on request; turning it on checks
+   --  every open tab again.
+   procedure Change_Auto_Revocation is
+   begin
+      Settings.Auto_Revocation := not Settings.Auto_Revocation;
+      Check_All_Again;
+      Message := To_Unbounded_String
+        (Text ("toggle_auto_revocation") & "  " & Text (if Settings.Auto_Revocation then "on_state" else "off_state"));
+   end Change_Auto_Revocation;
 
    --  Check this tab's signatures again, fetching revocation data online.
    procedure Check_Revocation is
@@ -317,6 +331,18 @@ procedure Execute (Op : Command) is
       end if;
    end Tool_Command;
 
+   --  The commands that change how signatures are checked.
+   procedure Signature_Option is
+   begin
+      if Op = Toggle_System_Trust then
+         Change_System_Trust;
+      elsif Op = Check_Online then
+         Check_Revocation;
+      else
+         Change_Auto_Revocation;
+      end if;
+   end Signature_Option;
+
    procedure View_Options is
    begin
       case Op is
@@ -332,10 +358,8 @@ procedure Execute (Op : Command) is
             Change_Reload;
          when Toggle_Dark =>
             Change_Dark;
-         when Toggle_System_Trust =>
-            Change_System_Trust;
-         when Check_Online =>
-            Check_Revocation;
+         when Toggle_System_Trust | Check_Online | Toggle_Auto_Revocation =>
+            Signature_Option;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

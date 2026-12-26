@@ -2,7 +2,8 @@ with Pdflib.Testing.Encryptor;
 with Pdflib.Testing.Writer;
 separate (State_Checks)
 --  An encrypted document with an empty user password saves as it is; one with a password asks for it,
---  uses it once and keeps nothing; a repaired one saves a copy that opens without repair.
+--  uses it once and keeps nothing; a repaired one, even with its page tree rebuilt, saves a copy that opens
+--  without repair.
 procedure Check_Protected_Copies is
    package Enc renames Pdflib.Testing.Encryptor;
    ID : constant String := "0123456789abcdef";
@@ -37,6 +38,18 @@ procedure Check_Protected_Copies is
              & ASCII.LF & "%%EOF" & ASCII.LF);
       return Text_Of (W.Bytes);
    end Broken;
+
+   --  One page whose catalog names a missing tree, so repair rebuilds the page list from it (pdflib D53).
+   function Loose return String is
+      W : Pdflib.Testing.Writer.Writer;
+   begin
+      W.Header;
+      W.Object (1, "<< /Type /Catalog /Pages 5 0 R >>");
+      W.Object (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 /MediaBox [0 0 200 100] >>");
+      W.Object (3, "<< /Type /Page /Parent 2 0 R >>");
+      W.Classic_Xref ("<< /Size 4 /Root 1 0 R >>");
+      return Text_Of (W.Bytes);
+   end Loose;
 
    --  The notes of page 1 of Path, opened without repair.
    function Notes (Path : String; Password : String := "") return Natural is
@@ -89,11 +102,12 @@ procedure Check_Protected_Copies is
    Open_Path : constant String := Temp & "/open-encrypted.pdf";
    Locked_Path : constant String := Temp & "/locked.pdf";
    Broken_Path : constant String := Temp & "/broken.pdf";
+   Loose_Path : constant String := Temp & "/loose.pdf";
    Copy : constant String := Temp & "/protected-copy.pdf";
    Marked : Snapshot;
 begin
    Assert (F.Write (Open_Path, Encrypted ("")) and then F.Write (Locked_Path, Encrypted ("u"))
-           and then F.Write (Broken_Path, Broken), "protected fixtures");
+           and then F.Write (Broken_Path, Broken) and then F.Write (Loose_Path, Loose), "protected fixtures");
    --  Encrypted, empty user password: no password is asked for.
    Marked := Inspect (Open_Path);
    Assert (Marked.Encrypted and then Put (Marked, Note), "encrypted state");
@@ -122,4 +136,12 @@ begin
    Assert (Put (Marked, Note), "repaired state");
    Assert (Viewer_Copies.Save (Store, Marked, Broken_Path, Copy, True, True) = Ready, "repaired copy");
    Assert (Notes (Copy) = 1, "the note in the repaired copy");
+   --  A rebuilt page tree: the copy has a new one, and the file saved into opens without repair.
+   Marked := Inspect (Loose_Path);
+   Assert (Marked.Rebuilt and then Put (Marked, Note), "rebuilt state");
+   Assert (Viewer_Copies.Save (Store, Marked, Loose_Path, Copy, True, True) = Ready, "rebuilt copy");
+   Assert (Notes (Copy) = 1, "the note in the rebuilt copy");
+   Assert (Viewer_Copies.Save_In_Place (Marked, Loose_Path, True, Copies.Fill_Vectors.Empty_Vector) = Ready,
+           "saved into the rebuilt file");
+   Assert (Notes (Loose_Path) = 1, "the rebuilt file mended");
 end Check_Protected_Copies;

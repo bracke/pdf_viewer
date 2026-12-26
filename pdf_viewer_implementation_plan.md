@@ -102,14 +102,17 @@ when the user runs it for a document, a worker fetches the CRLs and OCSP respons
 signers whose revocation is unknown (pdflib SPECIFICATION D51) through httpclient: at most 16 sources, each URL
 once, 4 MiB each and 8 MiB in all, with 5 s to connect and 10 s per transfer, no redirects, cookies or
 credentials. The data is used for that check only and never stored. Asking tells each authority which
-certificate is being checked.
+certificate is being checked. A later decision the same day adds the setting auto_revocation, off by default:
+when the user turns it on, every signature check fetches the same way, as each signed document opens.
 User decision 2026-12-26: annotated copies and "Save marks into this PDF" also cover encrypted and repaired
 documents (pdflib SPECIFICATION D52). An encrypted document's update is encrypted with its own key; its marks
-are written, its form values and annotation changes still never kept. When the empty user password does not
+are written with its form values and annotation changes, which since a later decision the same day are held in
+the tab: they are never written to the private state, and a state file for an encrypted document that holds
+them is not loaded. When the empty user password does not
 open it again, the save asks for the password in a masked dialog; Viewer_Copies.Save_Key holds it until that
 save takes it, wipes it then, and wipes it when the dialog is cancelled. It is never stored or logged. A
-repaired document is reopened with its repair policy, and its update lists every object without /Prev; a
-page tree rebuilt from loose pages stays refused.
+repaired document is reopened with its repair policy, and its update lists every object without /Prev; when
+repair rebuilt the page tree from loose pages, the update writes a new tree (pdflib SPECIFICATION D53).
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

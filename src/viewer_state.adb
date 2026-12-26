@@ -94,14 +94,14 @@ package body Viewer_State is
       and then Guikit.Utf8.Is_Valid (To_String (F.Name)) and then Guikit.Utf8.Is_Valid (To_String (F.Value)));
 
    function Valid_Fields (Value : Snapshot) return Boolean is
-     (Value.Fields.Last_Index <= Most_Fields and then (not Value.Encrypted or else Value.Fields.Is_Empty)
+     (Value.Fields.Last_Index <= Most_Fields
       and then (for all I in 1 .. Value.Fields.Last_Index => Valid_Field (Value.Fields (I))
                 and then (for all J in 1 .. I - 1 => Value.Fields (J).Name /= Value.Fields (I).Name)));
 
    function Put_Field (Value : in out Snapshot; Name, Entered : String) return Boolean is
       Item : constant Field_Value := (To_Unbounded_String (Name), To_Unbounded_String (Entered));
    begin
-      if Value.Encrypted or else not Valid_Field (Item) then
+      if not Valid_Field (Item) then
          return False;
       end if;
       for F of Value.Fields loop
@@ -131,7 +131,7 @@ package body Viewer_State is
                          and then C.Frame.Upper_Right.Y - C.Frame.Lower_Left.Y >= 1.0)));
 
    function Valid_Changes (Value : Snapshot) return Boolean is
-     (Value.Changes.Last_Index <= Most_Changes and then (not Value.Encrypted or else Value.Changes.Is_Empty)
+     (Value.Changes.Last_Index <= Most_Changes
       and then (for all I in 1 .. Value.Changes.Last_Index =>
                   Valid_Change (Value.Changes (I)) and then Value.Changes (I).Page <= Value.Pages
                   and then (for all J in 1 .. I - 1 =>
@@ -180,7 +180,7 @@ package body Viewer_State is
             Value.Revision := Value.Revision + 1;
          end if;
          return True;
-      elsif Value.Encrypted or else not Valid_Change (Item) or else Item.Page > Value.Pages
+      elsif not Valid_Change (Item) or else Item.Page > Value.Pages
         or else (Index = 0 and then Value.Changes.Last_Index >= Most_Changes)
       then
          return False;

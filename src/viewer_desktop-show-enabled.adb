@@ -43,7 +43,7 @@ function Enabled (Op : Command) return Boolean is
       T : View renames Tabs (Current);
       Index : constant Natural := (if Can_Edit then Chosen_Annotation else 0);
    begin
-      if Index = 0 or else States (T.Slot).Data.Encrypted then
+      if Index = 0 then
          return False;
       end if;
       declare
@@ -77,7 +77,7 @@ begin
    return (case Op is
       when Edit_Annotation .. Recolour_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus | Change_Theme | Change_Language | Shortcuts
-         | Toggle_Reload | Toggle_Dark | Toggle_System_Trust => True,
+         | Toggle_Reload | Toggle_Dark | Toggle_System_Trust | Toggle_Auto_Revocation => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Recent_Files => not Settings.Recent.Is_Empty,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,

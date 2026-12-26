@@ -18,6 +18,11 @@
 * Windows reads pages aloud through its speech service and copies regions as images to its clipboard, both
   through Hostkit; saving marks into an open PDF no longer fails there because the viewer holds the file.
   None of this has run on Windows yet.
+* Encrypted documents can have form fields filled and their annotations changed; these are held in the tab
+  and written when you save, never stored in the private state.
+* Documents whose page tree repair rebuilt can be copied with marks and saved into; the copy gets a new page
+  tree (pdflib D53).
+* "Check revocation online whenever signatures are checked" (setting auto_revocation, off by default).
 * Annotated copies and "Save marks into this PDF" work for encrypted documents, encrypting what they add with
   the document's own key and asking for its password when it has one, used once and never kept, and for
   repaired documents, whose copies open without repair (pdflib D52).

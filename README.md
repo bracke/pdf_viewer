@@ -113,8 +113,8 @@ refused. In an encrypted document the added annotations are encrypted with
 the document's own key; if it opens with a password, the viewer asks for it
 when you save, uses it for that save only and keeps it nowhere. A repaired
 document's copy gets a complete cross-reference table, so other readers open
-it without repair; only a document whose page tree had to be rebuilt from
-loose pages is still refused.
+it without repair. When repair had to rebuild the page tree from loose
+pages, the copy gets a new page tree too.
 
 Annotations that are already in the document can be changed in that copy
 too. Choose one in the Details or annotations list (F4), then run "Change
@@ -173,8 +173,7 @@ file is written beside the original, keeps its permissions and then
 replaces it, so a failed save leaves the original as it was. The marks then
 live in the file, so they are removed from the viewer's private state and
 the document reopens. Encrypted and repaired documents are saved into as
-the annotated copy describes; for an encrypted one only the marks are
-written, since its form values and annotation changes are never kept.
+the annotated copy describes, with its form values and annotation changes.
 
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the
@@ -195,7 +194,9 @@ itself: "Check revocation online" asks the authorities named in the signers'
 certificates whether those certificates are revoked, for the current
 document only, and checks again with the answers; covered signatures then
 read "revocation checked online". This tells those authorities which
-certificate you are checking. Nothing fetched is stored. "Stop
+certificate you are checking. Nothing fetched is stored. "Check revocation
+online whenever signatures are checked" (setting auto_revocation, off unless
+you turn it on) does the same for every signed document as it opens. "Stop
 trusting all certificates" removes them again, and "Trusted certificates"
 lists them by name, issuer, expiry and fingerprint; Delete removes the
 chosen one. A signer that does not lead
@@ -220,9 +221,10 @@ they come back when the same file is opened again; forgetting the
 document's state removes them. The PDF itself is never changed: "Save a
 copy with marks and filled-in fields as PDF" writes them into a new file,
 with an appearance in Helvetica for text and lists. Without writable state
-(a second window, or no free state slot) values stay in the tab only. Read-only, password, signature and push-button fields are left
-alone, nothing is submitted or calculated, and encrypted documents are
-not filled. Screen readers see the fields as check boxes, combo boxes and
+(a second window, or no free state slot) values stay in the tab only, and so
+do an encrypted document's values and annotation changes, which are never
+written to the private state. Read-only, password, signature and push-button
+fields are left alone, and nothing is submitted or calculated. Screen readers see the fields as check boxes, combo boxes and
 text inputs and can activate them.
 
 "Save this page as a PNG image" writes the current page at 150 DPI (less

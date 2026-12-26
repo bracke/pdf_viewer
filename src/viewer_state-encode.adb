@@ -18,6 +18,62 @@ function Encode (Value : Snapshot) return String is
    end Anchor;
    --  The crop runs, when there are any.
    procedure Put_Crops is separate;
+   --  Entered form field values.
+   procedure Put_Fields is
+   begin
+      if not Value.Fields.Is_Empty then
+         declare
+            Fields : constant Node := D.New_Array;
+         begin
+            for F of Value.Fields loop
+               declare
+                  Obj : constant Node := D.New_Object;
+               begin
+                  Text (Obj, "name", To_String (F.Name));
+                  Text (Obj, "value", To_String (F.Value));
+                  D.Append (Fields, Obj);
+               end;
+            end loop;
+            D.Set_Member (Root, "fields", Fields);
+         end;
+      end if;
+   end Put_Fields;
+   --  Changes to the document's own annotations.
+   procedure Put_Changes is
+   begin
+      if not Value.Changes.Is_Empty then
+         declare
+            Changes : constant Node := D.New_Array;
+         begin
+            for C of Value.Changes loop
+               declare
+                  Obj : constant Node := D.New_Object;
+               begin
+                  Number (Obj, "page", C.Page);
+                  Number (Obj, "position", C.Position);
+                  D.Set_Member (Obj, "removed", D.New_Boolean (C.Removed));
+                  D.Set_Member (Obj, "retexted", D.New_Boolean (C.Retexted));
+                  Text (Obj, "text", To_String (C.Body_Text));
+                  D.Set_Member (Obj, "left", D.New_Float (C.Bounds.Lower_Left.X));
+                  D.Set_Member (Obj, "bottom", D.New_Float (C.Bounds.Lower_Left.Y));
+                  D.Set_Member (Obj, "right", D.New_Float (C.Bounds.Upper_Right.X));
+                  D.Set_Member (Obj, "top", D.New_Float (C.Bounds.Upper_Right.Y));
+                  if C.Moved then
+                     D.Set_Member (Obj, "frame_left", D.New_Float (C.Frame.Lower_Left.X));
+                     D.Set_Member (Obj, "frame_bottom", D.New_Float (C.Frame.Lower_Left.Y));
+                     D.Set_Member (Obj, "frame_right", D.New_Float (C.Frame.Upper_Right.X));
+                     D.Set_Member (Obj, "frame_top", D.New_Float (C.Frame.Upper_Right.Y));
+                  end if;
+                  if C.Recoloured then
+                     Number (Obj, "color", C.Color);
+                  end if;
+                  D.Append (Changes, Obj);
+               end;
+            end loop;
+            D.Set_Member (Root, "annotations", Changes);
+         end;
+      end if;
+   end Put_Changes;
 begin
    Number (Root, "schema", 1);
    Number (Root, "revision", Value.Revision);
@@ -86,53 +142,10 @@ begin
       end;
    end loop;
    D.Set_Member (Root, "marks", List);
-   if not Value.Fields.Is_Empty then
-      declare
-         Fields : constant Node := D.New_Array;
-      begin
-         for F of Value.Fields loop
-            declare
-               Obj : constant Node := D.New_Object;
-            begin
-               Text (Obj, "name", To_String (F.Name));
-               Text (Obj, "value", To_String (F.Value));
-               D.Append (Fields, Obj);
-            end;
-         end loop;
-         D.Set_Member (Root, "fields", Fields);
-      end;
-   end if;
-   if not Value.Changes.Is_Empty then
-      declare
-         Changes : constant Node := D.New_Array;
-      begin
-         for C of Value.Changes loop
-            declare
-               Obj : constant Node := D.New_Object;
-            begin
-               Number (Obj, "page", C.Page);
-               Number (Obj, "position", C.Position);
-               D.Set_Member (Obj, "removed", D.New_Boolean (C.Removed));
-               D.Set_Member (Obj, "retexted", D.New_Boolean (C.Retexted));
-               Text (Obj, "text", To_String (C.Body_Text));
-               D.Set_Member (Obj, "left", D.New_Float (C.Bounds.Lower_Left.X));
-               D.Set_Member (Obj, "bottom", D.New_Float (C.Bounds.Lower_Left.Y));
-               D.Set_Member (Obj, "right", D.New_Float (C.Bounds.Upper_Right.X));
-               D.Set_Member (Obj, "top", D.New_Float (C.Bounds.Upper_Right.Y));
-               if C.Moved then
-                  D.Set_Member (Obj, "frame_left", D.New_Float (C.Frame.Lower_Left.X));
-                  D.Set_Member (Obj, "frame_bottom", D.New_Float (C.Frame.Lower_Left.Y));
-                  D.Set_Member (Obj, "frame_right", D.New_Float (C.Frame.Upper_Right.X));
-                  D.Set_Member (Obj, "frame_top", D.New_Float (C.Frame.Upper_Right.Y));
-               end if;
-               if C.Recoloured then
-                  Number (Obj, "color", C.Color);
-               end if;
-               D.Append (Changes, Obj);
-            end;
-         end loop;
-         D.Set_Member (Root, "annotations", Changes);
-      end;
+   --  An encrypted document's field values and annotation changes are its content: held in memory only.
+   if not Value.Encrypted then
+      Put_Fields;
+      Put_Changes;
    end if;
    Put_Crops;
    return Jsonlib.Serializers.To_String (D, Root);

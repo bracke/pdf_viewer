@@ -132,6 +132,7 @@ package body Viewer_Settings is
       Switch ("restore_session", Value.Restore_Session);
       Switch ("dark_pages", Value.Dark_Pages);
       Switch ("system_trust", Value.System_Trust);
+      Switch ("auto_revocation", Value.Auto_Revocation);
    end Read_Switches;
 
    function Decode (Data : String; Value : out Config) return Boolean is
@@ -248,6 +249,7 @@ package body Viewer_Settings is
       D.Set (Root, "auto_reload", D.New_Boolean (Value.Auto_Reload));
       D.Set (Root, "dark_pages", D.New_Boolean (Value.Dark_Pages));
       D.Set (Root, "system_trust", D.New_Boolean (Value.System_Trust));
+      D.Set (Root, "auto_revocation", D.New_Boolean (Value.Auto_Revocation));
       D.Set (Root, "advance_seconds", D.New_Integer (Long_Long_Integer (Value.Advance_Seconds)));
       D.Set (Root, "pen_color", D.New_Integer (Long_Long_Integer (Value.Pen_Color)));
       D.Set (Root, "pen_width", D.New_Integer (Long_Long_Integer (Value.Pen_Width)));

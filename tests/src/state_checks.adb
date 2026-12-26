@@ -28,6 +28,7 @@ with Viewer_Signatures;
 with Attachment_Fixture;
 with Pdflib.Testing.Signing;
 with Pdflib.Pages;
+with Ada.Strings.Fixed;
 procedure State_Checks is
    package D renames Ada.Directories;
    package F renames Viewer_Files;
@@ -165,6 +166,36 @@ procedure State_Checks is
       Assert (Items (3).Kind = Copies.Note and then Items (3).Page = 2 and then Items (3).Anchor = (5.0, 6.0)
               and then Items (3).Modified = "              ", "note without a time");
    end Check_Markups;
+
+   --  An encrypted document's field values or annotation changes (Key) are held in memory: its saved state
+   --  leaves them out, and a state file that has them is not loaded.
+   procedure Check_Held (Held : Snapshot; Key : String) is
+      Locked : Snapshot := Held;
+      Path : constant String := Dir & "/" & [Held.Digest'Range => 'e'] & ".json";
+      Back : Snapshot;
+   begin
+      Locked.Digest := [Held.Digest'Range => 'e'];
+      Locked.Entries.Clear;
+      Back := Locked;
+      declare
+         R : constant Outcome := Save (Store, Locked);
+      begin
+         Assert (R = Ready, "protected state saved " & R'Image);
+      end;
+      declare
+         Data : constant String := To_String (F.Read (Path));
+         At_Flag : constant Natural := Ada.Strings.Fixed.Index (Data, """encrypted"":true");
+      begin
+         Assert (Ada.Strings.Fixed.Index (Data, """" & Key & """") = 0, Key & " never written for protected files");
+         Assert (At_Flag > 0, "encrypted flag in " & Data);
+         Assert (Load (Store, Back) = Ready and then Back.Fields.Is_Empty and then Back.Changes.Is_Empty,
+                 "protected state restored without " & Key);
+         Assert (F.Write (Path, Data (Data'First .. At_Flag - 1) & """" & Key & """:[],"
+                         & Data (At_Flag .. Data'Last), True), "planted " & Key);
+         Assert (Load (Store, Back) /= Ready, Key & " in a protected state file refused");
+      end;
+      Assert (Delete (Store, Locked) = Ready, "forget protected state");
+   end Check_Held;
 
    --  Copies of, and saves into, encrypted and repaired documents (pdflib D52).
    procedure Check_Protected_Copies is separate;
@@ -361,8 +392,9 @@ procedure State_Checks is
             Assert (not Put_Field (Full, "One more", "v") and then Put_Field (Full, "Name", "kept"), "value cap");
             Locked.Fields.Clear;
             Locked.Encrypted := True;
-            Assert (not Put_Field (Locked, "Name", "x") and then Locked.Fields.Is_Empty,
-                    "never for protected files");
+            Assert (Put_Field (Locked, "Name", "x") and then Natural (Locked.Fields.Length) = 1,
+                    "held for protected files");
+            Check_Held (Locked, "fields");
          end;
          Assert (Save (Store, Filled) = Ready and then Load (Store, Back) = Ready
                  and then Field_Values."=" (Back.Fields, Filled.Fields), "entered values restored");
@@ -537,7 +569,8 @@ procedure State_Checks is
          Locked : Snapshot := Inspect (Original);
       begin
          Locked.Encrypted := True;
-         Assert (not Put_Change (Locked, Gone) and then Locked.Changes.Is_Empty, "never for protected files");
+         Assert (Put_Change (Locked, Gone) and then Natural (Locked.Changes.Length) = 1, "held for protected files");
+         Check_Held (Locked, "annotations");
       end;
       Assert (Delete (Store, Changed) = Ready, "forget changes");
    end Check_Annotation_Changes;

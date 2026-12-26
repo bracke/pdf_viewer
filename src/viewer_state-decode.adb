@@ -109,6 +109,8 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       V.Fields.Clear;
       if not Is_Present (D.Member (Root, "fields")) then
          return;
+      elsif V.Encrypted then
+         raise Bad;
       end if;
       Fields := Member (Root, "fields", Array_Value);
       if D.Length (Fields) > Most_Fields then
@@ -145,6 +147,8 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       V.Changes.Clear;
       if not Is_Present (D.Member (Root, "annotations")) then
          return;
+      elsif V.Encrypted then
+         raise Bad;
       end if;
       Changes := Member (Root, "annotations", Array_Value);
       if D.Length (Changes) > Most_Changes then

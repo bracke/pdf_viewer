@@ -113,6 +113,7 @@ package Viewer_Settings is
    --  @enum Leave_Out_Page Leave the current page out of new PDFs, or keep it again.
    --  @enum Toggle_System_Trust Toggle trusting this computer's certificate authorities for signatures.
    --  @enum Check_Online Fetch revocation data for the document's trusted signers.
+   --  @enum Toggle_Auto_Revocation Toggle fetching revocation data whenever a signed document is checked.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -131,7 +132,8 @@ package Viewer_Settings is
                    Close_Window, Move_Tab_Left, Move_Tab_Right,
                    Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Crop_Pages, Remove_Crops,
                    Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
-                   Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online);
+                   Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
+                   Toggle_Auto_Revocation);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.
@@ -158,6 +160,8 @@ package Viewer_Settings is
    --  @field Auto_Reload Reopen a document when its file changes on disk.
    --  @field Dark_Pages Show pages with their lightness inverted.
    --  @field System_Trust Trust this computer's certificate authorities for signature checks.
+   --  @field Auto_Revocation Fetch revocation data online whenever a signed document's signatures are checked,
+   --  not only on request. Off unless the user turns it on.
    --  @field Advance_Seconds Seconds per page when a presentation advances by itself.
    --  @field Pen_Color The palette slot of new drawings.
    --  @field Pen_Width The line width of new drawings, in points.
@@ -179,6 +183,7 @@ package Viewer_Settings is
       Auto_Reload : Boolean := True;
       Dark_Pages : Boolean := False;
       System_Trust : Boolean := True;
+      Auto_Revocation : Boolean := False;
       Advance_Seconds : Positive range 1 .. 3600 := 10;
       Pen_Color : Natural range 0 .. 5 := 4;
       Pen_Width : Positive range 1 .. 12 := 2;
