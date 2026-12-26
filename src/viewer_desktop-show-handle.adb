@@ -77,7 +77,7 @@ procedure Handle (E : Event) is
          Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation,
          Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
          Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
-         Config.Move_Tab_Right => Move_Tab_Right];
+         Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then

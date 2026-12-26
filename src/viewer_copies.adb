@@ -112,7 +112,9 @@ package body Viewer_Copies is
          Result.Append
            (Copies.Annotation_Edit'
               (Page => C.Page, Position => C.Position, Contents => C.Body_Text,
-               Action => (if C.Removed then Copies.Remove else Copies.Replace_Contents)));
+               Action => (if C.Removed then Copies.Remove elsif C.Retexted then Copies.Replace_Contents
+                          else Copies.Keep_Contents),
+               Reframe => C.Moved, Frame => C.Frame, Recolour => C.Recoloured, Colour => Colour_Of (C.Color)));
       end loop;
       return Result;
    end Edits;

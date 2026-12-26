@@ -122,9 +122,13 @@ package body Viewer_State is
    end Put_Field;
 
    function Valid_Change (C : Annotation_Change) return Boolean is
-     ((C.Removed or else C.Retexted) and then Length (C.Body_Text) <= Longest_Field
+     ((C.Removed or else C.Retexted or else C.Moved or else C.Recoloured) and then Length (C.Body_Text) <= Longest_Field
       and then Guikit.Utf8.Is_Valid (To_String (C.Body_Text))
-      and then Valid (C.Bounds.Lower_Left) and then Valid (C.Bounds.Upper_Right));
+      and then Valid (C.Bounds.Lower_Left) and then Valid (C.Bounds.Upper_Right)
+      and then (not C.Moved
+                or else (Valid (C.Frame.Lower_Left) and then Valid (C.Frame.Upper_Right)
+                         and then C.Frame.Upper_Right.X - C.Frame.Lower_Left.X >= 1.0
+                         and then C.Frame.Upper_Right.Y - C.Frame.Lower_Left.Y >= 1.0)));
 
    function Valid_Changes (Value : Snapshot) return Boolean is
      (Value.Changes.Last_Index <= Most_Changes and then (not Value.Encrypted or else Value.Changes.Is_Empty)
@@ -147,7 +151,7 @@ package body Viewer_State is
    function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean is
       Index : constant Natural := Change_Index (Value, Item.Page, Item.Position);
    begin
-      if not (Item.Removed or else Item.Retexted) then
+      if not (Item.Removed or else Item.Retexted or else Item.Moved or else Item.Recoloured) then
          if Index > 0 then
             Value.Changes.Delete (Index);
             Value.Revision := Value.Revision + 1;

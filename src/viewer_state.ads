@@ -94,11 +94,19 @@ package Viewer_State is
    --  @field Retexted Whether copies give it Body_Text as its text.
    --  @field Body_Text The new text, UTF-8.
    --  @field Bounds Where it is on the page, in canonical units.
+   --  @field Moved Whether copies give it Frame as its rectangle.
+   --  @field Frame Where copies put it, in canonical units.
+   --  @field Recoloured Whether copies give it the colour of palette slot Color.
+   --  @field Color The new colour's palette slot.
    type Annotation_Change is record
       Page, Position : Positive := 1;
       Removed, Retexted : Boolean := False;
       Body_Text : Ada.Strings.Unbounded.Unbounded_String;
       Bounds : Pdflib.Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
+      Moved : Boolean := False;
+      Frame : Pdflib.Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
+      Recoloured : Boolean := False;
+      Color : Natural range 0 .. 5 := 0;
    end record;
    --  Annotation changes in the order they were first made.
    package Annotation_Changes is new Ada.Containers.Vectors (Positive, Annotation_Change);

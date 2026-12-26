@@ -232,6 +232,10 @@ package body Viewer_Details is
                  (Row'(Category => Annotation, Caption => Safe (A.Contents.Text), Bounds => A.Rect,
                        Position => (if A.Kind in Annotations.Widget | Annotations.Popup then 0 else A.Position),
                        Locked => A.Flags.Locked, Locked_Text => A.Flags.Locked_Contents,
+                       Recolourable => A.Kind in Annotations.Text | Annotations.Line | Annotations.Square
+                         | Annotations.Circle | Annotations.Polygon | Annotations.Poly_Line | Annotations.Highlight
+                         | Annotations.Underline | Annotations.Squiggly | Annotations.Strike_Out | Annotations.Ink
+                         | Annotations.Caret,
                        Full_Text => To_Unbounded_String (if Whole'Length <= 4096 then Whole else ""), others => <>));
             end;
          end loop;

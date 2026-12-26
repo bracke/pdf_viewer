@@ -33,6 +33,7 @@ package Viewer_Drawings is
    --  @field Held Where it is held while the button is down.
    --  @field From Where the button went down, in canonical page space.
    --  @field Moved The mark as the drag has moved or resized it so far.
+   --  @field Existing The details row of the document's own annotation being adjusted, or 0.
    --  @field Stamp_Text The text the next stamp proposes: the last one's; empty for the default.
    type Draft is record
       Active : Boolean := False;
@@ -49,6 +50,7 @@ package Viewer_Drawings is
       Held : Grip := None;
       From : Pdflib.Geometry.Point := (0.0, 0.0);
       Moved : Viewer_State.Mark;
+      Existing : Natural := 0;
       Stamp_Text : Ada.Strings.Unbounded.Unbounded_String;
    end record;
    --  Whether a polygon tool click at a point closes the polygon being drawn: it has three corners or more and

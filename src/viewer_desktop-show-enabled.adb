@@ -46,6 +46,7 @@ function Enabled (Op : Command) return Boolean is
          return (case Op is
                     when Edit_Annotation => not R.Locked_Text and then not Removed,
                     when Remove_Annotation => not R.Locked and then not Removed,
+                    when Recolour_Annotation => R.Recolourable and then not R.Locked and then not Removed,
                     when others => Change > 0);
       end;
    end Annotation_Enabled;
@@ -64,7 +65,7 @@ function Enabled (Op : Command) return Boolean is
          when others => Tabs (Current).Id /= 0);
 begin
    return (case Op is
-      when Edit_Annotation .. Restore_Annotation => Annotation_Enabled (Op),
+      when Edit_Annotation .. Recolour_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,

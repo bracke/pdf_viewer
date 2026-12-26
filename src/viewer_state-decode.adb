@@ -123,6 +123,20 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       end loop;
    end Read_Fields;
 
+   --  A change's new frame and colour, which older files and unmoved annotations do not have.
+   procedure Read_Frame (Obj : Node; C : in out Annotation_Change) is
+   begin
+      if Is_Present (D.Member (Obj, "frame_left")) then
+         C.Moved := True;
+         C.Frame := ((Real (D.Member (Obj, "frame_left")), Real (D.Member (Obj, "frame_bottom"))),
+                     (Real (D.Member (Obj, "frame_right")), Real (D.Member (Obj, "frame_top"))));
+      end if;
+      if Is_Present (D.Member (Obj, "color")) then
+         C.Recoloured := True;
+         C.Color := Number (Obj, "color");
+      end if;
+   end Read_Frame;
+
    --  Changes to the document's own annotations; older files have none.
    procedure Read_Changes is
       Changes : Node;
@@ -149,7 +163,9 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
                  (Page => Number (Obj, "page"), Position => Number (Obj, "position"), Removed => Flag (Obj, "removed"),
                   Retexted => Flag (Obj, "retexted"), Body_Text => To_Unbounded_String (Text (Obj, "text")),
                   Bounds => ((Real (D.Member (Obj, "left")), Real (D.Member (Obj, "bottom"))),
-                             (Real (D.Member (Obj, "right")), Real (D.Member (Obj, "top"))))));
+                             (Real (D.Member (Obj, "right")), Real (D.Member (Obj, "top")))),
+                  others => <>));
+            Read_Frame (Obj, V.Changes (V.Changes.Last_Index));
          end;
       end loop;
    end Read_Changes;

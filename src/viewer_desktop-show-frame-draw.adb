@@ -190,11 +190,26 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end Add_Handles;
          function Entries return Natural is (if Has_State then States (Tab.Slot).Data.Entries.Last_Index else 0);
          --  A red cross over an annotation of this page that copies leave out.
+         --  An outline of Box in palette slot Color.
+         procedure Add_Frame (Box : Pdflib.Geometry.Rectangle; Color : Natural) is
+            Corners : Local.Point_Lists.Vector;
+         begin
+            Corners.Append (Box.Lower_Left);
+            Corners.Append (Box.Upper_Right);
+            Add (Local.Rectangle, Local.Stroke_Lists.To_Vector (Corners, 1), Color, 2);
+         end Add_Frame;
+         --  A removed or moved annotation is crossed out where the page still draws it; a moved one is
+         --  outlined where copies put it and a recoloured one in its new colour.
          procedure Add_Removed (C : Local.Annotation_Change) is
             B : Pdflib.Geometry.Rectangle renames C.Bounds;
             One, Two : Local.Point_Lists.Vector;
          begin
-            if C.Removed and then C.Page = Number and then B.Upper_Right.X - B.Lower_Left.X >= 1.0
+            if C.Page = Number and then not C.Removed and then C.Moved then
+               Add_Frame (C.Frame, (if C.Recoloured then C.Color else 4));
+            elsif C.Page = Number and then not C.Removed and then C.Recoloured then
+               Add_Frame (B, C.Color);
+            end if;
+            if (C.Removed or else C.Moved) and then C.Page = Number and then B.Upper_Right.X - B.Lower_Left.X >= 1.0
               and then B.Upper_Right.Y - B.Lower_Left.Y >= 1.0
             then
                One.Append (B.Lower_Left);
@@ -205,6 +220,14 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Add (Local.Line, Local.Stroke_Lists.To_Vector (Two, 1), 4, 2);
             end if;
          end Add_Removed;
+         --  The frame of the document's own annotation being dragged on this page, with its handles.
+         procedure Add_Held is
+         begin
+            if Mine and then Pen.Adjusting and then Pen.Existing > 0 and then Pen.Page = Number then
+               Add (Local.Rectangle, Pen.Moved.Strokes, 5, 1);
+               Add_Handles (Pen.Moved);
+            end if;
+         end Add_Held;
          --  The I-th mark's bars when it is a drawing on this page, with handles while it is adjusted.
          procedure Add_Mark (I : Positive) is
             M : constant Local.Mark := Shown (I);
@@ -228,6 +251,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Add_Removed (C);
             end loop;
          end if;
+         Add_Held;
          if Mine and then not Pen.Adjusting and then Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
             Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Viewer_Drawings.Line_Width (Pen));
          end if;

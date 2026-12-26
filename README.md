@@ -121,6 +121,13 @@ and only the annotated copy carries them: the viewer still shows the
 document as it is. Form fields, pop-ups and annotations the document locks
 cannot be changed.
 
+With "Adjust drawings" on, the document's own annotations on the current
+page can be dragged to move them or by a corner to resize them in the copy.
+The page still draws them where they were, so the old place is crossed out
+and the new one outlined. "Give annotation the pen colour" recolours the
+chosen annotation in the copy: notes, lines, shapes, ink and text markup,
+which other readers then draw again in the new colour.
+
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the
 document is signed, and Details lists each signature at the top: whether

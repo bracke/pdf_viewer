@@ -20,13 +20,21 @@ begin
          Caret := Wide.Length (Field);
          Origin := Caret;
          Dialog := Edit_Note;
-      when Remove_Annotation | Restore_Annotation =>
-         C.Removed := Op = Remove_Annotation;
-         C.Retexted := C.Retexted and then Op = Remove_Annotation;
+      when Remove_Annotation | Restore_Annotation | Recolour_Annotation =>
+         if Op = Recolour_Annotation then
+            C.Recoloured := True;
+            C.Color := Pen.Color;
+         elsif Op = Restore_Annotation then
+            C := (Page => C.Page, Position => C.Position, Bounds => C.Bounds, others => <>);
+         else
+            C.Removed := True;
+            C.Retexted := False;
+         end if;
          if Local.Put_Change (S.Data, C) then
             S.Due := Time_First;
             Message := To_Unbounded_String
-              (Text (if Op = Remove_Annotation then "annotation_removed" else "annotation_restored"));
+              (Text (case Op is when Remove_Annotation => "annotation_removed",
+                       when Recolour_Annotation => "annotation_recoloured", when others => "annotation_restored"));
          else
             Message := To_Unbounded_String (Text ("limit"));
          end if;

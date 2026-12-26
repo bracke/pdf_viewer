@@ -1,5 +1,8 @@
 separate (Viewer_Desktop.Show.Handle)
 procedure Draw_Input is
+   use type Viewer_Details.Kind;
+   use type Viewer_Drawings.Grip;
+   use type Geometry.Rectangle;
    Pointer : constant Geometry.Point := (Long_Float (Page_X), Long_Float (Y));
    S : Record_State renames States (Tab.Slot);
 
@@ -13,6 +16,96 @@ procedure Draw_Input is
    --  Whether the mark being adjusted is still a drawing in the list.
    function Holding return Boolean is
      (Pen.Chosen in 1 .. S.Data.Entries.Last_Index and then S.Data.Entries (Pen.Chosen).Kind in Local.Drawing_Kind);
+
+   --  A rectangle drawing with the corners of Box, which the adjusting grips can move and resize.
+   function Frame_Mark (Page : Positive; Box : Geometry.Rectangle) return Local.Mark is
+      Corners : Local.Point_Lists.Vector;
+   begin
+      Corners.Append (Box.Lower_Left);
+      Corners.Append (Box.Upper_Right);
+      return (Kind => Local.Rectangle, Page => Page, Strokes => Local.Stroke_Lists.To_Vector (Corners, 1),
+              others => <>);
+   end Frame_Mark;
+
+   --  Where a document annotation of the details panel is, with its change.
+   function Frame_Of (R : Viewer_Details.Row) return Geometry.Rectangle is
+      Index : constant Natural := Local.Change_Index (S.Data, Tab.Panel.Page, R.Position);
+   begin
+      return (if Index > 0 and then S.Data.Changes (Index).Moved then S.Data.Changes (Index).Frame else R.Bounds);
+   end Frame_Of;
+
+   --  The document annotation under the pointer that copies can move, as a details row, or 0.
+   function Annotation_At (Page : Positive) return Natural is
+   begin
+      if Tab.Panel.Page /= Page then
+         return 0;
+      end if;
+      for I in reverse 1 .. Tab.Panel.Entries.Last_Index loop
+         declare
+            R : Viewer_Details.Row renames Tab.Panel.Entries (I);
+            Index : constant Natural := Local.Change_Index (S.Data, Page, Natural'Max (1, R.Position));
+            Box : constant Geometry.Rectangle := Frame_Of (R);
+         begin
+            if R.Category = Viewer_Details.Annotation and then R.Position > 0 and then not R.Locked
+              and then not (Index > 0 and then S.Data.Changes (Index).Removed)
+              and then Box.Upper_Right.X - Box.Lower_Left.X >= 1.0 and then Box.Upper_Right.Y - Box.Lower_Left.Y >= 1.0
+              and then Viewer_Drawings.Grip_At (Frame_Mark (Page, Box), At_Point, Units (6.0)) /= Viewer_Drawings.None
+            then
+               return I;
+            end if;
+         end;
+      end loop;
+      return 0;
+   end Annotation_At;
+
+   --  Hold the document's own annotation under the pointer, when no drawing of the viewer is there.
+   procedure Hold_Annotation (Page : Positive) is
+   begin
+      Pen.Existing := Annotation_At (Page);
+      if Pen.Existing > 0 then
+         Pen.Moved := Frame_Mark (Page, Frame_Of (Tab.Panel.Entries (Pen.Existing)));
+         Pen.Held := Viewer_Drawings.Grip_At (Pen.Moved, At_Point, Units (6.0));
+         Pen.From := At_Point;
+         Pen.Page := Page;
+         Message := To_Unbounded_String (Text ("annotation_held"));
+      end if;
+   end Hold_Annotation;
+
+   --  Keep the document annotation's new frame for copies.
+   procedure Keep_Frame is
+      R : constant Viewer_Details.Row := Tab.Panel.Entries (Pen.Existing);
+      Index : constant Natural := Local.Change_Index (S.Data, Tab.Panel.Page, R.Position);
+      C : Local.Annotation_Change :=
+        (if Index > 0 then S.Data.Changes (Index)
+         else (Page => Tab.Panel.Page, Position => R.Position, Bounds => R.Bounds, others => <>));
+      Box : constant Geometry.Rectangle := Viewer_Drawings.Extent (Pen.Moved);
+   begin
+      Pen.Page := 0;
+      if Box = Frame_Of (R) then
+         return;
+      end if;
+      C.Moved := True;
+      C.Frame := Box;
+      if Local.Put_Change (S.Data, C) then
+         S.Due := Time_First;
+         Message := To_Unbounded_String (Text ("annotation_moved"));
+      else
+         Message := To_Unbounded_String (Text ("limit"));
+      end if;
+   end Keep_Frame;
+
+   --  Follow a drag of the held document annotation, and keep its frame on release.
+   procedure Adjust_Annotation is
+      R : constant Viewer_Details.Row := Tab.Panel.Entries (Pen.Existing);
+   begin
+      if E.Dragging then
+         Pen.Moved :=
+           (if Viewer_Measure.Distance (Pen.From, At_Point) < Units (2.0) then Frame_Mark (Pen.Page, Frame_Of (R))
+            else Viewer_Drawings.Adjusted (Frame_Mark (Pen.Page, Frame_Of (R)), Pen.Held, Pen.From, At_Point));
+      else
+         Keep_Frame;
+      end if;
+   end Adjust_Annotation;
 
    --  The page under the pointer in the last frame, with its placement.
    procedure Find_Page (Page : out Natural) is
@@ -80,9 +173,12 @@ procedure Draw_Input is
          return;
       end if;
       Pen.Page := 0;
+      Pen.Existing := 0;
       Pen.Chosen := Viewer_Drawings.Drawing_At (S.Data.Entries, Page, At_Point, Units (6.0));
       Message := To_Unbounded_String (Text (if Pen.Chosen = 0 then "adjust_hint" else "adjust_held"));
-      if Pen.Chosen > 0 then
+      if Pen.Chosen = 0 then
+         Hold_Annotation (Page);
+      else
          Pen.Held := Viewer_Drawings.Grip_At (S.Data.Entries (Pen.Chosen), At_Point, Units (6.0));
          Pen.From := At_Point;
          Pen.Moved := S.Data.Entries (Pen.Chosen);
@@ -119,6 +215,8 @@ begin
       Pen.Chosen := 0;
    elsif E.Click then
       Press;
+   elsif Pen.Adjusting and then Pen.Existing in 1 .. Tab.Panel.Entries.Last_Index and then Pen.Page /= 0 then
+      Adjust_Annotation;
    elsif Pen.Adjusting then
       if not Holding then
          Pen.Page := 0;

@@ -37,6 +37,7 @@ package Viewer_Details is
    --  @field Position An annotation's place among the page's annotations when copies can change it, else 0.
    --  @field Locked The annotation must not be removed.
    --  @field Locked_Text The annotation's text must not change.
+   --  @field Recolourable The annotation is of a kind whose colour copies can change.
    --  @field Full_Text The annotation's whole text, exact UTF-8, when it is at most 4096 bytes.
    type Row is record
       Category : Kind := Information;
@@ -55,6 +56,7 @@ package Viewer_Details is
       File, File_Page : Natural := 0;
       Position : Natural := 0;
       Locked, Locked_Text : Boolean := False;
+      Recolourable : Boolean := False;
       Full_Text : Ada.Strings.Unbounded.Unbounded_String;
    end record;
    --  Reader-owned row storage.

@@ -99,6 +99,7 @@ package Viewer_Settings is
    --  @enum Close_Window Close the current window and its tabs.
    --  @enum Move_Tab_Left Move the current tab one place towards the start of the tab bar.
    --  @enum Move_Tab_Right Move the current tab one place towards the end of the tab bar.
+   --  @enum Recolour_Annotation Give the selected annotation of the document the pen colour in copies.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -114,7 +115,8 @@ package Viewer_Settings is
                    Copy_Region, Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box,
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
-                   Close_Window, Move_Tab_Left, Move_Tab_Right);
+                   Close_Window, Move_Tab_Left, Move_Tab_Right,
+                   Recolour_Annotation);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

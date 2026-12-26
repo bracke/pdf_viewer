@@ -117,6 +117,15 @@ begin
                D.Set_Member (Obj, "bottom", D.New_Float (C.Bounds.Lower_Left.Y));
                D.Set_Member (Obj, "right", D.New_Float (C.Bounds.Upper_Right.X));
                D.Set_Member (Obj, "top", D.New_Float (C.Bounds.Upper_Right.Y));
+               if C.Moved then
+                  D.Set_Member (Obj, "frame_left", D.New_Float (C.Frame.Lower_Left.X));
+                  D.Set_Member (Obj, "frame_bottom", D.New_Float (C.Frame.Lower_Left.Y));
+                  D.Set_Member (Obj, "frame_right", D.New_Float (C.Frame.Upper_Right.X));
+                  D.Set_Member (Obj, "frame_top", D.New_Float (C.Frame.Upper_Right.Y));
+               end if;
+               if C.Recoloured then
+                  Number (Obj, "color", C.Color);
+               end if;
                D.Append (Changes, Obj);
             end;
          end loop;
