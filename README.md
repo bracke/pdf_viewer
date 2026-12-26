@@ -297,7 +297,8 @@ F1 also has nine drawing tools: Draw freehand, Highlighter pen, Draw a
 rectangle, Draw an ellipse, Add a text box, Draw a line, Draw an arrow,
 Draw a polygon and Add a stamp.
 With one chosen, drag on any page in view, in continuous layouts too: ink
-follows the pointer, the highlighter pen draws a wide 12-point stroke that
+follows the pointer as a smooth curve, on screen and in annotated copies
+alike, the highlighter pen draws a wide 12-point stroke that
 the text shows through, a shape or line spans from where the button went down to where it
 came up (an arrow points to the latter), and a text box then asks for its
 text, which wraps inside the box. Choosing the tool again or Esc puts it

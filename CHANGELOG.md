@@ -14,6 +14,7 @@
   their corners. The magnifier stays sharp above 400% zoom by doubling the pixel density instead.
 * Translated default stamps are saved as PDF's standard Approved stamp (pdflib D50).
 * SyncTeX forward search uses the input file that names the wanted file most closely.
+* Ink is drawn as a smooth curve through the midpoints between its points, on screen and in annotated copies.
 * The document's own annotations can be moved, resized and given the pen colour in the annotated copy.
 * Tabs can be reordered by dragging them along the tab bar, or with Ctrl+Shift+Page Up and Page Down.
 * Started without files, the viewer reopens the windows and tabs open when it last quit.

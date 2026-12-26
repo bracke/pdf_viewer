@@ -153,6 +153,12 @@ package Viewer_Drawings is
    --  @param Boxes Receives the bars.
    --  @param Room The most bars to append.
    --  @param Width The drawing's line width in points, which sizes an arrowhead as pdflib draws it.
+   --  Points along the curve that annotated copies draw for an ink stroke: from its first point to the
+   --  midpoint after it, through each midpoint pulled toward the point between, to its last point.
+   --  @param Stroke The stroke's points.
+   --  @return The curve's points, four for each point between the first and the last.
+   function Smoothed (Stroke : Viewer_State.Point_Lists.Vector) return Viewer_State.Point_Lists.Vector;
+
    procedure Outline
      (Kind : Viewer_State.Drawing_Kind; Strokes : Viewer_State.Stroke_Lists.Vector; Page : Positive;
       Mapping : Viewer_Layout.Placement; Half_Width : Long_Float; Boxes : in out Viewer_Text.Regions.Vector;

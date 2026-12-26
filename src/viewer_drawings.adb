@@ -92,6 +92,36 @@ package body Viewer_Drawings is
       Item.Points.Clear;
    end Close_Polygon;
 
+   function Smoothed (Stroke : Viewer_State.Point_Lists.Vector) return Viewer_State.Point_Lists.Vector is
+      function Mid (A, B : Point) return Point is ((A.X + B.X) / 2.0, (A.Y + B.Y) / 2.0);
+      Result : Viewer_State.Point_Lists.Vector;
+   begin
+      if Stroke.Last_Index <= 2 then
+         return Stroke;
+      end if;
+      Result.Append (Stroke.First_Element);
+      Result.Append (Mid (Stroke (1), Stroke (2)));
+      for I in 2 .. Stroke.Last_Index - 1 loop
+         declare
+            From : constant Point := Mid (Stroke (I - 1), Stroke (I));
+            To : constant Point := Mid (Stroke (I), Stroke (I + 1));
+            C : Point renames Stroke (I);
+         begin
+            for Step in 1 .. 4 loop
+               declare
+                  T : constant Long_Float := Long_Float (Step) / 4.0;
+                  U : constant Long_Float := 1.0 - T;
+               begin
+                  Result.Append (Point'(U * U * From.X + 2.0 * U * T * C.X + T * T * To.X,
+                                        U * U * From.Y + 2.0 * U * T * C.Y + T * T * To.Y));
+               end;
+            end loop;
+         end;
+      end loop;
+      Result.Append (Stroke.Last_Element);
+      return Result;
+   end Smoothed;
+
    procedure Outline
      (Kind : Viewer_State.Drawing_Kind; Strokes : Viewer_State.Stroke_Lists.Vector; Page : Positive;
       Mapping : Viewer_Layout.Placement; Half_Width : Long_Float; Boxes : in out Viewer_Text.Regions.Vector;
@@ -127,7 +157,7 @@ package body Viewer_Drawings is
       elsif Kind in Viewer_State.Freehand_Kind then
          for S of Strokes loop
             if S.Last_Index >= 2 then
-               Ink_Line (S);
+               Ink_Line (Smoothed (S));
             end if;
          end loop;
          return;

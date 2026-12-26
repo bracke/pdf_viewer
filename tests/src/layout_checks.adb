@@ -464,6 +464,20 @@ procedure Layout_Checks is
       Assert (not Ready, "two corners are no polygon");
    end Check_Polygon;
 
+   --  Ink is drawn along the curve that annotated copies draw: through (40, 32.5), not the turn at (40, 40).
+   procedure Check_Smoothed is
+      Stroke : Viewer_State.Point_Lists.Vector;
+      Curve : Viewer_State.Point_Lists.Vector;
+   begin
+      Stroke.Append (Pdflib.Geometry.Point'(10.0, 10.0));
+      Stroke.Append (Pdflib.Geometry.Point'(40.0, 40.0));
+      Stroke.Append (Pdflib.Geometry.Point'(70.0, 10.0));
+      Curve := Viewer_Drawings.Smoothed (Stroke);
+      Assert (Natural (Curve.Length) = 7 and then Curve (1) = (10.0, 10.0) and then Curve (2) = (25.0, 25.0)
+              and then Curve (4) = (40.0, 32.5) and then Curve (6) = (55.0, 25.0) and then Curve (7) = (70.0, 10.0)
+              and then not Curve.Contains ((40.0, 40.0)), "ink along the curve through the midpoints");
+   end Check_Smoothed;
+
    --  A side resizes one way only, from the side across.
    procedure Check_Sides (Box : Viewer_State.Mark) is
       use Viewer_Drawings;
@@ -496,6 +510,7 @@ procedure Layout_Checks is
               and then Grip_At (Box, (25.0, 33.5), 2.0) = None and then Grip_At (Box, (50.0, 50.0), 2.0) = None,
               "corners, sides, inside and outside");
       Check_Sides (Box);
+      Check_Smoothed;
       Moved := Adjusted (Box, Inside, (25.0, 20.0), (35.0, 25.0));
       Assert (Moved.Strokes (1) (2) = (50.0, 35.0) and then Moved.Anchor = (20.0, 15.0), "moved");
       Moved := Adjusted (Box, Upper_Right, (40.0, 30.0), (70.0, 50.0));
