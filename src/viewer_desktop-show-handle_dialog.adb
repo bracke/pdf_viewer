@@ -252,17 +252,39 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Manage_Mark;
 
+      --  The page list or the document to append, then the path of the new PDF.
+      procedure Pick_Key is
+         Count : constant Natural := Inspect (App, T.Id).Pages;
+      begin
+         if Key /= K.Enter then
+            Edit (Field, E, 4096);
+         elsif Intent = Arrange_Pages
+           and then (Count = 0 or else not Viewer_Page_Copies.Parse (Input_Value, Count, Pending_Pages))
+         then
+            Message := To_Unbounded_String (Text ("page_list_invalid"));
+         elsif Wide.Length (Field) > 0 then
+            Pending_Other := (if Intent = Merge_PDF then To_Unbounded_String (Input_Value) else Null_Unbounded_String);
+            Field := Wide.Null_Unbounded_Wide_Wide_String;
+            Caret := 0;
+            Dialog := Export_Path;
+         end if;
+      end Pick_Key;
+
       procedure Queue_Export is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
+                                    when Arrange_Pages | Merge_PDF => Write_Pages,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            Fills => Fill_List (T), Source => T.Source,
                            Target => To_Unbounded_String (Input_Value),
                            Extension => To_Unbounded_String
                              (if Intent = Save_Attachment then To_String (Saved_Extension) else ""),
-                           Data => V, Permitted => Allowed (App, T.Id, Export_Text), others => <>);
+                           Data => V, Permitted => Allowed (App, T.Id, Export_Text),
+                           Choices => (if Intent = Arrange_Pages then Pending_Pages
+                                       else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
+                           Other => Pending_Other, others => <>);
          Queued := True;
          Finish;
       end Queue_Export;
@@ -351,10 +373,11 @@ procedure Handle_Dialog (E : Event) is
       case Dialog is
          when Mark_List => Manage_Mark;
          when Edit_Note | Export_Path => Field_Key;
+         when Pick_Input => Pick_Key;
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then (Pending_Write.Kind = Write_Copy or else Allowed (App, T.Id, Export_Text))
+              and then (Pending_Write.Kind in Write_Copy | Write_Pages or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;
                Queued := True;

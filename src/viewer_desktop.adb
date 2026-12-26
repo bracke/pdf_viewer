@@ -50,8 +50,10 @@ with Pdflib.Signatures;
 with Viewer_Snapshots;
 with Viewer_Copies;
 with Pdflib.Annotation_Copies;
+with Pdflib.Page_Copies;
 with Pdflib.Forms;
 with Viewer_Page_Files;
+with Viewer_Page_Copies;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
@@ -196,8 +198,8 @@ package body Viewer_Desktop is
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
       Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
-      Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks, Forget_State,
-      Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
+      Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
+      Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
       Recolour_Annotation,
       Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,

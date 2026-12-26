@@ -27,6 +27,16 @@ procedure Mark_Action (Op : Command) is
          Message := To_Unbounded_String (Text ("limit"));
       end if;
    end Add_Mark;
+   --  Ask for the page list, proposing every page, or for the document to append.
+   procedure Pick_Pages is
+      Count : constant Natural := Inspect (App, T.Id).Pages;
+   begin
+      if Op = Arrange_Pages and then Count > 0 then
+         Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (Viewer_Page_Copies.All_Pages (Count)));
+         Caret := Wide.Length (Field);
+      end if;
+      Dialog := Pick_Input;
+   end Pick_Pages;
 begin
    Intent := Op;
    Pen.Boxing := False;
@@ -44,6 +54,7 @@ begin
       when Clear_Recent | Reset_Marks | Forget_State => Dialog := Confirm_Action;
       when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy | Trust_Certificate => Dialog := Export_Path;
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
+      when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Forget_Trust => Dialog := Confirm_Action;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);

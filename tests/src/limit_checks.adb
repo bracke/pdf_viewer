@@ -1,4 +1,6 @@
 with Viewer_Limits;
+with Viewer_Page_Copies;
+with Pdflib.Page_Copies;
 with Viewer_Images;
 with Ada.Directories;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -109,6 +111,30 @@ procedure Limit_Checks is
       Viewer_Images.Darken (Pixels);
       Assert (Pixels = Original, "darkening twice restores the pixels");
    end Check_Darken;
+   procedure Check_Page_Lists is
+      type Lists is array (Positive range <>) of Unbounded_String;
+      Refused_Lists : constant Lists :=
+        [To_Unbounded_String (""), To_Unbounded_String ("1,1"), To_Unbounded_String ("0"), To_Unbounded_String ("4"),
+         To_Unbounded_String ("1,"), To_Unbounded_String ("1-"), To_Unbounded_String ("a"),
+         To_Unbounded_String ("1-3,2"), To_Unbounded_String ("9999999")];
+      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      function Order return String is
+         Result : Unbounded_String;
+      begin
+         for C of Pages loop
+            Append (Result, C.Page'Image);
+         end loop;
+         return To_String (Result);
+      end Order;
+   begin
+      Assert (Viewer_Page_Copies.Parse (" 3, 1-2 ", 3, Pages) and then Order = " 3 1 2", "a page list " & Order);
+      Assert (Viewer_Page_Copies.Parse ("9-7;2", 9, Pages) and then Order = " 9 8 7 2", "a falling range " & Order);
+      Assert (Viewer_Page_Copies.All_Pages (3) = "1-3" and then Viewer_Page_Copies.All_Pages (1) = "1", "all pages");
+      for Bad of Refused_Lists loop
+         Assert (not Viewer_Page_Copies.Parse (To_String (Bad), 3, Pages) and then Pages.Is_Empty,
+                 "refused page list " & To_String (Bad));
+      end loop;
+   end Check_Page_Lists;
    procedure Check_Chooser is
    begin
       Viewer_Chooser.Browse (Folder, Dir & "/absent");
@@ -132,6 +158,7 @@ procedure Limit_Checks is
 begin
    Check_Charges;
    Check_Darken;
+   Check_Page_Lists;
    Set (Input, UTF.Encode ([Char (255), Char (16#0800#), Char (16#D7FF#), Char (16#10000#), Char (16#10FFFF#)]), Ok);
    Assert (Ok and then Length (Input) = 5, "Unicode password");
    for I in reverse 0 .. 4 loop

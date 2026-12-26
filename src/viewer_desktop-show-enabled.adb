@@ -26,6 +26,7 @@ function Enabled (Op : Command) return Boolean is
          when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
          when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
+         when Arrange_Pages | Merge_PDF => Export_Enabled (Save_Copy),
          when Trust_Certificate => Can_Write,
          when Trusted_List => Persistent,
          when Forget_Trust => Can_Write and then not Anchors.Is_Empty,

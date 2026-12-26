@@ -128,6 +128,14 @@ and the new one outlined. "Give annotation the pen colour" recolours the
 chosen annotation in the copy: notes, lines, shapes, ink and text markup,
 which other readers then draw again in the new colour.
 
+"Save pages as a new PDF" proposes every page, such as "1-12"; type the
+pages in the order wanted, such as "3, 1-2, 12-10", to reorder them, and
+leave pages out to delete them from the new file. "Append another PDF and
+save as a new PDF" asks for a second PDF and writes this document's pages
+followed by all of its pages. Both then ask for the new file's path, which
+may be neither source; the sources are never written. Links to pages that
+are left out go nowhere, and outlines and page labels are not carried over.
+
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the
 document is signed, and Details lists each signature at the top: whether

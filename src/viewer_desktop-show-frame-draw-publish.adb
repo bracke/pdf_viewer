@@ -144,7 +144,7 @@ procedure Publish is
       function Is_Input return Boolean is
         ((Searching and then Y = 140) or else (Entering and then Y = 124)
           or else (Info.Password /= None and then Y = 165)
-          or else (Dialog in Edit_Note | Export_Path | Fill_Text and then Y = 136));
+          or else (Dialog in Edit_Note | Export_Path | Fill_Text | Pick_Input and then Y = 136));
       procedure Add_Field is
       begin
          Add_Node (Role_Text_Input,

@@ -72,13 +72,16 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Add_Trust, Remove_Trust,
+                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Add_Trust, Remove_Trust,
                          Clear_Trust);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
       Page : Positive := 1;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+      --  The chosen pages of a new PDF of pages, and the document to append to one.
+      Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      Other : Unbounded_String;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
@@ -158,7 +161,7 @@ is
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
-                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice);
+                        Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input);
    --  The widget whose field the fill dialog changes.
    Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;
@@ -174,6 +177,7 @@ is
         (if Intent = Edit_Annotation then "annotation_text" elsif not Pen.Boxing then "note"
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
+      elsif Dialog = Pick_Input then (if Intent = Arrange_Pages then "pages_hint" else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
    --  The extension of the attachment the path dialog saves.
@@ -187,6 +191,9 @@ is
    Caret, Origin : Natural := 0;
    Field : Wide.Unbounded_Wide_Wide_String;
    Pending_Write : Transfer;
+   --  The pages, or the document to append, that the path dialog of a new PDF of pages goes on to save.
+   Pending_Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+   Pending_Other : Unbounded_String;
    Pending_Recent : Unbounded_String;
    Failed_Slot : Natural := 0;
    Preferences_Paused : Boolean := False;

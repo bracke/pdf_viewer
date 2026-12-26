@@ -65,7 +65,7 @@ procedure Synchronize is
             end if;
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
-         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment =>
+         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages =>
             if Item.Result = Local.Exists then
                Pending_Write := Item;
                Dialog := Confirm_Overwrite;

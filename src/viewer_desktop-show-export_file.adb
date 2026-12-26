@@ -13,6 +13,9 @@ begin
            (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
       when Write_Copy =>
          return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
+      when Write_Pages =>
+         return Viewer_Page_Copies.Save
+           (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Choices, Item.Replace);
       when Write_Attachment =>
          return Viewer_Page_Files.Save_Attachment
            (Store, Item.Data, Source, Target, Item.Page, To_String (Item.Extension), Item.Replace,

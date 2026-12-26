@@ -83,6 +83,8 @@ state with the marks, never for encrypted sources, and pdflib writes them in the
 SPECIFICATION D45). Widgets, pop-ups, locked annotations and locked text cannot be changed; the source is never
 written. User decision 2026-12-26: such annotations can also be moved, resized and recoloured in the copy, through
 the adjusting tool and the pen colour (pdflib SPECIFICATION D46); locked annotations cannot be.
+User decision 2026-12-26: pages can be reordered, left out and merged with another PDF's pages into a new PDF,
+from a typed page list or by appending a second file (pdflib SPECIFICATION D47); the sources are never written.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

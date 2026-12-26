@@ -724,6 +724,7 @@ procedure Desktop_Checks is
    procedure Window_Check is separate;
    procedure Session_Check is separate;
    procedure Annotation_Frame_Check is separate;
+   procedure Page_Copy_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -947,4 +948,5 @@ begin
    Window_Check;
    Session_Check;
    Annotation_Frame_Check;
+   Page_Copy_Check;
 end Desktop_Checks;

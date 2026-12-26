@@ -106,7 +106,7 @@ begin
          Recent_Rows;
       when Trust_List =>
          Trust_Rows;
-      when Edit_Note | Export_Path =>
+      when Edit_Note | Export_Path | Pick_Input =>
          Label (X, 92, CW, Text (Field_Hint));
          Label (X, 136, CW, Display_Field (Field, CW));
       when Confirm_Action =>
