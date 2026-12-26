@@ -42,7 +42,7 @@ procedure Synchronize is
       Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "saved_in_place" else "export_failed"));
    end Saved_In_Source;
    --  The printers are known: the print dialog opens with the default printer chosen, every page,
-   --  one copy, and the earlier choices of sides and marks.
+   --  one copy, the first sheet in the preview, and the earlier choices of sides, marks and layout.
    procedure Printers_Found (Item : Transfer) is
    begin
       Printer_Names := Item.Printers;
@@ -52,6 +52,7 @@ procedure Synchronize is
       Print_Choice.Pages := Null_Unbounded_String;
       Print_Choice.Copies := 1;
       Print_Row := 1;
+      Print_Sheet := 1;
       Field := Wide.Null_Unbounded_Wide_Wide_String;
       Message := Null_Unbounded_String;
       Dialog := Print_Setup;

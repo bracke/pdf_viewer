@@ -4,7 +4,8 @@ with Viewer_Printing;
 
 separate (Desktop_Checks)
 --  Ctrl+P finds the printers through a fake lpstat and opens the print dialog on the default one;
---  page 2, two copies and both sides chosen with the keys reach a fake lp, so nothing is printed.
+--  page 2, two copies, both sides, A4 and portrait chosen with the keys reach a fake lp, so nothing
+--  is printed; the preview shows the one sheet side, and Page Down stays on it.
 procedure Print_Check is
    Folder : constant String := Ada.Directories.Full_Name (".") & "/print-" & Viewer_Files.Random_ID;
    Source : constant String := Folder & "/two.pdf";
@@ -19,6 +20,35 @@ procedure Print_Check is
    end Capture;
    function Shows (Value : String) return Boolean is
      (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+   --  The choices made, then the paper and orientation rows, the preview and Page Down.
+   procedure Layout_Stage (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 7 =>
+            Assert (Shows (Text ("print_copies") & "  2") and then Shows (Text ("print_two_sided") & "  "
+                                                                          & Text ("on_state")), "choices shown");
+            Send.Key := K.Down;
+            Stage := 8;
+         when 8 | 10 =>
+            Send.Key := K.Down;
+            Stage := Stage + 1;
+         when 9 | 11 =>
+            Send.Key := K.Right;
+            Stage := Stage + 1;
+         when 12 =>
+            Assert (Shows (Text ("print_paper") & "  " & Text ("paper_a4"))
+                    and then Shows (Text ("print_orientation") & "  " & Text ("orientation_portrait")),
+                    "paper and orientation shown");
+            Assert (Shows (Text ("print_sheet") & " 1 / 1"), "the preview of the one sheet side");
+            Send.Key := K.Page_Down;
+            Stage := 13;
+         when 13 =>
+            Assert (Shows (Text ("print_sheet") & " 1 / 1"), "Page Down stays on the last side");
+            Send.Key := K.Enter;
+            Stage := 14;
+         when others => null;
+      end case;
+   end Layout_Stage;
    procedure Inspect
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -48,15 +78,12 @@ procedure Print_Check is
          when 4 | 6 =>
             Send.Key := K.Right;
             Stage := Stage + 1;
-         when 7 =>
-            Assert (Shows (Text ("print_copies") & "  2") and then Shows (Text ("print_two_sided") & "  "
-                                                                          & Text ("on_state")), "choices shown");
-            Send.Key := K.Enter;
-            Stage := 8;
-         when 8 =>
+         when 7 .. 13 =>
+            Layout_Stage (Send);
+         when 14 =>
             if Shows (Text ("print_sent")) then
                Send.Stop := True;
-               Stage := 9;
+               Stage := 15;
             end if;
             Assert (not Shows (Text ("print_failed")), "the job failed");
          when others => null;
@@ -99,10 +126,11 @@ begin
    end;
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 9,
+                                Observe_Tree => Capture'Access) and then Stage = 15,
            "printed from the dialog" & Stage'Image);
    Assert (Logged ("-d") and then Logged ("home") and then Logged ("-n") and then Logged ("2")
-           and then Logged ("sides=two-sided-long-edge") and then Logged ("page-ranges=2") and then Logged (Source),
+           and then Logged ("sides=two-sided-long-edge") and then Logged ("page-ranges=2") and then Logged (Source)
+           and then Logged ("media=A4") and then Logged ("orientation-requested=3"),
            "lp was given the choices");
    Ada.Directories.Delete_Tree (Folder);
 exception

@@ -132,7 +132,11 @@ locale, bounded to 60 seconds and 64 KiB of output: the source itself after a fi
 an annotated copy in a private temporary folder that is deleted once lp has it. lp cannot take an encrypted
 document, so its pages go as 300 dpi PNG pictures, after the same masked password prompt as saving; the
 pictures are deleted too. Windows has no program to hand a PDF to, so every page goes to the printer as a 300
-dpi picture through Hostkit.Printing (GDI). The printer list comes from lpstat or EnumPrinters. Exporting local reading notes
+dpi picture through Hostkit.Printing (GDI). The printer list comes from lpstat or EnumPrinters. User decision
+2026-12-27: the dialog also chooses the paper, orientation, fit or actual size, 1 to 16 pages per sheet and
+booklets, and previews each sheet side. CUPS gets these as lp options; a page list printed several to a sheet
+goes as a PDF of those pages, because number-up counts sheet pages. Booklets, and every layout on Windows, are
+put together by the viewer as sheet pictures. Exporting local reading notes
 is included; it does not produce a modified PDF. Local paths come only from explicit user choices.
 
 PDF links are inert descriptors. Internal destinations are handled by application commands for valid

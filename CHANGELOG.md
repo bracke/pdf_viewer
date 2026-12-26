@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Print layout: paper size, orientation, actual size or fit, 2 to 16 pages per sheet and booklets, with a
+  preview of each sheet side in the Print dialog. CUPS gets lp options; booklets, and every layout on Windows,
+  are put together by the viewer as sheet pictures. PNGs are encoded in a task with a large stack, because
+  zlib's Deflate copies its input onto the stack.
 * Printing: Ctrl+P opens a Print dialog for the printer, pages, copies, two-sided printing and marks. Linux
   and macOS hand the PDF to CUPS's lp (encrypted documents as page pictures); Windows prints pages as pictures
   through Hostkit's GDI printing, which has only been compile-checked. Documents that forbid printing are

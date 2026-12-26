@@ -1,6 +1,7 @@
 with Ada.Strings.Unbounded;
 with Hostkit;
 with Hostkit.Host;
+with Hostkit.Printing;
 with Pdflib.Annotation_Copies;
 with Pdflib.Page_Copies;
 with Viewer_State;
@@ -9,9 +10,13 @@ with Viewer_State;
 --  filters draw it at full quality: the document itself, or with marks a copy holding them as
 --  annotations. An encrypted document cannot be handed to lp as it is, so its pages go as
 --  pictures at Print_DPI. Windows has no program to hand a PDF to; there every page goes to the
---  printer as a picture through Hostkit.Printing. Arguments reach lp as a vector, never through
---  a shell. The source PDF is never written; temporary files are owner-only and deleted after
---  the job is handed over.
+--  printer as a picture through Hostkit.Printing. The paper, orientation, scaling and pages per
+--  sheet go to lp as its options. Where lp cannot be told the layout, the viewer puts each side of
+--  a sheet together itself as one picture (Viewer_Print_Sheets): on Windows, and for booklets,
+--  whose page order lp has no option for. lp's number-up counts the sheets' pages, so a page
+--  list printed several to a sheet goes as a PDF of just those pages instead of page-ranges.
+--  Arguments reach lp as a vector, never through a shell. The source PDF is never written;
+--  temporary files are owner-only and deleted after the job is handed over.
 package Viewer_Printing is
 
    --  Resolution of a page printed as a picture.
@@ -36,13 +41,43 @@ package Viewer_Printing is
    --  @field Copies How many copies.
    --  @field Two_Sided Print on both sides, turning on the long edge.
    --  @field Marks Print the marks, filled-in fields and annotation changes too.
+   --  @field Paper The paper; Printer_Paper keeps the printer's own.
+   --  @field Orientation Portrait or landscape; Printer_Orientation decides from the pages.
+   --  @field Actual_Size Print a page alone on its sheet at its own size instead of fitted.
+   --  @field Per_Sheet Pages on one side of a sheet, one of Viewer_Print_Layout.Per_Sheet_Choices.
+   --  @field Booklet Print a booklet: two pages a side, both sides, ordered for folding.
    type Options is record
       Printer : Ada.Strings.Unbounded.Unbounded_String;
       Pages : Ada.Strings.Unbounded.Unbounded_String;
       Copies : Positive := 1;
       Two_Sided : Boolean := False;
       Marks : Boolean := True;
+      Paper : Hostkit.Printing.Paper_Size := Hostkit.Printing.Printer_Paper;
+      Orientation : Hostkit.Printing.Paper_Orientation := Hostkit.Printing.Printer_Orientation;
+      Actual_Size : Boolean := False;
+      Per_Sheet : Positive := 1;
+      Booklet : Boolean := False;
    end record;
+
+   --  What a job hands lp: the PDF, each page as a picture, or sheets the viewer put together.
+   type File_Kind is (Document_File, Page_Pictures, Sheet_Pictures);
+
+   --  Pages on one side of a sheet: 2 for a booklet, and 1 for a count the dialog does not offer.
+   --  @param Job The options.
+   --  @return The count.
+   function Sheet_Count (Job : Options) return Positive;
+
+   --  Whether the viewer puts the sheets together itself: on Windows, which takes only pictures,
+   --  and for booklets, whose page order lp cannot be told.
+   --  @param Job The options.
+   --  @param Host The system.
+   --  @return True when sheets are put together here.
+   function As_Sheets (Job : Options; Host : Hostkit.Host.Kind) return Boolean;
+
+   --  CUPS's name of a paper.
+   --  @param Paper The paper.
+   --  @return The media name; empty for the printer's own.
+   function Media_Name (Paper : Hostkit.Printing.Paper_Size) return String;
 
    --  The printers lpstat -e lists, one name a line.
    --  @param Output What lpstat printed.
@@ -78,10 +113,12 @@ package Viewer_Printing is
    --  @param Title The job's name in the queue.
    --  @param Ranges page-ranges, or empty for every page given.
    --  @param Files What to print: a PDF, or page pictures in order.
+   --  @param Kind What Files are. Sheets already have their layout, so only the paper, the sides
+   --  and fitting to the page are asked for.
    --  @return The arguments, without the program.
    function Arguments
-     (Job : Options; Title, Ranges : String; Files : Hostkit.String_Vectors.Vector)
-      return Hostkit.String_Vectors.Vector;
+     (Job : Options; Title, Ranges : String; Files : Hostkit.String_Vectors.Vector;
+      Kind : File_Kind := Document_File) return Hostkit.String_Vectors.Vector;
 
    --  Run a program in the C locale, read what it prints, and wait for it, stopping it after
    --  Most_Seconds.

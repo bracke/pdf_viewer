@@ -180,6 +180,8 @@ is
    Printer_Names : Hostkit.String_Vectors.Vector;
    Print_Choice : Viewer_Printing.Options;
    Print_Row : Positive := 1;
+   --  The sheet side the print dialog's preview shows.
+   Print_Sheet : Positive := 1;
    --  The widget whose field the fill dialog changes.
    Filling : Viewer_Details.Row;
    Dialog, Interrupted : Dialog_Kind := Reading_Page;

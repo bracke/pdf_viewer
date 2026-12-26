@@ -206,15 +206,24 @@ or a certificate is revoked.
 
 Ctrl+P, or "Print" from the commands, prints the document. The Print dialog
 lists the printers found and starts on the system's default; Up and Down
-choose a row, Left and Right change the printer, copies, two-sided printing
-and whether marks and filled-in fields are printed, and the page row takes a
-list such as 1-3,7 (empty means every page). Enter prints, Esc cancels. On
+choose a row, Left and Right change the printer, copies, two-sided printing,
+whether marks and filled-in fields are printed, the paper (A4, A3, A5, US
+Letter, US Legal or the printer's own), portrait, landscape or automatic,
+fitting the paper or the actual size, 1, 2, 4, 6, 9 or 16 pages per sheet,
+and booklet printing; the page row takes a list such as 1-3,7 (empty means
+every page). When the window is wide enough the dialog shows a preview of a
+sheet side as it will print, and Page Up and Page Down step through the
+sides. Enter prints, Esc cancels. A booklet has two pages a side, both sides
+turned on the short edge, ordered so the folded sheets read in order, with
+empty pages added to make a multiple of four; the viewer puts its sheets
+together as 300 dpi pictures. On
 Linux and macOS the document goes to CUPS's lp, so the printer's own filters
 draw it: the PDF itself, or with marks a temporary copy holding them, deleted
 once lp has it. An encrypted document goes as page pictures at 300 dpi, after
-asking for its password if it needs one. On Windows every page is printed as
-a 300 dpi picture. A document whose permissions do not allow printing cannot
-be printed.
+asking for its password if it needs one. On Windows every sheet side is put
+together by the viewer and printed as a picture of up to 300 dpi, with the
+paper, orientation and sides asked of the printer's driver. A document whose
+permissions do not allow printing cannot be printed.
 
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar

@@ -237,6 +237,7 @@ procedure State_Checks is
 
    --  Printing through a fake spooler.
    procedure Check_Printing is separate;
+   procedure Check_Print_Layout is separate;
 
    --  The copy carries the marks as annotations; the source stays as it was.
    procedure Check_PDF_Copy is
@@ -735,6 +736,7 @@ begin
    Check_PDF_Copy;
    Check_Protected_Copies;
    Check_Printing;
+   Check_Print_Layout;
    Check_Page_Files;
    Check_Attachment_Files;
    Check_Trusted;

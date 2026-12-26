@@ -1,3 +1,4 @@
+with Hostkit.Printing;
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Dialog is
    X : constant Natural := Side + 20;
@@ -97,6 +98,11 @@ procedure Draw_Dialog is
    end Recent_Rows;
 
    --  The print dialog: one row a choice, the one the keys change marked.
+   use type Hostkit.Printing.Paper_Size;
+   use type Hostkit.Printing.Paper_Orientation;
+
+   procedure Print_Preview is separate;
+
    procedure Print_Rows is
       function State (On : Boolean) return String is (Text (if On then "on_state" else "off_state"));
       function Copies return String is
@@ -104,7 +110,9 @@ procedure Draw_Dialog is
       begin
          return Image (Image'First + 1 .. Image'Last);
       end Copies;
-      Rows : constant array (1 .. 5) of Unbounded_String :=
+      function Lower (Value : String) return String renames Ada.Characters.Handling.To_Lower;
+      Per_Sheet : constant String := Viewer_Printing.Sheet_Count (Print_Choice)'Image;
+      Rows : constant array (1 .. 10) of Unbounded_String :=
         [To_Unbounded_String (Text ("print_printer") & "  "
                               & (if Length (Print_Choice.Printer) > 0 then To_String (Print_Choice.Printer)
                                  else Text ("print_default"))),
@@ -112,13 +120,31 @@ procedure Draw_Dialog is
                               & (if Wide.Length (Field) > 0 then Display_Field (Field, CW) else Text ("print_all"))),
          To_Unbounded_String (Text ("print_copies") & "  " & Copies),
          To_Unbounded_String (Text ("print_two_sided") & "  " & State (Print_Choice.Two_Sided)),
-         To_Unbounded_String (Text ("print_marks") & "  " & State (Print_Choice.Marks))];
+         To_Unbounded_String (Text ("print_marks") & "  " & State (Print_Choice.Marks)),
+         To_Unbounded_String (Text ("print_paper") & "  "
+                              & Text (if Print_Choice.Paper = Hostkit.Printing.Printer_Paper then "paper_printer"
+                                      else "paper_" & Lower (Print_Choice.Paper'Image))),
+         To_Unbounded_String (Text ("print_orientation") & "  "
+                              & Text (if Print_Choice.Orientation = Hostkit.Printing.Printer_Orientation
+                                      then "orientation_automatic"
+                                      else "orientation_" & Lower (Print_Choice.Orientation'Image))),
+         To_Unbounded_String (Text ("print_scaling") & "  "
+                              & Text (if Print_Choice.Actual_Size then "scaling_actual" else "scaling_fit")),
+         To_Unbounded_String (Text ("print_per_sheet") & Per_Sheet),
+         To_Unbounded_String (Text ("print_booklet") & "  " & State (Print_Choice.Booklet))];
+      --  The preview takes the right half when there is room for it.
+      Wide_Enough : constant Boolean := CW >= 700;
+      Row_Width : constant Positive := (if Wide_Enough then CW / 2 - 20 else CW);
    begin
       Label (X, 92, CW, Text ("print_document"));
       for I in Rows'Range loop
-         Label (X, 100 + 36 * I, CW, (if I = Print_Row then "> " else "  ") & To_String (Rows (I)));
+         Label (X, 100 + 32 * I, Row_Width, (if I = Print_Row then "> " else "  ") & To_String (Rows (I)));
       end loop;
-      Label (X, 100 + 36 * 6, CW, Text ("print_hint"));
+      Label (X, 100 + 32 * 11, Row_Width, Text ("print_hint"));
+      if Wide_Enough then
+         Label (X, 100 + 32 * 12, Row_Width, Text ("print_preview_hint"));
+         Print_Preview;
+      end if;
    end Print_Rows;
 
    --  The dialogs a write opens: overwriting, the document's password and a failed save.
