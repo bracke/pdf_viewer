@@ -70,6 +70,7 @@ procedure Handle (E : Event) is
          Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
          Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
          Config.Draw_Arrow => Draw_Arrow, Config.Draw_Highlighter => Draw_Highlighter,
+         Config.Draw_Polygon => Draw_Polygon, Config.Add_Stamp => Add_Stamp,
          Config.Adjust_Drawings => Adjust_Drawings,
          Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
          Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark];
@@ -689,7 +690,7 @@ procedure Handle (E : Event) is
                when Local.Rectangle => Draw_Rectangle, when Local.Ellipse => Draw_Ellipse,
                when Local.Text_Box => Add_Text_Box, when Local.Line => Draw_Line,
                when Local.Arrow => Draw_Arrow, when Local.Highlighter => Draw_Highlighter,
-               when others => Draw_Ink));
+               when Local.Polygon => Draw_Polygon, when Local.Stamp => Add_Stamp, when others => Draw_Ink));
 
    procedure Leave is
    begin
@@ -777,7 +778,8 @@ procedure Handle (E : Event) is
    function Draw_Event return Boolean is
      (Pen.Active and then Info.Pages > 0
       and then ((E.Click and then On_Canvas) or else (Pen.Page /= 0 and then (E.Dragging or else E.Released))
-                or else (Pen.Adjusting and then Pen.Chosen > 0 and then Key = K.Delete)));
+                or else (Pen.Adjusting and then Pen.Chosen > 0 and then Key = K.Delete)
+                or else (Pen.Tool = Local.Polygon and then Pen.Page /= 0 and then Key = K.Enter)));
 
    procedure Draw_Input is separate;
 

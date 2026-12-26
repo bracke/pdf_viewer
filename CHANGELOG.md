@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added polygons, drawn corner by corner, and stamps with their own text, saved as polygon and stamp annotations.
 * Ctrl+F in the marks list finds marks by their note, label or quote.
 * Added a highlighter pen: a wide stroke the text shows through, saved as a see-through ink annotation.
 * Added a tool to move and resize drawings by dragging them or their corners; Delete removes the held one.

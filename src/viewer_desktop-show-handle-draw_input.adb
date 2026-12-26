@@ -34,17 +34,52 @@ procedure Draw_Input is
       end loop;
    end Find_Page;
 
+   --  Keep a new drawing, or ask for a text box's text.
+   procedure Keep (M : Local.Mark; Ready : Boolean) is
+   begin
+      if not Ready then
+         Message := To_Unbounded_String (Text ("draw_hint_" & Ada.Characters.Handling.To_Lower (Pen.Tool'Image)));
+      elsif Pen.Tool in Local.Text_Box | Local.Stamp then
+         Pen.Box_Page := M.Page;
+         Execute (Add_Note);
+         Pen.Boxing := Dialog = Edit_Note;
+         if Pen.Boxing and then Pen.Tool = Local.Stamp then
+            Field := Wide.To_Unbounded_Wide_Wide_String
+              (UTF.Decode (if Length (Pen.Stamp_Text) > 0 then To_String (Pen.Stamp_Text) else Text ("stamp_default")));
+            Caret := Wide.Length (Field);
+            Origin := 0;
+         end if;
+      elsif Local.Put (S.Data, M) then
+         S.Due := Time_First;
+         Message := To_Unbounded_String (Text ("mark_added"));
+      else
+         Message := To_Unbounded_String (Text ("limit"));
+      end if;
+   end Keep;
+
+   --  Keep the polygon being drawn.
+   procedure Close is
+      M : Local.Mark;
+      Ready : Boolean;
+   begin
+      Viewer_Drawings.Close_Polygon (Pen, M, Ready);
+      Keep (M, Ready);
+   end Close;
+
    procedure Press is
       Page : Natural;
    begin
       Find_Page (Page);
-      Pen.Page := 0;
       if Page = 0 then
+         return;
+      elsif Viewer_Drawings.Closes (Pen, Page, At_Point, Units (8.0)) then
+         Close;
          return;
       elsif not Pen.Adjusting then
          Viewer_Drawings.Press (Pen, Page, At_Point);
          return;
       end if;
+      Pen.Page := 0;
       Pen.Chosen := Viewer_Drawings.Drawing_At (S.Data.Entries, Page, At_Point, Units (6.0));
       Message := To_Unbounded_String (Text (if Pen.Chosen = 0 then "adjust_hint" else "adjust_held"));
       if Pen.Chosen > 0 then
@@ -54,23 +89,6 @@ procedure Draw_Input is
          Pen.Page := Page;
       end if;
    end Press;
-
-   --  Keep a new drawing, or ask for a text box's text.
-   procedure Keep (M : Local.Mark; Ready : Boolean) is
-   begin
-      if not Ready then
-         Message := To_Unbounded_String (Text ("draw_hint_" & Ada.Characters.Handling.To_Lower (Pen.Tool'Image)));
-      elsif Pen.Tool = Local.Text_Box then
-         Pen.Box_Page := M.Page;
-         Execute (Add_Note);
-         Pen.Boxing := Dialog = Edit_Note;
-      elsif Local.Put (S.Data, M) then
-         S.Due := Time_First;
-         Message := To_Unbounded_String (Text ("mark_added"));
-      else
-         Message := To_Unbounded_String (Text ("limit"));
-      end if;
-   end Keep;
 
    --  Keep the moved or resized drawing.
    procedure Keep_Adjusted is
@@ -90,7 +108,9 @@ procedure Draw_Input is
    M : Local.Mark;
    Ready : Boolean;
 begin
-   if Key = K.Delete then
+   if Key = K.Enter then
+      Close;
+   elsif Key = K.Delete then
       if Holding then
          Local.Remove (S.Data, Pen.Chosen);
          S.Due := Time_First;
@@ -112,7 +132,7 @@ begin
       end if;
    elsif E.Dragging then
       Viewer_Drawings.Drag (Pen, At_Point, Units (2.0));
-   else
+   elsif Pen.Tool /= Local.Polygon then
       Viewer_Drawings.Release (Pen, At_Point, M, Ready);
       Keep (M, Ready);
    end if;

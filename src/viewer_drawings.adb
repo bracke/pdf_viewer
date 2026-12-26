@@ -23,9 +23,15 @@ package body Viewer_Drawings is
 
    procedure Press (Item : in out Draft; Page : Positive; At_Point : Point) is
    begin
+      if Item.Tool = Viewer_State.Polygon and then Item.Page = Page and then not Item.Points.Is_Empty then
+         if Item.Points.Last_Index < Viewer_State.Most_Points then
+            Item.Points.Append (At_Point);
+         end if;
+         return;
+      end if;
       Item.Points.Clear;
       Item.Points.Append (At_Point);
-      if Item.Tool not in Viewer_State.Freehand_Kind then
+      if Item.Tool not in Viewer_State.Freehand_Kind | Viewer_State.Polygon then
          Item.Points.Append (At_Point);
       end if;
       Item.Page := Page;
@@ -35,6 +41,8 @@ package body Viewer_Drawings is
    begin
       if Item.Page = 0 or else Item.Points.Is_Empty then
          return;
+      elsif Item.Tool = Viewer_State.Polygon then
+         Item.Points.Replace_Element (Item.Points.Last_Index, At_Point);
       elsif Item.Tool not in Viewer_State.Freehand_Kind then
          Item.Points.Replace_Element (2, At_Point);
       elsif Item.Points.Last_Index < Viewer_State.Most_Points
@@ -65,6 +73,24 @@ package body Viewer_Drawings is
                   and then abs (Item.Points (1).Y - Item.Points (2).Y) >= 1.0);
       Item.Page := 0;
    end Release;
+
+   function Closes (Item : Draft; Page : Positive; At_Point : Point; Reach : Long_Float) return Boolean is
+     (Item.Tool = Viewer_State.Polygon and then Item.Page = Page and then Item.Points.Last_Index >= 3
+      and then Viewer_Measure.Distance (Item.Points.First_Element, At_Point) <= Reach);
+
+   procedure Close_Polygon (Item : in out Draft; Result : out Viewer_State.Mark; Ready : out Boolean) is
+   begin
+      Result := (Kind => Viewer_State.Polygon, Color => Item.Color, Width => Item.Width, Page => Item.Box_Page,
+                 others => <>);
+      Ready := Item.Page /= 0 and then Item.Points.Last_Index >= 3;
+      if Ready then
+         Result.Page := Item.Page;
+         Result.Anchor := Item.Points.First_Element;
+         Result.Strokes.Append (Item.Points);
+      end if;
+      Item.Page := 0;
+      Item.Points.Clear;
+   end Close_Polygon;
 
    procedure Outline
      (Kind : Viewer_State.Drawing_Kind; Strokes : Viewer_State.Stroke_Lists.Vector; Page : Positive;
@@ -104,6 +130,12 @@ package body Viewer_Drawings is
                Ink_Line (S);
             end if;
          end loop;
+         return;
+      elsif Kind = Viewer_State.Polygon then
+         Ink_Line (Strokes (1));
+         if Strokes (1).Last_Index >= 3 then
+            Line (Strokes (1).Last_Element, Strokes (1).First_Element);
+         end if;
          return;
       end if;
       declare

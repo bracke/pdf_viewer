@@ -717,6 +717,8 @@ procedure Desktop_Checks is
    procedure Drawing_Check is separate;
    --  A rectangle drawn on the second page of a continuous layout lands on that page.
    procedure Continuous_Drawing_Check is separate;
+   --  A triangle clicked corner by corner and a stamp with its proposed text land in the annotated copy.
+   procedure Shapes_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -935,4 +937,5 @@ begin
    Attachment_Check;
    Drawing_Check;
    Continuous_Drawing_Check;
+   Shapes_Check;
 end Desktop_Checks;

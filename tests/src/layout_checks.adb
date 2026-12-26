@@ -422,6 +422,37 @@ procedure Layout_Checks is
               and then Viewer_Drawings.Next_Width (8) = 1, "pen widths in turn");
    end Check_Drawings;
 
+   --  Clicks add a polygon's corners on one page; one near the first corner closes it.
+   procedure Check_Polygon is
+      use type Viewer_State.Mark_Kind;
+      Pen : Viewer_Drawings.Draft := (Active => True, Tool => Viewer_State.Polygon, others => <>);
+      Drawn : Viewer_State.Mark;
+      Ready : Boolean;
+      Bars : Viewer_Text.Regions.Vector;
+   begin
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Viewer_Drawings.Press (Pen, 1, (50.0, 10.0));
+      Assert (not Viewer_Drawings.Closes (Pen, 1, (10.5, 10.5), 2.0), "two corners do not close");
+      Viewer_Drawings.Drag (Pen, (60.0, 10.0));
+      Viewer_Drawings.Press (Pen, 1, (30.0, 40.0));
+      Assert (Pen.Points.Last_Index = 3 and then Pen.Points (2) = (60.0, 10.0), "a drag moves the newest corner");
+      Assert (Viewer_Drawings.Closes (Pen, 1, (10.5, 10.5), 2.0)
+              and then not Viewer_Drawings.Closes (Pen, 1, (20.0, 20.0), 2.0)
+              and then not Viewer_Drawings.Closes (Pen, 2, (10.5, 10.5), 2.0), "the first corner closes");
+      Viewer_Drawings.Close_Polygon (Pen, Drawn, Ready);
+      Assert (Ready and then Drawn.Kind = Viewer_State.Polygon and then Drawn.Page = 1 and then Pen.Page = 0
+              and then Drawn.Strokes (1).Last_Index = 3, "a triangle");
+      Place (Page, 1.0, 1.0, 0, Item, Result);
+      Viewer_Drawings.Outline (Viewer_State.Polygon, Drawn.Strokes, 1, Item, 1.5, Bars, 100);
+      Assert (Bars.Last_Index = 3, "three sides" & Bars.Last_Index'Image);
+      Viewer_Drawings.Press (Pen, 2, (10.0, 10.0));
+      Viewer_Drawings.Press (Pen, 1, (10.0, 10.0));
+      Assert (Pen.Page = 1 and then Pen.Points.Last_Index = 1, "another page starts again");
+      Viewer_Drawings.Press (Pen, 1, (20.0, 10.0));
+      Viewer_Drawings.Close_Polygon (Pen, Drawn, Ready);
+      Assert (not Ready, "two corners are no polygon");
+   end Check_Polygon;
+
    --  A drawing is held by a corner or inside, moves and resizes, and text box text wraps.
    procedure Check_Adjusting is
       use Viewer_Drawings;
@@ -466,6 +497,7 @@ begin
    Check_Measure;
    Check_Drawings;
    Check_Adjusting;
+   Check_Polygon;
    Check_Magnifier;
    Check_Speech;
    Check_Snapshot;

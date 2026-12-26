@@ -274,7 +274,8 @@ procedure Handle_Dialog (E : Event) is
                declare
                   M : Local.Mark := (if Editing > 0 then V.Entries (Editing)
                                      elsif Pen.Boxing then
-                                       (Kind => Local.Text_Box, Page => Pen.Box_Page,
+                                       (Kind => (if Pen.Tool = Local.Stamp then Local.Stamp else Local.Text_Box),
+                                        Page => Pen.Box_Page,
                                         Anchor => Pen.Points.First_Element, Color => Pen.Color, Width => Pen.Width,
                                         Strokes => Local.Stroke_Lists.To_Vector (Pen.Points, 1), others => <>)
                                      else (Kind => Local.Note, Page => T.Page, Anchor => Position_Of (T).Anchor,
@@ -284,6 +285,9 @@ procedure Handle_Dialog (E : Event) is
                      M.Label := T.Panel.Label;
                   end if;
                   M.Body_Text := To_Unbounded_String (Input_Value);
+                  if Pen.Boxing and then M.Kind = Local.Stamp then
+                     Pen.Stamp_Text := M.Body_Text;
+                  end if;
                   if Local.Put (V, M, Editing) then
                      S.Due := Time_First;
                      Finish;

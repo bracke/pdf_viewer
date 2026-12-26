@@ -217,8 +217,9 @@ Ctrl+U undoes the last change to the marks (adding, editing, recolouring,
 removing or resetting them, and drawing) and Ctrl+Y makes it again, up to
 32 changes per document while it is open. Ctrl+Z stays the zoom field.
 
-F1 also has seven drawing tools: Draw freehand, Highlighter pen, Draw a
-rectangle, Draw an ellipse, Add a text box, Draw a line and Draw an arrow.
+F1 also has nine drawing tools: Draw freehand, Highlighter pen, Draw a
+rectangle, Draw an ellipse, Add a text box, Draw a line, Draw an arrow,
+Draw a polygon and Add a stamp.
 With one chosen, drag on any page in view, in continuous layouts too: ink
 follows the pointer, the highlighter pen draws a wide 12-point stroke that
 the text shows through, a shape or line spans from where the button went down to where it
@@ -227,6 +228,12 @@ text, which wraps inside the box. Choosing the tool again or Esc puts it
 down. Change the pen colour cycles amber, green, blue, pink, red and black,
 and Change the pen width cycles 1, 2, 4 and 8 points; new drawings take
 both, and the pen is remembered with the preferences.
+
+Draw a polygon takes a click at each corner; a click on the first corner or
+Enter closes it. Add a stamp takes a dragged box, then proposes the last
+stamp's text, APPROVED at first, which Enter accepts or typing replaces.
+In the annotated copy a stamp whose text names a standard PDF stamp, such
+as Approved, Draft or Confidential, carries that name too.
 
 Move or resize drawings is one more tool. With it, drag a drawing to move
 it or one of its corners to resize it from the opposite corner; the held

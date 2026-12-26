@@ -64,14 +64,23 @@ package body Viewer_State is
    function Apart (S : Point_Lists.Vector) return Boolean is
      (S.Last_Index = 2 and then abs (S (1).X - S (2).X) + abs (S (1).Y - S (2).Y) >= 1.0);
 
+   --  Beyond ink's strokes of two points or more: a polygon has one stroke of three corners or more, a line or
+   --  arrow one of two ends, and shapes, text boxes and stamps one of two corners; a stamp also has its text.
+   function Valid_Shape (M : Mark) return Boolean is
+     (case Drawing_Kind (M.Kind) is
+         when Freehand_Kind => True,
+         when Polygon => M.Strokes.Last_Index = 1 and then M.Strokes (1).Last_Index >= 3,
+         when Line | Arrow => M.Strokes.Last_Index = 1 and then Apart (M.Strokes (1)),
+         when Stamp => M.Strokes.Last_Index = 1 and then Spread (M.Strokes (1)) and then Length (M.Body_Text) > 0,
+         when others => M.Strokes.Last_Index = 1 and then Spread (M.Strokes (1)))
+     with Pre => M.Kind in Drawing_Kind;
+
    --  Ink has strokes of at least two points; shapes and text boxes one stroke of two corners, lines of two ends.
    function Valid_Drawing (M : Mark) return Boolean is
      (if M.Kind not in Drawing_Kind then M.Strokes.Is_Empty
       else M.Strokes.Last_Index in 1 .. Most_Strokes and then Point_Count (M) <= Most_Points
         and then (for all S of M.Strokes => S.Last_Index >= 2 and then (for all P of S => Valid (P)))
-        and then (M.Kind in Freehand_Kind or else (M.Strokes.Last_Index = 1
-                                        and then (if M.Kind in Line | Arrow then Apart (M.Strokes (1))
-                                                  else Spread (M.Strokes (1))))));
+        and then Valid_Shape (M));
 
    function Valid_Mark (M : Mark; Value : Snapshot; Index : Positive) return Boolean is
      (Hex (M.Id) and then M.Page <= Value.Pages and then Valid (M.Anchor)

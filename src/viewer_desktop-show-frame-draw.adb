@@ -223,7 +223,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             end;
          end if;
          for I in 1 .. Entries loop
-            if Shown (I).Kind = Local.Text_Box and then Shown (I).Page = Number then
+            if Shown (I).Kind in Local.Text_Box | Local.Stamp and then Shown (I).Page = Number then
                Box_Label (Shown (I));
             end if;
          end loop;

@@ -221,18 +221,23 @@ procedure Execute (Op : Command) is
                                       & Pen.Width'Image & " pt");
    end Pen_Command;
 
+   --  The kind of drawing a drawing command makes; ink for the adjusting tool.
+   function Tool_Of (Op : Command) return Local.Drawing_Kind is
+     (case Op is when Draw_Rectangle => Local.Rectangle, when Draw_Ellipse => Local.Ellipse,
+                 when Add_Text_Box => Local.Text_Box, when Draw_Line => Local.Line, when Draw_Arrow => Local.Arrow,
+                 when Draw_Highlighter => Local.Highlighter, when Draw_Polygon => Local.Polygon,
+                 when Add_Stamp => Local.Stamp, when others => Local.Ink);
+
    procedure Draw_Command is
-      Tool : constant Local.Drawing_Kind :=
-        (case Op is when Draw_Rectangle => Local.Rectangle, when Draw_Ellipse => Local.Ellipse,
-                    when Add_Text_Box => Local.Text_Box, when Draw_Line => Local.Line, when Draw_Arrow => Local.Arrow,
-                    when Draw_Highlighter => Local.Highlighter, when others => Local.Ink);
+      Tool : constant Local.Drawing_Kind := Tool_Of (Op);
    begin
       if Op in Pen_Color | Pen_Width then
          Pen_Command;
          return;
       end if;
       Pen := (Active => not Pen.Active or else Pen.Tool /= Tool or else Pen.Adjusting /= (Op = Adjust_Drawings),
-              Adjusting => Op = Adjust_Drawings, Tool => Tool, Color => Pen.Color, Width => Pen.Width, others => <>);
+              Adjusting => Op = Adjust_Drawings, Tool => Tool, Color => Pen.Color, Width => Pen.Width,
+              Stamp_Text => Pen.Stamp_Text, others => <>);
       Win.Pen := Pen.Active;
       Message := To_Unbounded_String
         (Text (if not Pen.Active then "draw_off" elsif Pen.Adjusting then "adjust_hint"

@@ -1,3 +1,4 @@
+with Ada.Strings.Unbounded;
 with Pdflib.Geometry;
 with Viewer_Highlights;
 with Viewer_Layout;
@@ -32,6 +33,7 @@ package Viewer_Drawings is
    --  @field Held Where it is held while the button is down.
    --  @field From Where the button went down, in canonical page space.
    --  @field Moved The mark as the drag has moved or resized it so far.
+   --  @field Stamp_Text The text the next stamp proposes: the last one's; empty for the default.
    type Draft is record
       Active : Boolean := False;
       Tool : Viewer_State.Drawing_Kind := Viewer_State.Ink;
@@ -47,7 +49,22 @@ package Viewer_Drawings is
       Held : Grip := None;
       From : Pdflib.Geometry.Point := (0.0, 0.0);
       Moved : Viewer_State.Mark;
+      Stamp_Text : Ada.Strings.Unbounded.Unbounded_String;
    end record;
+   --  Whether a polygon tool click at a point closes the polygon being drawn: it has three corners or more and
+   --  the point is within Reach of the first.
+   --  @param Item The draft.
+   --  @param Page The page under the pointer.
+   --  @param At_Point The pointer in canonical page space.
+   --  @param Reach How near the first corner closes, in canonical units.
+   --  @return Whether the click closes it.
+   function Closes (Item : Draft; Page : Positive; At_Point : Pdflib.Geometry.Point; Reach : Long_Float)
+     return Boolean;
+   --  End the polygon being drawn.
+   --  @param Item The draft; no polygon is drawn afterwards.
+   --  @param Result The polygon, when Ready.
+   --  @param Ready Whether it has three corners or more.
+   procedure Close_Polygon (Item : in out Draft; Result : out Viewer_State.Mark; Ready : out Boolean);
    --  The bounds of a drawing's points, in canonical page space.
    --  @param Item A drawing with at least one point.
    --  @return The smallest rectangle around its points.
@@ -97,7 +114,8 @@ package Viewer_Drawings is
    --  @param Width A line width.
    --  @return The width after it.
    function Next_Width (Width : Positive) return Positive is (if Width >= 8 then 1 else 2 * Width);
-   --  Start a stroke, or a shape's first corner.
+   --  Start a stroke, or a shape's first corner. With the polygon tool a press on the page of the polygon being
+   --  drawn adds a corner instead.
    --  @param Item The draft.
    --  @param Page The page under the pointer.
    --  @param At_Point The pointer in canonical page space.

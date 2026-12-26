@@ -18,9 +18,10 @@ package Viewer_State is
    --  @enum Text_Box User text in the rectangle between two corners.
    --  @enum Line A straight line between two points.
    --  @enum Arrow A straight line with an arrowhead at its second point.
-   type Mark_Kind is (Bookmark, Highlight, Note, Ink, Highlighter, Rectangle, Ellipse, Text_Box, Line, Arrow);
+   type Mark_Kind is
+     (Bookmark, Highlight, Note, Ink, Highlighter, Rectangle, Ellipse, Text_Box, Line, Arrow, Polygon, Stamp);
    --  Kinds drawn by hand on a page.
-   subtype Drawing_Kind is Mark_Kind range Ink .. Arrow;
+   subtype Drawing_Kind is Mark_Kind range Ink .. Stamp;
    --  Drawings that follow the pointer as strokes of many points: ink and the wide, see-through highlighter pen.
    subtype Freehand_Kind is Mark_Kind range Ink .. Highlighter;
    --  Points of one stroke in canonical page space.

@@ -136,7 +136,9 @@ is
    Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
-     (if Dialog = Edit_Note then (if Pen.Boxing then "text_box" else "note") elsif Dialog = Fill_Text then "fill_text"
+     (if Dialog = Edit_Note then (if not Pen.Boxing then "note" elsif Pen.Tool = Local.Stamp then "stamp_text"
+                                  else "text_box")
+      elsif Dialog = Fill_Text then "fill_text"
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
    --  The extension of the attachment the path dialog saves.

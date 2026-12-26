@@ -428,6 +428,37 @@ procedure State_Checks is
       Assert (Delete (Store, Drawn) = Ready, "forget drawings");
    end Check_Drawings;
 
+   --  A polygon needs three corners and a stamp its text; both survive a save and convert to their annotations.
+   procedure Check_Shapes is
+      use type Copies.Markup_Kind;
+      Drawn : Snapshot := Inspect (Original);
+      Back : Snapshot := Drawn;
+      Corners : Point_Lists.Vector;
+      Shape : Mark := (Kind => Polygon, others => <>);
+      Seal : Mark := (Kind => Stamp, others => <>);
+   begin
+      Corners.Append (Pdflib.Geometry.Point'(10.0, 10.0));
+      Corners.Append (Pdflib.Geometry.Point'(60.0, 10.0));
+      Shape.Strokes.Append (Corners);
+      Seal.Strokes.Append (Corners);
+      Seal.Strokes (1) (2) := (60.0, 40.0);
+      Assert (not Put (Drawn, Shape) and then not Put (Drawn, Seal), "two corners and an empty stamp refused");
+      Shape.Strokes (1).Append (Pdflib.Geometry.Point'(30.0, 40.0));
+      Seal.Body_Text := To_Unbounded_String ("Draft");
+      Assert (Put (Drawn, Shape) and then Put (Drawn, Seal), "a triangle and a stamp kept");
+      Assert (Save (Store, Drawn) = Ready and then Load (Store, Back) = Ready and then Back.Entries (1).Kind = Polygon
+              and then Back.Entries (1).Strokes (1).Last_Index = 3 and then Back.Entries (2).Kind = Stamp,
+              "shapes restored");
+      declare
+         Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Drawn);
+      begin
+         Assert (Items (1).Kind = Copies.Polygon and then Items (1).Strokes (1).Last_Index = 3
+                 and then Items (2).Kind = Copies.Stamp
+                 and then To_String (Items (2).Contents) = "Draft", "converted to a polygon and a stamp");
+      end;
+      Assert (Delete (Store, Drawn) = Ready, "forget shapes");
+   end Check_Shapes;
+
    --  Forty more changes keep only the newest Most_Undo for undoing.
    procedure Check_Bounded (Marked : in out Snapshot) is
    begin
@@ -516,6 +547,7 @@ procedure State_Checks is
          Check_Drawings;
          Check_History;
          Check_Find;
+         Check_Shapes;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,
