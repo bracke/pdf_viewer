@@ -60,7 +60,7 @@ package body Viewer_Desktop is
    package Access_Session renames Guikit.Accessibility.Session;
    package Config renames Viewer_Settings;
    use type Config.Language, Config.Action;
-   use type A11y.Hosts.Request_Kind, A11y.Results.Status_Code, Guikit.Accessibility.Window_Id;
+   use type A11y.Hosts.Request_Kind, A11y.Results.Status_Code;
    package UTF renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
    function Clean (S : String) return String is
    begin
@@ -118,6 +118,8 @@ package body Viewer_Desktop is
       Dirty : Boolean := True;
       Track : Boolean := False;
       Pen : Boolean := False;
+      --  A tab is held on the tab bar, so letting go of the button is reported.
+      Hold : Boolean := False;
    end record;
    overriding procedure Refresh (Object : not null access Window);
    overriding procedure Key_Changed
@@ -179,7 +181,7 @@ package body Viewer_Desktop is
             Enqueue (Object, (Click => True, Shift => Mods.Shift, X => Object.X, Y => Object.Y,
                               Primary => (if Hostkit.Host.Current = Hostkit.Host.MacOS then Mods.Super
                                           else Mods.Control), others => <>));
-         elsif Object.Pen then
+         elsif Object.Pen or else Object.Hold then
             Enqueue (Object, (Released => True, X => Object.X, Y => Object.Y, others => <>));
          end if;
       end if;
@@ -200,6 +202,7 @@ package body Viewer_Desktop is
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
+      New_Window, Move_To_Window, Close_Window,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
@@ -284,6 +287,7 @@ package body Viewer_Desktop is
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
       Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
-      Source_Target : String := "")
+      Source_Target : String := "";
+      Observe_Windows : access procedure (Open, Focused : Natural) := null)
       return Boolean is separate;
 end Viewer_Desktop;

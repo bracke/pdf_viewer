@@ -543,7 +543,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    procedure Tab_Strip is
    begin
       Cursor := 0;
-      for T of Tabs (First_Tab .. Tabs'Last) loop
+      for T of Tabs (First_Tab .. Tabs.all'Last) loop
          exit when Cursor >= Width;
          if T.Id /= 0 then
             Rect (Cursor, 40, 152, 32, (if T.Id = Tab.Id then Selected_Item_Color else Pane_Color));
@@ -861,6 +861,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
       if Snap_Points = 2 then
          Snap_Points := 0;
+         Copy_Window := This;
          Viewer_Snapshots.Start (Viewer_Snapshots.Compose (Images, Snap_Region), Deliver => not Headless);
       end if;
       if Win.Track and then Has_Page then

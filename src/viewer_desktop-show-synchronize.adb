@@ -33,8 +33,12 @@ procedure Synchronize is
       procedure Trust_Result is
       begin
          Anchors := Item.Anchors;
-         for V of Tabs loop
-            V.Signed_Document := 0;
+         for S of Shells loop
+            if S.Live then
+               for V of S.Pages.all loop
+                  V.Signed_Document := 0;
+               end loop;
+            end if;
          end loop;
          Message := To_Unbounded_String
            (Text (if Item.Result /= Local.Ready then "trust_failed"
@@ -83,10 +87,24 @@ procedure Synchronize is
          when Startup => raise Program_Error;
       end case;
    end Complete;
+   --  Complete a write in the window that asked for it, if it is still open.
+   procedure Complete_In_Origin (Item : Transfer) is
+      Back : constant Positive := This;
+   begin
+      if Item.Origin in Shells'Range and then Shells (Item.Origin).Live then
+         Switch_To (Item.Origin);
+      end if;
+      Complete (Item);
+      Switch_To (Back);
+   end Complete_In_Origin;
    function Used (Slot : Positive) return Boolean is
-     (for some V of Tabs => V.Slot = Slot);
+     (for some S of Shells => S.Live and then (for some V of S.Pages.all => V.Slot = Slot));
    procedure Collect is
    begin
+      --  A user's write is queued in the window that runs this first.
+      if Queued and then Pending_Write.Origin = 0 then
+         Pending_Write.Origin := This;
+      end if;
       if Writer_Busy then
          declare
             Item : Transfer;
@@ -95,7 +113,7 @@ procedure Synchronize is
                Writer.Finish (Item);
                Writer_Busy := False;
                Writing_Action := False;
-               Complete (Item);
+               Complete_In_Origin (Item);
             else
                null;
             end select;
@@ -222,8 +240,9 @@ begin
    end if;
    if Exiting then
       Done := True;
-   elsif Closing then
+   elsif Closing and then Closing_Window in 0 | This then
       Closing := False;
+      Closing_Window := 0;
       Discarding := True;
       Execute (Close_Tab);
       Discarding := False;

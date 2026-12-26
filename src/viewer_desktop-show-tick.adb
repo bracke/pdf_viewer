@@ -28,7 +28,7 @@ procedure Tick is
          Add (Path);
       end loop;
       Win.Drops.Pending.Clear;
-      if not Headless then
+      if not Headless and then This = Focus_Window then
          for Path of Glfw.Open_Requests.Take (33) loop
             Add (Path);
          end loop;
@@ -36,10 +36,11 @@ procedure Tick is
    end Drain_Opens;
    procedure Collect_Input is
    begin
-      if Browsing then
+      if Browsing and then Browser_Window = This then
          select
             Browser.Collect (Folder);
             Browsing := False;
+            Browser_Window := 0;
             Folder.Selected := Integer'Min (1, Folder.Names.Last_Index);
             Win.Dirty := True;
          else
@@ -49,7 +50,9 @@ procedure Tick is
       for I in 1 .. Win.Count loop
          Access_Focus := 0;
          Focus_Pane (Win.Input (I));
-         Handle (Win.Input (I));
+         if not Carry_Tab (Win.Input (I)) then
+            Handle (Win.Input (I));
+         end if;
          CryptoLib.Secure_Wipe.Wipe (Win.Input (I).Char'Address, Wide_Wide_Character'Size / 8);
          Win.Input (I) := (others => <>);
       end loop;
@@ -120,7 +123,7 @@ procedure Tick is
    procedure Advance_Forward is
       use type Viewer_SyncTeX.Loader.State;
    begin
-      if Forward_Line = 0 or else Tabs (First_Tab).Id = 0
+      if Forward_Line = 0 or else This /= 1 or else Tabs (First_Tab).Id = 0
         or else Inspect (App, Tabs (First_Tab).Id).Pages = 0
       then
          return;
@@ -161,7 +164,7 @@ procedure Tick is
    procedure Advance_Speech is
       T : View renames Tabs (Current);
    begin
-      if not Reading_Aloud or else T.Id = 0 or else Inspect (App, T.Id).Pages = 0 then
+      if not Reading_Aloud or else Speech_Window /= This or else T.Id = 0 or else Inspect (App, T.Id).Pages = 0 then
          return;
       elsif not Allowed (App, T.Id, Accessible_Text) then
          Reading_Aloud := False;
@@ -190,6 +193,9 @@ procedure Tick is
    --  Say how the last copied region went.
    procedure Report_Copy is
    begin
+      if Copy_Window not in 0 | This then
+         return;
+      end if;
       case Viewer_Snapshots.Poll is
          when Viewer_Snapshots.Copied => Message := To_Unbounded_String (Text ("copy_region_done"));
          when Viewer_Snapshots.Failed => Message := To_Unbounded_String (Text ("copy_region_failed"));
@@ -201,7 +207,7 @@ procedure Tick is
 
    procedure Refresh_Tabs is
    begin
-      for I in Tabs'Range loop
+      for I in Tabs.all'Range loop
          if Tabs (I).Id /= 0 then
             declare
                Tab : View renames Tabs (I);
@@ -210,7 +216,7 @@ procedure Tick is
                if Info.Version.Id = 0 then
                   Tab := (others => <>);
                   if Current = I then
-                     for J in Tabs'Range loop
+                     for J in Tabs.all'Range loop
                         if Tabs (J).Id = Selected (App) then
                            Select_Tab (J);
                            exit;
@@ -239,20 +245,20 @@ procedure Tick is
          case Send.Pointer is
             when Idle =>
                if Send.Character_Input /= Wide_Wide_Character'Val (0) then
-                  Character_Entered (Win'Access, Send.Character_Input);
+                  Character_Entered (Win, Send.Character_Input);
                else
-                  Key_Changed (Win'Access, Send.Key, 0, K.Press, Mods);
+                  Key_Changed (Win, Send.Key, 0, K.Press, Mods);
                end if;
             when Down | Move | Up =>
-               Mouse_Position_Changed (Win'Access, Mouse.Coordinate (Send.X),
+               Mouse_Position_Changed (Win, Mouse.Coordinate (Send.X),
                                        Mouse.Coordinate (Send.Y));
                if Send.Pointer /= Move then
-                  Mouse_Button_Changed (Win'Access, Mouse.Left_Button,
+                  Mouse_Button_Changed (Win, Mouse.Left_Button,
                     (if Send.Pointer = Down then Glfw.Input.Pressed else Glfw.Input.Released), Mods);
                end if;
-               Refresh (Win'Access);
+               Refresh (Win);
             when Wheel =>
-               Mouse_Scrolled (Win'Access, Mouse.Scroll_Offset (Send.X),
+               Mouse_Scrolled (Win, Mouse.Scroll_Offset (Send.X),
                                Mouse.Scroll_Offset (Send.Y));
          end case;
       end;
@@ -264,9 +270,9 @@ procedure Tick is
       Ready : constant Boolean := Pending (App) = 0 and then not Waiting;
       procedure Submit_Window is
       begin
-         GPU.Ensure_Ready (Device, Native, Width, Height);
+         GPU.Ensure_Ready (Device.all, Native, Width, Height);
          declare
-            Outcome : constant GPU.Vulkan_Status := GPU.Present_Frame (Device, Batch, Width, Height);
+            Outcome : constant GPU.Vulkan_Status := GPU.Present_Frame (Device.all, Batch, Width, Height);
          begin
             Presented := Outcome = GPU.Vulkan_Presented;
             Address_Shown := Presented and then Length (Address) > 0 and then Can_Launch;
@@ -275,42 +281,64 @@ procedure Tick is
             elsif not Presented then
                Done := True;
             elsif Smoke and then Ready then
-               GPU.Settle_Readback (Device);
+               GPU.Settle_Readback (Device.all);
                Verified := Has_Page and then GPU.Readback_Region_Has_Ink
-                 (Device, 0, 76, Width, Integer'Max (1, Height - 112));
+                 (Device.all, 0, 76, Width, Integer'Max (1, Height - 112));
                Done := True;
             end if;
          end;
       end Submit_Window;
 
+      --  Act on what an inspection sends, in the current window.
+      procedure Answer (Send : Input) is
+      begin
+         if Send.Stop then
+            Verified := True;
+            Execute (Quit);
+         elsif Length (Send.Drop_Path) /= 0 then
+            Win.Drops.Receive (Paths.Path_Vectors.Vector'[To_String (Send.Drop_Path)]);
+            Win.Dirty := True;
+         elsif Send.Focus_Node > 0 then
+            Dispatch (Send.Focus_Node, A11y.Hosts.Focus_Request);
+         elsif Send.Activate > 0 then
+            Dispatch (Send.Activate, A11y.Hosts.Activate_Request);
+         elsif Send.Select_Node > 0 then
+            Dispatch (Send.Select_Node, A11y.Hosts.Select_Request);
+         else
+            Replay (Send);
+         end if;
+      end Answer;
+
       procedure Inspect_Frame is
          Ink : Boolean := False;
          Send : Input;
+         Back : constant Positive := This;
       begin
          if Smoke then
-            if GPU.Present_Frame (Device, Batch, Width, Height) /= GPU.Vulkan_Presented then
+            if GPU.Present_Frame (Device.all, Batch, Width, Height) /= GPU.Vulkan_Presented then
                Done := True;
                return;
             end if;
-            GPU.Settle_Readback (Device);
-            Ink := GPU.Readback_Region_Has_Ink (Device, 0, 76, Width, Height - 112);
+            GPU.Settle_Readback (Device.all);
+            Ink := GPU.Readback_Region_Has_Ink (Device.all, 0, 76, Width, Height - 112);
          end if;
          if Observe /= null then
+            if Observe_Windows /= null then
+               Observe_Windows (Open_Count, Focus_Window);
+            end if;
             Observe (Inspect (App, Tabs (Current).Id), Tabs (Current).Page, Batch.Icon_Quad_Count, Ink, Send);
-            if Send.Stop then
-               Verified := True;
-               Execute (Quit);
-            elsif Length (Send.Drop_Path) /= 0 then
-               Win.Drops.Receive (Paths.Path_Vectors.Vector'[To_String (Send.Drop_Path)]);
-               Win.Dirty := True;
-            elsif Send.Focus_Node > 0 then
-               Dispatch (Send.Focus_Node, A11y.Hosts.Focus_Request);
-            elsif Send.Activate > 0 then
-               Dispatch (Send.Activate, A11y.Hosts.Activate_Request);
-            elsif Send.Select_Node > 0 then
-               Dispatch (Send.Select_Node, A11y.Hosts.Select_Request);
+            --  Input for another window gives it the keyboard and goes to it.
+            if Send.Window in Shells'Range and then Send.Window /= This and then Shells (Send.Window).Live
+              and then not Shells (Send.Window).Doomed
+            then
+               Focus_Window := Send.Window;
+               Clear (Entry_Text);
+               Shells (Send.Window).Shell.Dirty := True;
+               Switch_To (Send.Window);
+               Answer (Send);
+               Switch_To (Back);
             else
-               Replay (Send);
+               Answer (Send);
             end if;
          else
             Verified := Batch.Glyph_Vertex_Count > 0 and then
@@ -325,7 +353,7 @@ procedure Tick is
          Message := To_Unbounded_String (Text ("limit"));
          Done := True;
       elsif Headless then
-         if Ready and then not Browsing and then not Writer_Busy and then not Queued then
+         if This = Focus_Window and then Ready and then not Browsing and then not Writer_Busy and then not Queued then
             Inspect_Frame;
          end if;
       else
@@ -356,11 +384,15 @@ begin
    end if;
    Collect_Input;
    Drain_Opens;
-   Poll (App, Receive_Thumbnail'Access, Display'Access, Geometry_Ready'Access, Receive_Details'Access,
-         Unavailable'Access, Receive_Text'Access, Receive_Signed'Access,
-         Receive_Attached'Access);
+   --  Each result goes to the window that shows its document.
+   Poll_Results;
+   --  Every window may be waiting for the work to settle.
    if Pending (App) /= Before then
-      Win.Dirty := True;
+      for S of Shells loop
+         if S.Live then
+            S.Shell.Dirty := True;
+         end if;
+      end loop;
    end if;
    Refresh_Tabs;
    Advance_Presentation;

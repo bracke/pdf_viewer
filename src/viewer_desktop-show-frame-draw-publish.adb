@@ -45,7 +45,7 @@ procedure Publish is
          end;
       end loop;
       Add_Node (Role_Tab_List, Text ("tabs"), 0, 40, Width, 32);
-      for I in First_Tab .. Tabs'Last loop
+      for I in First_Tab .. Tabs.all'Last loop
          if Tabs (I).Id /= 0 then
             Add_Node (Role_Tab, To_String (Tabs (I).Name), Offset, 40, 152, 32,
                       (Switch_Tab, I), Active => I = Current);
@@ -233,7 +233,7 @@ procedure Publish is
          Observe_Tree (Tree);
       end if;
       if Attached then
-         Access_Session.Publish (1, Tree);
+         Access_Session.Publish (Window_Key (This), Tree);
          Bridge_Failed :=
            A11y.Hosts.Last_Publish_Status not in A11y.Results.Success | A11y.Results.Accepted_Asynchronous;
       end if;

@@ -5,9 +5,9 @@ procedure Execute (Op : Command) is
    Info : constant Snapshot := Inspect (App, Tab.Id);
    procedure Cycle (Step : Integer) is
    begin
-      for I in Tabs'Range loop
+      for I in Tabs.all'Range loop
          declare
-            Target : constant Positive := (Current - 1 + I * Step) mod Tabs'Length + 1;
+            Target : constant Positive := (Current - 1 + I * Step) mod Tabs.all'Length + 1;
          begin
             if Tabs (Target).Id /= 0 then
                Select_Tab (Target);
@@ -20,7 +20,7 @@ procedure Execute (Op : Command) is
    begin
       Settings.Separate_Cover := not Settings.Separate_Cover;
       Settings_Dirty := Can_Write and then Settings.Writable;
-      for T of Tabs loop
+      for T of Tabs.all loop
          if T.Id /= 0 and then T.Layout in Spread | Continuous_Spread then
             T.Page := Spread_Start (T.Page);
             T.X := 0.0;
@@ -47,7 +47,7 @@ procedure Execute (Op : Command) is
    begin
       Settings.Dark_Pages := not Settings.Dark_Pages;
       Settings_Dirty := Can_Write and then Settings.Writable;
-      for T of Tabs loop
+      for T of Tabs.all loop
          if T.Id /= 0 then
             Viewer_Images.Retire (Pictures, T.Id);
          end if;
@@ -269,9 +269,11 @@ procedure Execute (Op : Command) is
          Snap_Points := 0;
          Message := To_Unbounded_String (Text (if Snapping then "copy_region_hint" else "copy_region_off"));
       elsif Op = Read_Aloud then
-         Reading_Aloud := not Reading_Aloud;
+         --  Reading aloud is one voice: started in another window, it moves here.
+         Reading_Aloud := not Reading_Aloud or else Speech_Window /= This;
+         Speech_Window := This;
          Spoken_Sent := 0;
-         if not Reading_Aloud and then not Headless then
+         if not Headless then
             Viewer_Speech.Stop;
          end if;
          Message := To_Unbounded_String (Text (if Reading_Aloud then "read_aloud_on" else "read_aloud_off"));
@@ -355,6 +357,7 @@ procedure Execute (Op : Command) is
    begin
       if Persistent and then not Discarding then
          Closing := True;
+         Closing_Window := This;
          return;
       end if;
       Clear (Entry_Text);
@@ -383,6 +386,14 @@ procedure Execute (Op : Command) is
             Close_Current;
          when Reload =>
             Viewer_Sessions.Reload (App, Tab.Id, not Info.Repair_Mode, Status);
+         when New_Window =>
+            declare
+               Made : Natural;
+            begin
+               Windowing.New_Window (Made);
+            end;
+         when Move_To_Window => Move_Tab;
+         when Close_Window => Windowing.Close_Window;
          when others => raise Program_Error;
       end case;
    end Window_Command;
@@ -402,7 +413,7 @@ begin
       when Quit =>
          Request_Quit;
       when Bookmark_Page .. Restore_Annotation => Mark_Action (Op);
-      when Full_Screen .. Reload | Toggle_Sidebar => Window_Command;
+      when Full_Screen .. Close_Window | Toggle_Sidebar => Window_Command;
       when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;
       when others => View_Options;

@@ -74,7 +74,9 @@ procedure Handle (E : Event) is
          Config.Adjust_Drawings => Adjust_Drawings,
          Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
          Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark, Config.Edit_Annotation => Edit_Annotation,
-         Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation];
+         Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation,
+         Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
+         Config.Close_Window => Close_Window];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -428,10 +430,12 @@ procedure Handle (E : Event) is
          declare
             Pos : Natural := 0;
          begin
-            for I in First_Tab .. Tabs'Last loop
+            for I in First_Tab .. Tabs.all'Last loop
                if Tabs (I).Id /= 0 then
                   if X >= 0 and then X / Tab_Span = Pos then
                      Select_Tab (I);
+                     Tab_Held := I;
+                     Win.Hold := True;
                      return;
                   end if;
                   Pos := Pos + 1;
@@ -613,9 +617,9 @@ procedure Handle (E : Event) is
    end record;
    type Key_Map is array (Positive range <>) of Key_Binding;
    Primary_Keys : constant Key_Map :=
-     [(K.D, Bookmark_Page), (K.N, Add_Note), (K.H, Mark_Text), (K.B, Browse_Marks),
+     [(K.D, Bookmark_Page), (K.H, Mark_Text), (K.B, Browse_Marks),
       (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
-      (K.O, Choose), (K.W, Close_Tab), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
+      (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
       (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark)];
    Reader_Keys : constant Key_Map :=
@@ -642,6 +646,8 @@ procedure Handle (E : Event) is
          when K.Tab => Execute (if E.Shift then Previous_Tab else Next_Tab);
          when K.Key_0 => Execute (if E.Shift then Actual_Size else Fit_Page);
          when K.R => Execute (if E.Shift then Rotate_Left else Rotate_Right);
+         when K.N => Execute (if E.Shift then New_Window else Add_Note);
+         when K.W => Execute (if E.Shift then Close_Window else Close_Tab);
          when others => Apply_Key (Primary_Keys);
       end case;
    end Primary_Input;

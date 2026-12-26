@@ -1,7 +1,7 @@
 separate (Viewer_Desktop.Show)
 procedure Receive_Text (Version : Stamp; Value : VT.Reply) is
 begin
-   for T of Tabs loop
+   for T of Tabs.all loop
       if T.Id = Version.Id then
          declare
             R : Reading renames T.Reader;

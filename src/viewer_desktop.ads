@@ -27,6 +27,7 @@ package Viewer_Desktop is
    --  @field Select_Node Accessibility node to select.
    --  @field Drop_Path A single file delivered through the desktop drop receiver.
    --  @field Stop Finish the inspection.
+   --  @field Window The open window the input goes to, which takes the keyboard; 0 for the one that has it.
    type Input is record
       Key : Glfw.Input.Keys.Key := Glfw.Input.Keys.Unknown;
       Primary, Shift, Alt : Boolean := False;
@@ -36,6 +37,7 @@ package Viewer_Desktop is
       Focus_Node, Activate, Select_Node : Natural := 0;
       Drop_Path : Ada.Strings.Unbounded.Unbounded_String;
       Stop : Boolean := False;
+      Window : Natural := 0;
    end record;
    --  Draw the reader and handle input, or verify its frame without a display.
    --  @param Files User-selected paths.
@@ -45,6 +47,8 @@ package Viewer_Desktop is
    --  @param Set_Locale Update the caller's message resolver.
    --  @param Observe_Tree Inspect the same nodes published to the live accessibility session.
    --  @param Source_Target SyncTeX target LINE:FILE to show in the first file once its SyncTeX file is read.
+   --  @param Observe_Windows Told before each headless inspection how many windows are open and which
+   --    has the keyboard.
    --  @param State_Directory Explicit private store for isolated tests. Headless defaults disable storage.
    --  @param Observe Headless inspection callback. Receives the active tab,
    --    physical page, number of quads and readback check, and may send input.
@@ -57,6 +61,7 @@ package Viewer_Desktop is
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
       Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
-      Source_Target : String := "")
+      Source_Target : String := "";
+      Observe_Windows : access procedure (Open, Focused : Natural) := null)
       return Boolean;
 end Viewer_Desktop;

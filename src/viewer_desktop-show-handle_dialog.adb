@@ -83,7 +83,7 @@ procedure Handle_Dialog (E : Event) is
             end if;
             --  Forget only the failed revision. Tabs sharing this digest must
             --  reload from disk before further changes can be accepted.
-            for Tab of Tabs loop
+            for Tab of Tabs.all loop
                if Tab.Slot = Failed_Slot then
                   Tab.Slot := 0;
                   Tab.Restored := False;

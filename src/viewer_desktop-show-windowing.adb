@@ -1,0 +1,634 @@
+with Ada.Unchecked_Deallocation;
+with Glfw.Windows.Focusing;
+separate (Viewer_Desktop.Show)
+package body Windowing is
+   --  What a window that is not current keeps of its state: the variables
+   --  of the same names hold the current window's.
+   type Window_Rest is record
+      Tree : Accessibility_Node_Vectors.Vector;
+      Width : Positive := 1024;
+      Height : Positive := 768;
+      Window_Width : Positive := 1024;
+      Window_Height : Positive := 768;
+      Scale : Density := 1.0;
+      Current : Positive := 1;
+      Actions : Binding_Array;
+      Access_Focus : Natural := 0;
+      Published_Tab : Session_Id := 0;
+      Bridge_Failed : Boolean := False;
+      Filling : Viewer_Details.Row;
+      Dialog : Dialog_Kind := Reading_Page;
+      Interrupted : Dialog_Kind := Reading_Page;
+      Intent : Command := Bookmark_Page;
+      Mark_Index : Positive := 1;
+      Finding : Boolean := False;
+      Pen : Viewer_Drawings.Draft;
+      Saved_Extension : Unbounded_String;
+      Editing : Natural := 0;
+      Message : Unbounded_String;
+      Caret : Natural := 0;
+      Origin : Natural := 0;
+      Field : Wide.Unbounded_Wide_Wide_String;
+      Controls : Buttons;
+      Count : Natural := 0;
+      Sidebar : Boolean := False;
+      Focused : Boolean := False;
+      Choosing : Boolean := False;
+      Browsing : Boolean := False;
+      Presenting : Boolean := False;
+      Presented_Full_Screen : Boolean := False;
+      Advancing : Boolean := False;
+      Presented_Layout : Mode := Single;
+      Presented_Sizing : Fit_Mode := Whole;
+      Presented_Factor : Zoom := 1.0;
+      Next_Advance : Time := Time_First;
+      Measuring : Boolean := False;
+      Measure_Points : Natural := 0;
+      Measure_Page : Natural := 0;
+      Measure_From : Geometry.Point := (0.0, 0.0);
+      Measure_To : Geometry.Point := (0.0, 0.0);
+      Snapping : Boolean := False;
+      Snap_Points : Natural := 0;
+      Snap_X : Integer := 0;
+      Snap_Y : Integer := 0;
+      Snap_Region : Image_Rectangle;
+      Split : Boolean := False;
+      Left_Tab : Positive := 1;
+      Right_Tab : Positive := 1;
+      Split_Column : Natural := 0;
+      Palette : Boolean := False;
+      Entering : Boolean := False;
+      Zooming : Boolean := False;
+      Information : Boolean := False;
+      Searching : Boolean := False;
+      Drag_Text : Boolean := False;
+      Draft : VT.Request;
+      Drag_Start : VT.Caret;
+      Visible : Visible_Pages;
+      Visible_Count : Natural := 0;
+      Lens_Pages : Lens_Array;
+      Lens_Count : Natural := 0;
+      Highlight : Command := Choose;
+      Panel_Mode : Section := Thumbnails;
+      Address : Unbounded_String;
+      Address_Shown : Boolean := False;
+      Thumbs : Thumb_Array;
+      Side_Width : Integer range 150 .. 480 := 200;
+      Resize_Side : Boolean := False;
+      Folder : Viewer_Chooser.Listing;
+      Annotating : Local.Annotation_Change;
+      Has_Page : Boolean := False;
+      Waiting : Boolean := False;
+      Tab_Held : Natural := 0;
+   end record;
+   Rests : array (1 .. Max_Windows) of Window_Rest;
+
+   procedure Park is
+      R : Window_Rest renames Rests (This);
+   begin
+      if Shells (This).Live then
+         Accessibility_Node_Vectors.Move (R.Tree, Tree);
+         R.Width := Width;
+         R.Height := Height;
+         R.Window_Width := Window_Width;
+         R.Window_Height := Window_Height;
+         R.Scale := Scale;
+         R.Current := Current;
+         R.Actions := Actions;
+         R.Access_Focus := Access_Focus;
+         R.Published_Tab := Published_Tab;
+         R.Bridge_Failed := Bridge_Failed;
+         R.Filling := Filling;
+         R.Dialog := Dialog;
+         R.Interrupted := Interrupted;
+         R.Intent := Intent;
+         R.Mark_Index := Mark_Index;
+         R.Finding := Finding;
+         R.Pen := Pen;
+         R.Saved_Extension := Saved_Extension;
+         R.Editing := Editing;
+         R.Message := Message;
+         R.Caret := Caret;
+         R.Origin := Origin;
+         R.Field := Field;
+         R.Controls := Controls;
+         R.Count := Count;
+         R.Sidebar := Sidebar;
+         R.Focused := Focused;
+         R.Choosing := Choosing;
+         R.Browsing := Browsing;
+         R.Presenting := Presenting;
+         R.Presented_Full_Screen := Presented_Full_Screen;
+         R.Advancing := Advancing;
+         R.Presented_Layout := Presented_Layout;
+         R.Presented_Sizing := Presented_Sizing;
+         R.Presented_Factor := Presented_Factor;
+         R.Next_Advance := Next_Advance;
+         R.Measuring := Measuring;
+         R.Measure_Points := Measure_Points;
+         R.Measure_Page := Measure_Page;
+         R.Measure_From := Measure_From;
+         R.Measure_To := Measure_To;
+         R.Snapping := Snapping;
+         R.Snap_Points := Snap_Points;
+         R.Snap_X := Snap_X;
+         R.Snap_Y := Snap_Y;
+         R.Snap_Region := Snap_Region;
+         R.Split := Split;
+         R.Left_Tab := Left_Tab;
+         R.Right_Tab := Right_Tab;
+         R.Split_Column := Split_Column;
+         R.Palette := Palette;
+         R.Entering := Entering;
+         R.Zooming := Zooming;
+         R.Information := Information;
+         R.Searching := Searching;
+         R.Drag_Text := Drag_Text;
+         R.Draft := Draft;
+         R.Drag_Start := Drag_Start;
+         R.Visible := Visible;
+         R.Visible_Count := Visible_Count;
+         R.Lens_Pages := Lens_Pages;
+         R.Lens_Count := Lens_Count;
+         R.Highlight := Highlight;
+         R.Panel_Mode := Panel_Mode;
+         R.Address := Address;
+         R.Address_Shown := Address_Shown;
+         R.Thumbs := Thumbs;
+         R.Side_Width := Side_Width;
+         R.Resize_Side := Resize_Side;
+         R.Folder := Folder;
+         R.Annotating := Annotating;
+         R.Has_Page := Has_Page;
+         R.Waiting := Waiting;
+         R.Tab_Held := Tab_Held;
+      end if;
+   end Park;
+
+   procedure Load is
+      R : Window_Rest renames Rests (This);
+   begin
+      Accessibility_Node_Vectors.Move (Tree, R.Tree);
+         Width := R.Width;
+         Height := R.Height;
+         Window_Width := R.Window_Width;
+         Window_Height := R.Window_Height;
+         Scale := R.Scale;
+         Current := R.Current;
+         Actions := R.Actions;
+         Access_Focus := R.Access_Focus;
+         Published_Tab := R.Published_Tab;
+         Bridge_Failed := R.Bridge_Failed;
+         Filling := R.Filling;
+         Dialog := R.Dialog;
+         Interrupted := R.Interrupted;
+         Intent := R.Intent;
+         Mark_Index := R.Mark_Index;
+         Finding := R.Finding;
+         Pen := R.Pen;
+         Saved_Extension := R.Saved_Extension;
+         Editing := R.Editing;
+         Message := R.Message;
+         Caret := R.Caret;
+         Origin := R.Origin;
+         Field := R.Field;
+         Controls := R.Controls;
+         Count := R.Count;
+         Sidebar := R.Sidebar;
+         Focused := R.Focused;
+         Choosing := R.Choosing;
+         Browsing := R.Browsing;
+         Presenting := R.Presenting;
+         Presented_Full_Screen := R.Presented_Full_Screen;
+         Advancing := R.Advancing;
+         Presented_Layout := R.Presented_Layout;
+         Presented_Sizing := R.Presented_Sizing;
+         Presented_Factor := R.Presented_Factor;
+         Next_Advance := R.Next_Advance;
+         Measuring := R.Measuring;
+         Measure_Points := R.Measure_Points;
+         Measure_Page := R.Measure_Page;
+         Measure_From := R.Measure_From;
+         Measure_To := R.Measure_To;
+         Snapping := R.Snapping;
+         Snap_Points := R.Snap_Points;
+         Snap_X := R.Snap_X;
+         Snap_Y := R.Snap_Y;
+         Snap_Region := R.Snap_Region;
+         Split := R.Split;
+         Left_Tab := R.Left_Tab;
+         Right_Tab := R.Right_Tab;
+         Split_Column := R.Split_Column;
+         Palette := R.Palette;
+         Entering := R.Entering;
+         Zooming := R.Zooming;
+         Information := R.Information;
+         Searching := R.Searching;
+         Drag_Text := R.Drag_Text;
+         Draft := R.Draft;
+         Drag_Start := R.Drag_Start;
+         Visible := R.Visible;
+         Visible_Count := R.Visible_Count;
+         Lens_Pages := R.Lens_Pages;
+         Lens_Count := R.Lens_Count;
+         Highlight := R.Highlight;
+         Panel_Mode := R.Panel_Mode;
+         Address := R.Address;
+         Address_Shown := R.Address_Shown;
+         Thumbs := R.Thumbs;
+         Side_Width := R.Side_Width;
+         Resize_Side := R.Resize_Side;
+         Folder := R.Folder;
+         Annotating := R.Annotating;
+         Has_Page := R.Has_Page;
+         Waiting := R.Waiting;
+         Tab_Held := R.Tab_Held;
+   end Load;
+
+   procedure Switch_To (To : Positive) is
+   begin
+      if To /= This then
+         Park;
+         This := To;
+         Load;
+      end if;
+   end Switch_To;
+
+   procedure Free is new Ada.Unchecked_Deallocation (Window, Window_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (GPU.Vulkan_Renderer, Device_Access);
+   procedure Free is new Ada.Unchecked_Deallocation (Views, Views_Access);
+
+   function Handle_Of (I : Positive) return W.Window_Reference is
+     (W.Window (Shells (I).Shell.all)'Unchecked_Access);
+
+   function Owner (Id : Session_Id) return Positive is
+   begin
+      if Id /= 0 then
+         for I in Shells'Range loop
+            if Shells (I).Live and then (for some V of Shells (I).Pages.all => V.Id = Id) then
+               return I;
+            end if;
+         end loop;
+      end if;
+      return This;
+   end Owner;
+
+   function Open_Count return Natural is
+      Result : Natural := 0;
+   begin
+      for S of Shells loop
+         if S.Live and then not S.Doomed then
+            Result := Result + 1;
+         end if;
+      end loop;
+      return Result;
+   end Open_Count;
+
+   procedure Show_Tab (To, Tab : Positive) is
+      Back : constant Positive := This;
+   begin
+      Switch_To (To);
+      Select_Tab (Tab);
+      Switch_To (Back);
+      Focus_Window := To;
+      Shells (To).Shell.Dirty := True;
+      if not Headless and then Shells (To).Made then
+         Glfw.Windows.Focusing.Request (Handle_Of (To));
+      end if;
+   end Show_Tab;
+
+   --  Where a window's top left corner is on the screen. Headless windows
+   --  stand side by side.
+   procedure Origin (I : Positive; X, Y : out Integer) is
+      CX, CY : W.Coordinate;
+   begin
+      if not Headless and then Shells (I).Made then
+         W.Get_Position (Handle_Of (I), CX, CY);
+         X := Integer (CX);
+         Y := Integer (CY);
+      else
+         X := (I - 1) * 1100;
+         Y := 0;
+      end if;
+   end Origin;
+
+   function Open_Window return Boolean is
+   begin
+      if Headless and then Smoke then
+         if GPU.Initialize_Headless (Device.all, Width, Height) /= GPU.Vulkan_Swapchain_Ready then
+            return False;
+         end if;
+         Shells (This).Made := True;
+         GPU.Set_Readback_Enabled (Device.all, True);
+      elsif not Headless then
+         if not Started then
+            if not Glfw.Open_Requests.Install and then Hostkit.Host.Current = Hostkit.Host.MacOS and then Smoke then
+               return False;
+            end if;
+            Glfw.Init;
+            Started := True;
+            Access_Session.Start;
+            Attached := True;
+         end if;
+         GPU.Configure_Window_Hints (Resizable => True, Visible => True);
+         W.Init (Native, Glfw.Size (Window_Width), Glfw.Size (Window_Height), Text ("title"));
+         Shells (This).Made := True;
+         W.Enable_Callback (Native, W.Callbacks.Refresh);
+         W.Enable_Callback (Native, W.Callbacks.Key);
+         W.Enable_Callback (Native, W.Callbacks.Char);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Position);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Button);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Scroll);
+         Paths.Watch (Native, Win.Drops'Access, 33);
+         Shells (This).Watching := True;
+         W.Show (Native);
+         Access_Session.Attach_Window (Window_Key (This), W.Native.Handle (Native));
+         if Finder_Test and then This = 1 then
+            declare
+               Requests : Glfw.Open_Requests.Path_Vectors.Vector;
+            begin
+               for Path of Files loop
+                  Requests.Append (Ada.Directories.Full_Name (Path));
+               end loop;
+               if not Glfw.Open_Requests.Send_Through_Host (Requests) then
+                  return False;
+               end if;
+            end;
+         end if;
+         GPU.Set_Readback_Enabled (Device.all, Smoke);
+      end if;
+      return True;
+   end Open_Window;
+
+   procedure New_Window (Made : out Natural) is
+      Back : constant Positive := This;
+      X, Y : Integer;
+   begin
+      Made := 0;
+      for I in Shells'Range loop
+         if not Shells (I).Live then
+            Made := I;
+            exit;
+         end if;
+      end loop;
+      if Made = 0 then
+         Message := To_Unbounded_String (Text ("window_limit"));
+         return;
+      end if;
+      Origin (Back, X, Y);
+      Shells (Made) := (Shell => new Window, Screen => new GPU.Vulkan_Renderer, Pages => new Views, Live => True,
+                        others => <>);
+      declare
+         Fresh : Window_Rest;
+      begin
+         Fresh.Width := Width;
+         Fresh.Height := Height;
+         Fresh.Window_Width := Window_Width;
+         Fresh.Window_Height := Window_Height;
+         Fresh.Scale := Scale;
+         Rests (Made) := Fresh;
+      end;
+      Rests (Made).Pen.Color := Settings.Pen_Color;
+      Rests (Made).Pen.Width := Settings.Pen_Width;
+      Switch_To (Made);
+      if Open_Window then
+         if not Headless then
+            W.Set_Position (Native, W.Coordinate (X + 32), W.Coordinate (Y + 32));
+         end if;
+         Focus_Window := Made;
+         Win.Dirty := True;
+      else
+         Shells (Made).Doomed := True;
+         Made := 0;
+      end if;
+      Switch_To (Back);
+      if Made = 0 then
+         Message := To_Unbounded_String (Text ("window_limit"));
+      end if;
+   end New_Window;
+
+   procedure Move_Tab (To : Natural := 0) is
+      Moved : constant View := Tabs (Current);
+      Target : Natural := To;
+      Slot : Natural := 0;
+   begin
+      if Moved.Id = 0 then
+         return;
+      end if;
+      if Target = 0 then
+         New_Window (Target);
+      end if;
+      if Target = 0 or else Target = This then
+         return;
+      end if;
+      for I in Shells (Target).Pages'Range loop
+         if Shells (Target).Pages (I).Id = 0 then
+            Slot := I;
+            exit;
+         end if;
+      end loop;
+      if Slot = 0 then
+         Message := To_Unbounded_String (Text ("limit"));
+         return;
+      end if;
+      Shells (Target).Pages (Slot) := Moved;
+      Tabs (Current) := (others => <>);
+      if Split and then Current in Left_Tab | Right_Tab then
+         Split := False;
+      end if;
+      for Step in 1 .. Tabs.all'Length loop
+         declare
+            Next : constant Positive := 1 + (Current - 1 + Step) mod Tabs.all'Length;
+         begin
+            if Tabs (Next).Id /= 0 then
+               Select_Tab (Next);
+               exit;
+            end if;
+         end;
+      end loop;
+      Move_View (App, Moved.Id);
+      Win.Dirty := True;
+      Show_Tab (Target, Slot);
+   end Move_Tab;
+
+   procedure Let_Go_Tab (X, Y : Integer) is
+      Bar_Bottom : constant Integer := Integer (72.0 / Scale) + 48;
+      OX, OY, PX, PY : Integer;
+      Others_Open : Natural := 0;
+   begin
+      if X in 0 .. Window_Width and then Y in -48 .. Bar_Bottom then
+         return;
+      end if;
+      Origin (This, OX, OY);
+      PX := OX + X;
+      PY := OY + Y;
+      for I in Shells'Range loop
+         if I /= This and then Shells (I).Live and then not Shells (I).Doomed then
+            Origin (I, OX, OY);
+            if PX in OX .. OX + Rests (I).Window_Width - 1 and then PY in OY .. OY + Rests (I).Window_Height - 1 then
+               Move_Tab (I);
+               return;
+            end if;
+         end if;
+      end loop;
+      for T of Tabs.all loop
+         if T.Id /= 0 then
+            Others_Open := Others_Open + 1;
+         end if;
+      end loop;
+      if Others_Open > 1 then
+         Move_Tab;
+         if not Headless and then Focus_Window /= This and then Shells (Focus_Window).Made then
+            W.Set_Position (Handle_Of (Focus_Window), W.Coordinate (PX - 40), W.Coordinate (PY - 20));
+         end if;
+      end if;
+   end Let_Go_Tab;
+
+   function Carry_Tab (E : Event) return Boolean is
+   begin
+      if Tab_Held = 0 or else not (E.Dragging or else E.Released) then
+         return False;
+      elsif E.Released then
+         Tab_Held := 0;
+         Win.Hold := False;
+         Let_Go_Tab (E.X, E.Y);
+      end if;
+      return True;
+   end Carry_Tab;
+
+   --  Give the keyboard to another open window than This.
+   procedure Pass_Focus is
+   begin
+      for I in Shells'Range loop
+         if Shells (I).Live and then not Shells (I).Doomed then
+            Focus_Window := I;
+            Shells (I).Shell.Dirty := True;
+            exit;
+         end if;
+      end loop;
+      if not Headless and then Shells (Focus_Window).Made then
+         Glfw.Windows.Focusing.Request (Handle_Of (Focus_Window));
+      end if;
+   end Pass_Focus;
+
+   --  End what the closing window started that other windows share.
+   procedure End_Shared_Work is
+   begin
+      if Browser_Window = This then
+         declare
+            Unused : Viewer_Chooser.Listing;
+         begin
+            Browser.Collect (Unused);
+         end;
+         Browser_Window := 0;
+      end if;
+      if Speech_Window = This then
+         if not Headless then
+            Viewer_Speech.Stop;
+         end if;
+         Reading_Aloud := False;
+         Speech_Window := 0;
+      end if;
+      if Copy_Window = This then
+         Copy_Window := 0;
+      end if;
+      if Closing_Window = This then
+         Closing := False;
+         Closing_Window := 0;
+      end if;
+   end End_Shared_Work;
+
+   procedure Close_Window is
+   begin
+      if Open_Count <= 1 then
+         Execute (Quit);
+         return;
+      end if;
+      for T of Tabs.all loop
+         if T.Id /= 0 then
+            if T.Slot > 0 then
+               States (T.Slot).Due := Time_First;
+            end if;
+            Forget (T);
+            Close (App, T.Id);
+            T := (others => <>);
+         end if;
+      end loop;
+      End_Shared_Work;
+      Clear (Entry_Text);
+      Shells (This).Doomed := True;
+      if Focus_Window = This then
+         Pass_Focus;
+      end if;
+   end Close_Window;
+
+   procedure Release (I : Positive) is
+      S : Window_Shell renames Shells (I);
+   begin
+      if Attached then
+         Access_Session.Forget (Window_Key (I));
+      end if;
+      if S.Made and then (Started or else (Headless and then Smoke)) then
+         GPU.Shutdown (S.Screen.all);
+      end if;
+      if Started then
+         if S.Watching then
+            Paths.Forget (Handle_Of (I));
+         end if;
+         if W.Initialized (Handle_Of (I)) then
+            W.Destroy (Handle_Of (I));
+         end if;
+      end if;
+      Free (S.Shell);
+      Free (S.Screen);
+      Free (S.Pages);
+      S := (others => <>);
+      Rests (I).Tree.Clear;
+      Rests (I).Folder := (others => <>);
+   end Release;
+
+   procedure Release_Closed is
+   begin
+      for I in Shells'Range loop
+         if Shells (I).Live and then Shells (I).Doomed then
+            if This = I then
+               for J in Shells'Range loop
+                  if Shells (J).Live and then not Shells (J).Doomed then
+                     This := J;
+                     Load;
+                     exit;
+                  end if;
+               end loop;
+            end if;
+            Release (I);
+         end if;
+      end loop;
+      if not Shells (Focus_Window).Live then
+         Focus_Window := This;
+      end if;
+   end Release_Closed;
+
+   procedure Cleanup is
+   begin
+      Clear (Entry_Text);
+      if Attached then
+         for I in Shells'Range loop
+            if Shells (I).Live then
+               Access_Session.Forget (Window_Key (I));
+            end if;
+         end loop;
+         Attached := False;
+         Access_Session.Stop;
+      end if;
+      Shutdown (App);
+      for I in Shells'Range loop
+         if Shells (I).Live then
+            Release (I);
+         end if;
+      end loop;
+      if Started then
+         Started := False;
+         Glfw.Shutdown;
+      end if;
+   end Cleanup;
+end Windowing;

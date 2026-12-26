@@ -49,11 +49,20 @@ function Enabled (Op : Command) return Boolean is
                     when others => Change > 0);
       end;
    end Annotation_Enabled;
+   --  A window opens while fewer than Max_Windows are; a tab moves out of a window with more than one;
+   --  the other tab commands need a tab.
+   function Window_Enabled (Op : Command) return Boolean is
+     (case Op is
+         when New_Window => Open_Count < Max_Windows,
+         when Move_To_Window => Open_Count < Max_Windows and then Tabs (Current).Id /= 0
+           and then (for some I in Tabs.all'Range => I /= Current and then Tabs (I).Id /= 0),
+         when Close_Window => True,
+         when others => Tabs (Current).Id /= 0);
 begin
    return (case Op is
       when Edit_Annotation .. Restore_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
-      when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
+      when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Close_Window => Window_Enabled (Op),
       when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,
       when Recent_Files => not Settings.Recent.Is_Empty,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,

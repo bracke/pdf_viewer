@@ -7,17 +7,49 @@ function Show
       State_Directory : String := "";
       Set_Locale : access procedure (Code : String) := null;
       Observe_Tree : access procedure (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) := null;
-      Source_Target : String := "")
+      Source_Target : String := "";
+      Observe_Windows : access procedure (Open, Focused : Natural) := null)
       return Boolean
 is
    Finder_Test : constant Boolean := Smoke and then not Headless and then Hostkit.Host.Current = Hostkit.Host.MacOS;
    App : Controller;
    Pictures : Viewer_Images.Cache;
    Font : Guikit.Text.Renderer;
-   Device : GPU.Vulkan_Renderer;
-   Win : aliased Window;
-   Native : constant W.Window_Reference := W.Window (Win)'Unchecked_Access;
-   Started, Watching, Presented, Verified, Done : Boolean := False;
+   --  Up to Max_Windows windows, each with its own native window, renderer and
+   --  tabs. The code works on the current window, This: its own parts are
+   --  reached through Win, Native, Device and Tabs, and the rest of its state
+   --  is held in the variables below while it is current (Switch_To).
+   Max_Windows : constant := 4;
+   type Window_Access is access Window;
+   type Device_Access is access GPU.Vulkan_Renderer;
+   type Views_Access is access Views;
+   --  One window's own parts.
+   --  @field Shell Its native window and input queue.
+   --  @field Screen Its renderer.
+   --  @field Pages Its tabs.
+   --  @field Live The window is open.
+   --  @field Doomed The window is to be closed once the current pass is over.
+   --  @field Watching Its drop watch is installed.
+   --  @field Made Its native window or headless renderer was made.
+   type Window_Shell is record
+      Shell : Window_Access;
+      Screen : Device_Access;
+      Pages : Views_Access;
+      Live, Doomed, Watching, Made : Boolean := False;
+   end record;
+   Shells : array (1 .. Max_Windows) of Window_Shell :=
+     [1 => (Shell => new Window, Screen => new GPU.Vulkan_Renderer, Pages => new Views, Live => True,
+            others => <>),
+      others => <>];
+   This : Positive := 1;
+   --  The window that last had the keyboard: opens from the system go there.
+   Focus_Window : Positive := 1;
+   function Win return not null Window_Access is (Shells (This).Shell);
+   function Native return W.Window_Reference is (W.Window (Shells (This).Shell.all)'Unchecked_Access);
+   function Device return not null Device_Access is (Shells (This).Screen);
+   function Tabs return not null Views_Access is (Shells (This).Pages);
+   function Window_Key (I : Positive) return Guikit.Accessibility.Window_Id is (Guikit.Accessibility.Window_Id (I));
+   Started, Presented, Verified, Done : Boolean := False;
    Width : Positive := 1024;
    Height : Positive := 768;
    --  The window's size in screen coordinates, as W.Init takes it and the
@@ -25,14 +57,13 @@ is
    Window_Width : Positive := 1024;
    Window_Height : Positive := 768;
    Scale : Density := 1.0;
-   Tabs : Views;
    Current : Positive := 1;
    Tab_Span : constant Positive := 154;
    function First_Tab return Positive is
       Start : Positive := Current;
       Remaining : Natural := Integer'Max (0, Width / Tab_Span - 1);
    begin
-      while Start > Tabs'First and then Remaining > 0 loop
+      while Start > Tabs.all'First and then Remaining > 0 loop
          Start := Start - 1;
          if Tabs (Start).Id /= 0 then
             Remaining := Remaining - 1;
@@ -54,6 +85,8 @@ is
       Result : Local.Outcome := Local.Missing;
       Source, Target, Extension : Unbounded_String;
       Replace, Permitted, Locked : Boolean := False;
+      --  The window that asked for a user's write, which hears how it went.
+      Origin : Natural := 0;
    end record;
    --  Write a user-selected file on the writer task.
    --  @param Store Private directory to protect.
@@ -96,7 +129,8 @@ is
       Kind : Binding_Kind := Passive;
       Index : Natural := 0;
    end record;
-   Actions : array (1 .. 512) of Binding;
+   type Binding_Array is array (1 .. 512) of Binding;
+   Actions : Binding_Array;
    Access_Focus : Natural := 0;
    Published_Tab : Session_Id := 0;
    Attached, Bridge_Failed, RTL : Boolean := False;
@@ -209,7 +243,8 @@ is
       Page : Positive;
       Mapping : Placement;
    end record;
-   Visible : array (1 .. 41) of Visible_Page;
+   type Visible_Pages is array (1 .. 41) of Visible_Page;
+   Visible : Visible_Pages;
    Visible_Count : Natural := 0;
    --  A page drawn this frame that the lens may show sharply.
    --  @field Version The tab's session generation.
@@ -224,7 +259,8 @@ is
       Factor : Zoom := 1.0;
       Turn : Rotation := 0;
    end record;
-   Lens_Pages : array (1 .. 4) of Lens_Page;
+   type Lens_Array is array (1 .. 4) of Lens_Page;
+   Lens_Pages : Lens_Array;
    Lens_Count : Natural := 0;
    Highlight : Command := Choose;
    function Menu_First return Positive is
@@ -256,7 +292,8 @@ is
       Width, Height : Natural := 0;
       Bytes : Guikit.Shared_Bytes.Bytes;
    end record;
-   Thumbs : array (1 .. 12) of Thumb;
+   type Thumb_Array is array (1 .. 12) of Thumb;
+   Thumbs : Thumb_Array;
    Side_Width : Integer range 150 .. 480 := 200;
    Resize_Side : Boolean := False;
    Folder : Viewer_Chooser.Listing;
@@ -277,6 +314,54 @@ is
    function Chosen_Annotation return Natural;
    --  The annotation change whose text the note dialog edits.
    Annotating : Local.Annotation_Change;
+   --  The tab a press on the tab bar went down on, while the button is down.
+   Tab_Held : Natural := 0;
+   --  The window whose listing the chooser task makes, the one reading aloud,
+   --  the one copying a region and the one closing a tab, or 0.
+   Browser_Window, Speech_Window, Copy_Window, Closing_Window : Natural := 0;
+
+   --  Opening, switching between and closing windows.
+   package Windowing is
+      --  Make window This's state the one the code works on.
+      --  @param To An open window.
+      procedure Switch_To (To : Positive);
+      --  The open window that shows a document, or This.
+      --  @param Id The document's session.
+      --  @return The window.
+      function Owner (Id : Session_Id) return Positive;
+      --  Show a tab of some window and give that window the keyboard.
+      --  @param To The window.
+      --  @param Tab Its tab.
+      procedure Show_Tab (To, Tab : Positive);
+      --  Make the native window or headless renderer of the current window.
+      --  @return False when it could not be made.
+      function Open_Window return Boolean;
+      --  Open a new empty window beside the current one, which stays current.
+      --  @param Made The new window, or 0 when no more can open.
+      procedure New_Window (Made : out Natural);
+      --  Move the current tab into window To, or into a new window when To is 0.
+      --  @param To The window to move it to.
+      procedure Move_Tab (To : Natural := 0);
+      --  Let go of a tab dragged from the tab bar: over another window it moves
+      --  there, well away from the bar into a window of its own.
+      --  @param X Where it was let go, in the window's screen coordinates.
+      --  @param Y Where it was let go, in the window's screen coordinates.
+      procedure Let_Go_Tab (X, Y : Integer);
+      --  Take the pointer's moves while a tab is carried, and let go of it on release.
+      --  @param E The event.
+      --  @return Whether the event was a carried tab's.
+      function Carry_Tab (E : Event) return Boolean;
+      --  Close the current window once this pass is over, or quit with the last.
+      procedure Close_Window;
+      --  Release the windows Close_Window marked.
+      procedure Release_Closed;
+      --  Every open window's count, and whether another window can open.
+      --  @return The count.
+      function Open_Count return Natural;
+      --  Release every window and the shared parts of the desktop.
+      procedure Cleanup;
+   end Windowing;
+   use Windowing;
    --  Whether a command can run now.
    function Enabled (Op : Command) return Boolean is separate;
    Limit : constant Time := Clock + Seconds (30);
@@ -348,14 +433,14 @@ is
          Message := To_Unbounded_String (Text ("split_off"));
          return;
       end if;
-      for I in Tabs'Range loop
+      for I in Tabs.all'Range loop
          if I /= Current and then Tabs (I).Id /= 0 and then Other = 0 then
             Other := I;
          end if;
       end loop;
       if Other = 0 then
          Open (App, To_String (Tabs (Current).Source), Id, Status, Again => True);
-         for I in Tabs'Range loop
+         for I in Tabs.all'Range loop
             if Status = Success and then Tabs (I).Id = 0 and then Other = 0 then
                Other := I;
                Tabs (I) := (Id => Id, Name => Tabs (Current).Name, Source => Tabs (Current).Source,
@@ -383,13 +468,17 @@ is
          Message := To_Unbounded_String (Text ("limit"));
          return;
       end if;
-      for I in Tabs'Range loop
-         if Tabs (I).Id = Id then
-            Select_Tab (I);
-            return;
+      for J in Shells'Range loop
+         if Shells (J).Live then
+            for I in Shells (J).Pages'Range loop
+               if Shells (J).Pages (I).Id = Id then
+                  Show_Tab (J, I);
+                  return;
+               end if;
+            end loop;
          end if;
       end loop;
-      for I in Tabs'Range loop
+      for I in Tabs.all'Range loop
          if Tabs (I).Id = 0 then
             Tabs (I) := (Id => Id, Name => To_Unbounded_String (Ada.Directories.Simple_Name (Path)),
                          Source => To_Unbounded_String (Path), Layout => Mode'Val (Settings.Mode), others => <>);
@@ -418,7 +507,7 @@ is
       if Status /= Success then
          Message := To_Unbounded_String (Text ("limit"));
       end if;
-      for T of Tabs loop
+      for T of Tabs.all loop
          if T.Id = Version.Id and then T.Page = Page.Index then
             T.Fixed := Fixed;
             T.Warnings := T.Warnings or Quality;
@@ -445,7 +534,7 @@ is
 
    procedure Receive_Details (Version : Stamp; Value : Viewer_Details.Panel) is
    begin
-      for T of Tabs loop
+      for T of Tabs.all loop
          if T.Id = Version.Id and then T.Page = Value.Page then
             T.Panel := Value;
             T.Panel.Entries.Prepend_Vector (T.Files);
@@ -458,101 +547,11 @@ is
       end loop;
    end Receive_Details;
 
-   function Signature_Caption (S : Viewer_Signatures.Summary) return String is
-      use type Pdflib.Signatures.Signature_Kind;
-      function Part (Present : Boolean; Value : String) return String is (if Present then "  " & Value else "");
-   begin
-      return Text (case S.Result is
-                      when Viewer_Signatures.Valid => "signature_valid",
-                      when Viewer_Signatures.Unverified_Signer => "signature_unverified",
-                      when Viewer_Signatures.Invalid => "signature_invalid",
-                      when Viewer_Signatures.Not_Checked => "signature_unchecked")
-        & Part (S.Kind = Pdflib.Signatures.Document_Timestamp, Text ("signature_timestamp"))
-        & Part (S.Kind = Pdflib.Signatures.Certification, Text ("signature_certified"))
-        & Part (Length (S.Signer) > 0, To_String (S.Signer)) & Part (Length (S.Time) > 0, To_String (S.Time))
-        & Part (Length (S.Reason) > 0, To_String (S.Reason))
-        & Part (S.Changed_Later, Text ("signature_changed_later")) & Part (S.Weak, Text ("signature_weak"))
-        & Part (S.Unrevoked_Unknown, Text ("signature_revocation_unknown"));
-   end Signature_Caption;
+   procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean)
+     is separate;
 
-   procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) is
-   begin
-      for I in Tabs'Range loop
-         if Tabs (I).Id = Version.Id and then Tabs (I).Signed_Document = Version.Document then
-            declare
-               T : View renames Tabs (I);
-            begin
-               T.Signatures.Clear;
-               for S of Value loop
-                  T.Signatures.Append
-                    (Viewer_Details.Row'(Category => Viewer_Details.Signature,
-                                         Caption => To_Unbounded_String (Signature_Caption (S)),
-                                         Field_Name => S.Field, others => <>));
-               end loop;
-               if Partial then
-                  T.Signatures.Append
-                    (Viewer_Details.Row'(Category => Viewer_Details.Signature,
-                                         Caption => To_Unbounded_String (Text ("signatures_partial")),
-                                         others => <>));
-               end if;
-               if T.Panel.Page > 0 then
-                  T.Panel.Entries.Prepend_Vector (T.Signatures);
-               end if;
-               if I = Current and then not Value.Is_Empty then
-                  Message := To_Unbounded_String (Text ("signatures_found"));
-               end if;
-               Win.Dirty := True;
-            end;
-         end if;
-      end loop;
-   end Receive_Signed;
-
-   function File_Caption (F : Viewer_Attachments.Summary) return String is
-      function Part (Present : Boolean; Value : String) return String is (if Present then "  " & Value else "");
-      function Count (N : Pdflib.Byte_Count) return String is
-        (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left));
-      function Size return String is
-        (if F.Size >= 1_048_576 then Count (F.Size / 1_048_576) & " MiB"
-         elsif F.Size >= 1024 then Count (F.Size / 1024) & " KiB" else Count (F.Size) & " B");
-   begin
-      return Text (if F.Embedded then "attachment" else "attachment_external") & "  " & To_String (F.Name)
-        & Part (F.Size_Known, Size) & Part (F.Page > 0, Text ("page") & Natural'Image (F.Page))
-        & Part (Length (F.Description) > 0, To_String (F.Description));
-   end File_Caption;
-
-   procedure Receive_Attached (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean) is
-   begin
-      for I in Tabs'Range loop
-         if Tabs (I).Id = Version.Id and then Tabs (I).Signed_Document = Version.Document then
-            declare
-               T : View renames Tabs (I);
-            begin
-               T.Files.Clear;
-               for F of Value loop
-                  T.Files.Append
-                    (Viewer_Details.Row'(Category => Viewer_Details.Attachment,
-                                         Caption => To_Unbounded_String (File_Caption (F)),
-                                         Field_Name => F.Name, File => (if F.Embedded then F.Index else Natural'(0)),
-                                         File_Page => (if F.Placed then F.Page else 0), Bounds => F.Rect,
-                                         others => <>));
-               end loop;
-               if Partial then
-                  T.Files.Append
-                    (Viewer_Details.Row'(Category => Viewer_Details.Attachment,
-                                         Caption => To_Unbounded_String (Text ("attachments_partial")),
-                                         others => <>));
-               end if;
-               if T.Panel.Page > 0 then
-                  T.Panel.Entries.Prepend_Vector (T.Files);
-               end if;
-               if I = Current and then not Value.Is_Empty then
-                  Message := To_Unbounded_String (Text ("attachments_found"));
-               end if;
-               Win.Dirty := True;
-            end;
-         end if;
-      end loop;
-   end Receive_Attached;
+   procedure Receive_Attached (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
+     is separate;
 
    procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
    begin
@@ -673,9 +672,13 @@ is
          Kept := Local.Put_Field (States (Slot).Data, To_String (Name), To_String (Value));
          if Kept then
             States (Slot).Due := Time_First;
-            for Other of Tabs loop
-               if Other.Id /= 0 and then Other.Slot = Slot then
-                  Other.Fills.Include (Name, Value);
+            for S of Shells loop
+               if S.Live then
+                  for Other of S.Pages.all loop
+                     if Other.Id /= 0 and then Other.Slot = Slot then
+                        Other.Fills.Include (Name, Value);
+                     end if;
+                  end loop;
                end if;
             end loop;
          end if;
@@ -686,10 +689,11 @@ is
 
    procedure Browse (Path : String) is
    begin
-      if not Browsing then
+      if not Browsing and then Browser_Window = 0 then
          Browser.Start (Path);
          Choosing := True;
          Browsing := True;
+         Browser_Window := This;
       end if;
    end Browse;
 
@@ -843,31 +847,10 @@ is
 
    procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is separate;
    procedure Service_Accessibility is separate;
-   procedure Cleanup is
-   begin
-      Clear (Entry_Text);
-      if Attached then
-         Attached := False;
-         Access_Session.Forget (1);
-         Access_Session.Stop;
-      end if;
-      Shutdown (App);
-      if Headless and then Smoke then
-         GPU.Shutdown (Device);
-      end if;
-      if Started then
-         Started := False;
-         GPU.Shutdown (Device);
-         if Watching then
-            Paths.Forget (Native);
-         end if;
-         if W.Initialized (Native) then
-            W.Destroy (Native);
-         end if;
-         Glfw.Shutdown;
-      end if;
-   end Cleanup;
+   package body Windowing is separate;
 
+   --  Take the workers' results, each into the window that shows its document.
+   procedure Poll_Results is separate;
    procedure Tick is separate;
    procedure Load_Preferences is
    begin
@@ -893,59 +876,32 @@ is
       end if;
    end Load_Preferences;
 
-   function Open_Window return Boolean is
+   --  Make window I current, follow its close button and keyboard focus, and run its tick.
+   procedure Tick_Window (I : Positive) is
    begin
-      if Headless and then Smoke then
-         if GPU.Initialize_Headless (Device, Width, Height) /= GPU.Vulkan_Swapchain_Ready then
-            return False;
-         end if;
-         GPU.Set_Readback_Enabled (Device, True);
-      elsif not Headless then
-         if not Glfw.Open_Requests.Install and then Hostkit.Host.Current = Hostkit.Host.MacOS and then Smoke then
-            return False;
-         end if;
-         Glfw.Init;
-         Started := True;
-         GPU.Configure_Window_Hints (Resizable => True, Visible => True);
-         Access_Session.Start;
-         Attached := True;
-         W.Init (Native, Glfw.Size (Width), Glfw.Size (Height), Text ("title"));
-         W.Enable_Callback (Native, W.Callbacks.Refresh);
-         W.Enable_Callback (Native, W.Callbacks.Key);
-         W.Enable_Callback (Native, W.Callbacks.Char);
-         W.Enable_Callback (Native, W.Callbacks.Mouse_Position);
-         W.Enable_Callback (Native, W.Callbacks.Mouse_Button);
-         W.Enable_Callback (Native, W.Callbacks.Mouse_Scroll);
-         Paths.Watch (Native, Win.Drops'Access, 33);
-         Watching := True;
-         W.Show (Native);
-         Access_Session.Attach_Window (1, W.Native.Handle (Native));
-         if Finder_Test then
-            declare
-               Requests : Glfw.Open_Requests.Path_Vectors.Vector;
-            begin
-               for Path of Files loop
-                  Requests.Append (Ada.Directories.Full_Name (Path));
-               end loop;
-               if not Glfw.Open_Requests.Send_Through_Host (Requests) then
-                  return False;
-               end if;
-            end;
-         end if;
-         GPU.Set_Readback_Enabled (Device, Smoke);
+      Switch_To (I);
+      if not Headless and then W.Should_Close (Native) then
+         W.Set_Should_Close (Native, False);
+         Close_Window;
+      elsif not Headless and then W.Focused (Native) and then Focus_Window /= I then
+         Focus_Window := I;
+         Clear (Entry_Text);
       end if;
-      return True;
-   end Open_Window;
+      if not Shells (I).Doomed then
+         Tick;
+      end if;
+   end Tick_Window;
 
    procedure Event_Loop is
    begin
       while not Done loop
-         if not Headless and then W.Should_Close (Native) then
-            W.Set_Should_Close (Native, False);
-            Execute (Quit);
-         end if;
          exit when (Smoke or else Headless) and then Clock >= Limit;
-         Tick;
+         for I in Shells'Range loop
+            if Shells (I).Live and then not Shells (I).Doomed and then not Done then
+               Tick_Window (I);
+            end if;
+         end loop;
+         Release_Closed;
          if not Done then
             if Headless then
                delay 0.002;

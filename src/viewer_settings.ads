@@ -93,6 +93,9 @@ package Viewer_Settings is
    --  @enum Edit_Annotation Give the selected annotation of the document new text in copies.
    --  @enum Remove_Annotation Leave the selected annotation of the document out of copies.
    --  @enum Restore_Annotation Keep the selected annotation of the document as it is in copies.
+   --  @enum New_Window Open another window.
+   --  @enum Move_To_Window Move the current tab into a window of its own.
+   --  @enum Close_Window Close the current window and its tabs.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -107,7 +110,8 @@ package Viewer_Settings is
                    Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud,
                    Copy_Region, Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box,
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
-                   Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation);
+                   Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
+                   Close_Window);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

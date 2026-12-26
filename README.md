@@ -88,6 +88,15 @@ F10 splits the view: two tabs side by side, or, with one tab open, the
 same document twice, so two places can be read at once. A click in a pane
 makes it the one that keys act on; F10 again returns to one pane.
 
+Ctrl+Shift+N opens another window, up to four, and Ctrl+Shift+W closes one;
+closing the last window quits. Each window has its own tabs. Drag a tab
+well away from the tab bar to give it a window of its own, or let go of it
+over another window to move it there; "Move tab to new window" in the
+command menu does the same from the keyboard. Opening a file that is
+already open, in any window, shows its tab and brings that window forward.
+Files opened by the system or dropped go to the window that has the
+keyboard. Marks, saved positions and preferences are shared by all windows.
+
 "Save a copy with marks as PDF annotations" (command menu, or a bound key)
 writes a new PDF holding the original bytes unchanged followed by one
 incremental update: each highlight becomes a highlight annotation on every
