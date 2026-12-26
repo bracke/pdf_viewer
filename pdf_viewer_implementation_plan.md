@@ -85,6 +85,11 @@ written. User decision 2026-12-26: such annotations can also be moved, resized a
 the adjusting tool and the pen colour (pdflib SPECIFICATION D46); locked annotations cannot be.
 User decision 2026-12-26: pages can be reordered, left out and merged with another PDF's pages into a new PDF,
 from a typed page list or by appending a second file (pdflib SPECIFICATION D47); the sources are never written.
+User decision 2026-12-26: "Save marks into this PDF" is the one command that writes a source. It writes the
+annotated copy (pdflib SPECIFICATION D41 to D46) to a new file beside the source, checks the source still has the
+fingerprint the marks belong to, keeps its permission bits and renames it over the source; no backup is kept. The
+first save of each document in a session asks for confirmation. The document's private state is then deleted,
+since its marks are in the file, and the document reopens.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

@@ -13,6 +13,16 @@ begin
            (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
       when Write_Copy =>
          return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
+      when Write_In_Place =>
+         --  The marks are in the file then, so its old state goes; the new file has a new fingerprint, so a state
+         --  left behind would never be used for it.
+         return Result : constant Local.Outcome := Viewer_Copies.Save_In_Place
+           (Item.Data, Source, Item.Permitted, Item.Fills)
+         do
+            if Result = Local.Ready and then Local.Delete (Store, Item.Data) /= Local.Ready then
+               null;
+            end if;
+         end return;
       when Write_Pages =>
          return Viewer_Page_Copies.Save
            (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Choices, Item.Replace);

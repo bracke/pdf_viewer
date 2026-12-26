@@ -2,6 +2,7 @@ with Pdflib.Geometry;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
+with Hostkit.Metadata;
 with Viewer_Highlights;
 
 package body Viewer_Copies is
@@ -12,6 +13,7 @@ package body Viewer_Copies is
    use type Pdflib.Status;
    use type Local.Outcome;
    use type Local.Mark_Kind;
+   use type Hostkit.Fs.Entry_Kind;
 
    function Colour_Of (Slot : Viewer_Highlights.Ink) return Copies.Colour is
      (Long_Float (Viewer_Highlights.Palette (Slot) (1)) / 255.0,
@@ -202,5 +204,56 @@ package body Viewer_Copies is
                  else Local.Failed);
       end;
    end Save;
+
+   function Save_In_Place
+     (Value : Viewer_State.Snapshot; Source : String; Permitted : Boolean;
+      Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector) return Viewer_State.Outcome
+   is
+      Items : constant Copies.Markup_Vectors.Vector := Markups (Value);
+      Changes : constant Copies.Edit_Vectors.Vector := Edits (Value);
+      Known : Boolean := False;
+      Mode : Natural := 0;
+      Check : Local.Outcome;
+   begin
+      if not Permitted or else Value.Encrypted
+        or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty)
+        or else Hostkit.Fs.Is_Link (Source) or else Hostkit.Fs.Kind_Of (Source) /= Hostkit.Fs.Ordinary_File_Entry
+      then
+         return Local.Refused;
+      end if;
+      Mode := Hostkit.Metadata.File_Permission_Bits (Source, Known);
+      if not Known then
+         return Local.Refused;
+      end if;
+      declare
+         Input : aliased Viewer_Sources.File;
+         Library : Pdflib.Contexts.Context;
+         Doc : Pdflib.Documents.Document;
+         Written : Pdflib.Status := Pdflib.Success;
+
+         procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
+            procedure Emit (Data : Pdflib.Byte_Array) is
+               Text : String (1 .. Data'Length);
+            begin
+               for I in Text'Range loop
+                  Text (I) := Character'Val (Data (Data'First + I - 1));
+               end loop;
+               Put (Text);
+            end Emit;
+         begin
+            Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
+            Ok := Written = Pdflib.Success;
+         end Fill;
+      begin
+         Open (Source, Value.Digest, Input, Library, Doc, Check);
+         if Check /= Local.Ready then
+            return Check;
+         elsif Viewer_Files.Write_Parts (Source, True, Fill'Access, Mode => Mode) then
+            return Local.Ready;
+         end if;
+         return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument then Local.Refused
+                 else Local.Failed);
+      end;
+   end Save_In_Place;
 
 end Viewer_Copies;

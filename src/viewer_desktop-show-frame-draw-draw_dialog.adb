@@ -111,7 +111,8 @@ begin
          Label (X, 136, CW, Display_Field (Field, CW));
       when Confirm_Action =>
          Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));
-         Label (X, 136, CW, Text (if Intent = Forget_Trust then "forget_trust_hint" else "delete_hint"));
+         Label (X, 136, CW, Text (if Intent = Forget_Trust then "forget_trust_hint"
+                                  elsif Intent = Save_In_Place then "save_in_place_hint" else "delete_hint"));
          if Intent = Recent_Files then
             Label (X, 172, CW, To_String (Pending_Recent));
          end if;

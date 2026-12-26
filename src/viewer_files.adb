@@ -4,6 +4,7 @@ with Ada.Directories;
 with CryptoLib.OS_Random;
 with GNAT.OS_Lib;
 with Hostkit.Fs;
+with Hostkit.Metadata;
 with Hostkit.Private_Paths;
 with Hostkit.Regular_Files;
 with Hostkit.Durability;
@@ -111,7 +112,8 @@ package body Viewer_Files is
 
    function Write_Parts
      (Path : String; Replace : Boolean;
-      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean))
+      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean);
+      Mode : Natural := 8#600#)
       return Boolean
    is
       function Publish return Boolean is
@@ -134,8 +136,8 @@ package body Viewer_Files is
            and then Hostkit.Durability.Sync_Descriptor (Integer (FD)) = Hostkit.Durability.Synced;
          OS.Close (FD, Closed);
          FD := OS.Invalid_FD;
-         if Written and then Closed and then
-           (if Replace then not FS.Is_Link (Path) and then FS.Replace_File (Temp, Path)
+         if Written and then Closed and then (Mode = 8#600# or else Hostkit.Metadata.Set_Permissions (Temp, Mode))
+           and then (if Replace then not FS.Is_Link (Path) and then FS.Replace_File (Temp, Path)
             else FS.Move_No_Replace (Temp, Path))
          then
             Published := True;

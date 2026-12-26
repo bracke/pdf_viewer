@@ -102,6 +102,7 @@ package Viewer_Settings is
    --  @enum Recolour_Annotation Give the selected annotation of the document the pen colour in copies.
    --  @enum Arrange_Pages Save chosen pages, in the order given, as a new PDF.
    --  @enum Merge_PDF Save the document with another PDF appended as a new PDF.
+   --  @enum Save_In_Place Write the marks, fields and annotation changes into the PDF itself.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -118,7 +119,7 @@ package Viewer_Settings is
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
                    Close_Window, Move_Tab_Left, Move_Tab_Right,
-                   Recolour_Annotation, Arrange_Pages, Merge_PDF);
+                   Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

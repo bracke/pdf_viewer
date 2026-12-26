@@ -78,7 +78,8 @@ procedure Handle (E : Event) is
          Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
          Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
          Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation,
-         Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF];
+         Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF,
+         Config.Save_In_Place => Save_In_Place];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then

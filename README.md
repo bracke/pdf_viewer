@@ -136,6 +136,16 @@ followed by all of its pages. Both then ask for the new file's path, which
 may be neither source; the sources are never written. Links to pages that
 are left out go nowhere, and outlines and page labels are not carried over.
 
+"Save marks into this PDF" writes the marks, filled-in fields and
+annotation changes into the open file itself, as the annotated copy would
+hold them. It is the only command that changes a document. The first time
+for each document it asks for confirmation; no backup is kept. The new
+file is written beside the original, keeps its permissions and then
+replaces it, so a failed save leaves the original as it was. The marks then
+live in the file, so they are removed from the viewer's private state and
+the document reopens. Encrypted and repaired documents cannot be saved
+into.
+
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the
 document is signed, and Details lists each signature at the top: whether

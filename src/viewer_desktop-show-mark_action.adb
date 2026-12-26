@@ -27,6 +27,15 @@ procedure Mark_Action (Op : Command) is
          Message := To_Unbounded_String (Text ("limit"));
       end if;
    end Add_Mark;
+   --  Save into the PDF at once once the user has agreed for this document, else ask first.
+   procedure Save_Or_Ask is
+   begin
+      if Agreed_Sources.Contains (To_String (T.Source)) then
+         Save_Into_Source;
+      else
+         Dialog := Confirm_Action;
+      end if;
+   end Save_Or_Ask;
    --  Ask for the page list, proposing every page, or for the document to append.
    procedure Pick_Pages is
       Count : constant Natural := Inspect (App, T.Id).Pages;
@@ -55,6 +64,7 @@ begin
       when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy | Trust_Certificate => Dialog := Export_Path;
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF => Pick_Pages;
+      when Save_In_Place => Save_Or_Ask;
       when Forget_Trust => Dialog := Confirm_Action;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);

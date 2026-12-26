@@ -72,7 +72,7 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Add_Trust, Remove_Trust,
+                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Add_Trust, Remove_Trust,
                          Clear_Trust);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -194,6 +194,8 @@ is
    --  The pages, or the document to append, that the path dialog of a new PDF of pages goes on to save.
    Pending_Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
    Pending_Other : Unbounded_String;
+   --  The sources the user has agreed, this session, to have the marks written into.
+   Agreed_Sources : Viewer_Chooser.Paths.Vector;
    Pending_Recent : Unbounded_String;
    Failed_Slot : Natural := 0;
    Preferences_Paused : Boolean := False;
@@ -657,6 +659,9 @@ is
       end loop;
       return Result;
    end Fill_List;
+   --  Queue writing the current tab's marks, fields and annotation changes into its PDF, which the user has
+   --  agreed to.
+   procedure Save_Into_Source is separate;
 
    function Here (T : View) return Location is (T.Page, T.Factor, T.Sizing, T.Layout, T.Turn, T.X, T.Y);
 

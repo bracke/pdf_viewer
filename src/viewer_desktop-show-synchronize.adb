@@ -15,6 +15,32 @@ procedure Synchronize is
       Message := To_Unbounded_String (Text ("save_failed"));
       Win.Dirty := True;
    end Error;
+   --  The marks, fields and changes of Slot are in its file now: drop them and reopen the file's tabs here.
+   procedure Forget_Saved (Slot : Positive) is
+      Status : Pdflib.Status;
+   begin
+      States (Slot).Removed := True;
+      States (Slot).Data.Entries.Clear;
+      States (Slot).Data.Fields.Clear;
+      States (Slot).Data.Changes.Clear;
+      Local.Forget_History (States (Slot).Data);
+      States (Slot).Data.Revision := 0;
+      States (Slot).Data.Saved := 0;
+      for V of Tabs.all loop
+         if V.Id /= 0 and then V.Slot = Slot then
+            V.Fills.Clear;
+            Viewer_Sessions.Reload (App, V.Id, Inspect (App, V.Id).Repair_Mode, Status);
+         end if;
+      end loop;
+      Win.Dirty := True;
+   end Forget_Saved;
+   procedure Saved_In_Source (Item : Transfer) is
+   begin
+      if Item.Result = Local.Ready then
+         Forget_Saved (Item.Slot);
+      end if;
+      Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "saved_in_place" else "export_failed"));
+   end Saved_In_Source;
    procedure Complete (Item : Transfer) is
       procedure Restore_Result is
       begin
@@ -73,6 +99,7 @@ procedure Synchronize is
                Message := To_Unbounded_String
                  (Text (if Item.Result = Local.Ready then "exported" else "export_failed"));
             end if;
+         when Write_In_Place => Saved_In_Source (Item);
          when Erase =>
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;

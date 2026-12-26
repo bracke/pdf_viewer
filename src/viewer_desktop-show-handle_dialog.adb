@@ -355,7 +355,9 @@ procedure Handle_Dialog (E : Event) is
 
       procedure Confirm_Change is
       begin
-         if Key = K.Enter and then Can_Edit then
+         if Key = K.Enter and then Intent = Save_In_Place then
+            Save_Into_Source;
+         elsif Key = K.Enter and then Can_Edit then
             if Intent = Forget_State then
                Pending_Write := (Kind => Erase, Slot => T.Slot, Data => V, others => <>);
                Queued := True;

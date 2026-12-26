@@ -40,10 +40,12 @@ package Viewer_Files is
    --  @param Path Destination.
    --  @param Replace Allow replacing a regular file.
    --  @param Fill Calls Put with each part in order, then sets Ok; nothing is published unless Ok is True.
+   --  @param Mode Permission bits of the published file; other than the owner-only default they are set exactly.
    --  @return Whether Fill succeeded and all supported operations succeeded.
    function Write_Parts
      (Path : String; Replace : Boolean;
-      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean))
+      Fill : not null access procedure (Put : not null access procedure (Data : String); Ok : out Boolean);
+      Mode : Natural := 8#600#)
       return Boolean;
    --  File access or identifier generation failed.
    File_Error : exception;

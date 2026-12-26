@@ -27,6 +27,7 @@ function Enabled (Op : Command) return Boolean is
          when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
          when Arrange_Pages | Merge_PDF => Export_Enabled (Save_Copy),
+         when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
          when Trust_Certificate => Can_Write,
          when Trusted_List => Persistent,
          when Forget_Trust => Can_Write and then not Anchors.Is_Empty,
@@ -75,6 +76,6 @@ begin
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
-      when Export_JSON .. Forget_Trust => Saving_Enabled (Op),
+      when Export_JSON .. Forget_Trust | Save_In_Place => Saving_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

@@ -43,4 +43,16 @@ package Viewer_Copies is
       Replace, Permitted : Boolean;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector := Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector)
       return Viewer_State.Outcome;
+   --  Writes the marks, filled-in fields and annotation changes into Source itself, replacing it through a new
+   --  file beside it that keeps its permission bits (user decision 2026-12-26); no backup is kept.
+   --  @param Value The document's state; its fingerprint must still match Source.
+   --  @param Source The open document's path, a regular file and not a link.
+   --  @param Permitted Whether the document's permissions allow the copy.
+   --  @param Fills Field values to write.
+   --  @return Ready when replaced; Refused for nothing to write, an encrypted, changed or unsuitable source;
+   --  Failed otherwise, the source then unchanged.
+   function Save_In_Place
+     (Value : Viewer_State.Snapshot; Source : String; Permitted : Boolean;
+      Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector) return Viewer_State.Outcome;
+
 end Viewer_Copies;

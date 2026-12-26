@@ -21,7 +21,8 @@ begin
             when Restore => Request.Result := Local.Load (Store, Request.Data);
             when Commit => Request.Result := Local.Save (Store, Request.Data);
             when Erase => Request.Result := Local.Delete (Store, Request.Data);
-            when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages =>
+            when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
+               | Write_In_Place =>
                Request.Result := Export_File (Store, Request);
             when Add_Trust =>
                Request.Result := Viewer_Trust.Add (Store, To_String (Request.Source), Request.Anchors);
