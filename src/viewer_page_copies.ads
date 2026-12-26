@@ -1,3 +1,4 @@
+with Ada.Containers.Ordered_Sets;
 with Ada.Containers.Vectors;
 with Pdflib.Page_Copies;
 with Viewer_Files;
@@ -65,6 +66,28 @@ package Viewer_Page_Copies is
    --  @param Pages The pages.
    --  @return The list, such as "3, 1-2@90, 2:1".
    function Image (Pages : Pdflib.Page_Copies.Choice_Vectors.Vector) return String;
+
+   --  Physical page numbers, such as the pages left out of new PDFs.
+   package Page_Sets is new Ada.Containers.Ordered_Sets (Positive);
+
+   --  The pages a new PDF proposes: Order when it holds all Count pages, otherwise every page in turn, less
+   --  the pages of Left_Out.
+   --  @param Order The pages in a dragged order, or empty.
+   --  @param Count The document's page count.
+   --  @param Left_Out The pages to leave out.
+   --  @return The pages kept, in their order.
+   function Kept (Order : Pdflib.Page_Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set)
+                  return Pdflib.Page_Copies.Choice_Vectors.Vector;
+
+   --  Crop boxes, one per page, as runs of following pages that share a box, in page order.
+   --  @param Crops Cropped choices of the open document's pages, in any order, at most one a page.
+   --  @return The runs.
+   function Runs (Crops : Pdflib.Page_Copies.Choice_Vectors.Vector) return Viewer_State.Page_Crops.Vector;
+
+   --  Crop runs as one cropped choice of each page, the reverse of Runs.
+   --  @param Crops The runs.
+   --  @return The choices, in page order.
+   function Pages_Of (Crops : Viewer_State.Page_Crops.Vector) return Pdflib.Page_Copies.Choice_Vectors.Vector;
 
    --  Writes a new PDF to Path: Pages of Source when Other is empty, else the pages List names of Source and
    --  Other.

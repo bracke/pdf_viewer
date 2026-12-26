@@ -7,6 +7,7 @@
 * Pages can be turned, and another PDF's chosen pages inserted anywhere, in a new PDF; dragging thumbnails
   proposes a new order. New PDFs keep page labels, outline entries and named destinations.
 * Pages can be cropped, and outline entries added, renamed and removed, for new PDFs of pages.
+* Pages can be left out of new PDFs from the thumbnails, and crops are kept with the document's state.
 * The document's own annotations can be moved, resized and given the pen colour in the annotated copy.
 * Tabs can be reordered by dragging them along the tab bar, or with Ctrl+Shift+Page Up and Page Down.
 * Started without files, the viewer reopens the windows and tabs open when it last quit.

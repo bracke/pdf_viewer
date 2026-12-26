@@ -89,7 +89,11 @@ procedure Draw_Sidebar is
                Preview (App, Tab.Id, I, 96, Status, Background => True);
                Label (8, Y, Side - 12, Text (if Status = Success then "loading" else "limit"));
             end if;
-            Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
+            if Tab.Left_Out.Contains (I) then
+               Label (8, Y + 96, Side - 12, I'Image & " " & Text ("left_out"));
+            else
+               Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
+            end if;
             Y := Y + 122;
          end;
       end loop;

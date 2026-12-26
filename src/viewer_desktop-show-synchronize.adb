@@ -203,6 +203,9 @@ procedure Synchronize is
          begin
             if not T.Restored then
                T.Restored := True;
+               if T.Crops.Is_Empty then
+                  T.Crops := Viewer_Page_Copies.Pages_Of (S.Data.Crops);
+               end if;
                for F of S.Data.Fields loop
                   if not T.Fills.Contains (F.Name) then
                      T.Fills.Include (F.Name, F.Value);

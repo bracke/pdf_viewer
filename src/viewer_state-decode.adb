@@ -170,6 +170,33 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       end loop;
    end Read_Changes;
 
+   --  Crop boxes for new PDFs of pages; older files have none. Valid checks their order and bounds.
+   procedure Read_Crops is
+      Crops : Node;
+   begin
+      V.Crops.Clear;
+      if not Is_Present (D.Member (Root, "crops")) then
+         return;
+      end if;
+      Crops := Member (Root, "crops", Array_Value);
+      if D.Length (Crops) > Most_Crops then
+         raise Bad;
+      end if;
+      for I in 1 .. D.Length (Crops) loop
+         declare
+            Obj : constant Node := D.Element (Crops, I);
+         begin
+            if D.Kind (Obj) /= Object_Value or else Number (Obj, "first") = 0 or else Number (Obj, "last") = 0 then
+               raise Bad;
+            end if;
+            V.Crops.Append
+              (Page_Crop'(First => Number (Obj, "first"), Last => Number (Obj, "last"),
+                          Box => ((Real (D.Member (Obj, "left")), Real (D.Member (Obj, "bottom"))),
+                                  (Real (D.Member (Obj, "right")), Real (D.Member (Obj, "top"))))));
+         end;
+      end loop;
+   end Read_Crops;
+
    function Read_Rotation return Viewer_Layout.Rotation is
       Turn : constant Natural := Number (Root, "rotation");
    begin
@@ -208,6 +235,7 @@ begin
    end loop;
    Read_Fields;
    Read_Changes;
+   Read_Crops;
    if not Valid (V) then
       return Damaged;
    end if;

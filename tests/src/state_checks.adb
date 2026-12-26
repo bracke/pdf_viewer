@@ -21,6 +21,8 @@ with Viewer_Copies;
 with Pdflib.Forms;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Viewer_Page_Files;
+with Viewer_Page_Copies;
+with Pdflib.Page_Copies;
 with Viewer_Trust;
 with Viewer_Signatures;
 with Attachment_Fixture;
@@ -459,6 +461,31 @@ procedure State_Checks is
       Assert (Delete (Store, Drawn) = Ready, "forget shapes");
    end Check_Shapes;
 
+   --  Crop runs: kept, refused out of order, beyond the pages or too small, saved and restored, and from pages.
+   procedure Check_Crops is
+      Cropped : Snapshot := Inspect (Original);
+      Back : Snapshot := Cropped;
+      Box : constant Pdflib.Geometry.Rectangle := ((10.0, 20.0), (60.0, 90.0));
+      Runs : Page_Crops.Vector;
+      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+   begin
+      Runs.Append (Page_Crop'(First => 1, Last => Cropped.Pages, Box => Box));
+      Assert (Put_Crops (Cropped, Runs) and then Cropped.Revision = 1, "a crop run kept");
+      Assert (Put_Crops (Cropped, Runs) and then Cropped.Revision = 1, "the same crops are no change");
+      Assert (not Put_Crops (Cropped, [(First => 1, Last => Cropped.Pages + 1, Box => Box)])
+              and then not Put_Crops (Cropped, [(First => 1, Last => 1, Box => ((0.0, 0.0), (0.5, 9.0)))])
+              and then not Put_Crops (Cropped, [(First => 1, Last => 1, Box => Box),
+                                                (First => 1, Last => 1, Box => Box)])
+              and then not Put_Crops (Cropped, [(First => 1, Last => 1, Box => ((0.0, 0.0), (2.0E10, 9.0)))]),
+              "invalid crops refused");
+      Assert (Save (Store, Cropped) = Ready and then Load (Store, Back) = Ready
+              and then Page_Crops."=" (Back.Crops, Runs), "crops restored");
+      Pages := Viewer_Page_Copies.Pages_Of (Runs);
+      Assert (Natural (Pages.Length) = Cropped.Pages and then Pages (1).Cropped
+              and then Page_Crops."=" (Viewer_Page_Copies.Runs (Pages), Runs), "one run for every page");
+      Assert (Delete (Store, Cropped) = Ready, "forget crops");
+   end Check_Crops;
+
    --  Changes to the document's own annotations: replace, forget, limits, protected files, save and restore.
    procedure Check_Annotation_Changes is
       Changed : Snapshot := Inspect (Original);
@@ -581,6 +608,7 @@ procedure State_Checks is
          Check_Find;
          Check_Shapes;
          Check_Annotation_Changes;
+         Check_Crops;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,

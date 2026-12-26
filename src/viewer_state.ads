@@ -112,6 +112,18 @@ package Viewer_State is
    package Annotation_Changes is new Ada.Containers.Vectors (Positive, Annotation_Change);
    --  The most annotation changes kept for one document.
    Most_Changes : constant := 512;
+   --  A crop box kept for new PDFs of pages, for a run of pages that share it.
+   --  @field First The run's first physical page.
+   --  @field Last The run's last physical page.
+   --  @field Box The area kept, in the pages' default user space.
+   type Page_Crop is record
+      First, Last : Positive := 1;
+      Box : Pdflib.Geometry.Rectangle := ((0.0, 0.0), (1.0, 1.0));
+   end record;
+   --  Crop runs in page order, none overlapping.
+   package Page_Crops is new Ada.Containers.Vectors (Positive, Page_Crop);
+   --  The most crop runs kept for one document.
+   Most_Crops : constant := 2_000;
    --  Earlier mark lists, oldest first, for undo and redo.
    package Mark_History is new Ada.Containers.Vectors (Positive, Marks.Vector, Marks."=");
    --  The most mark changes that can be undone.
@@ -126,6 +138,7 @@ package Viewer_State is
    --  @field Entries Local marks.
    --  @field Fields Entered form values; never kept for encrypted sources.
    --  @field Changes Removed or retexted annotations of the document; never kept for encrypted sources.
+   --  @field Crops Crop boxes for new PDFs of pages.
    --  @field Revision Latest in-memory edit.
    --  @field Saved Last successful write.
    --  @field Undo Mark lists before recent changes, newest last; held in memory only.
@@ -138,6 +151,7 @@ package Viewer_State is
       Entries : Marks.Vector;
       Fields : Field_Values.Vector;
       Changes : Annotation_Changes.Vector;
+      Crops : Page_Crops.Vector;
       Revision, Saved : Natural := 0;
       Undo, Redo : Mark_History.Vector;
    end record;
@@ -181,6 +195,12 @@ package Viewer_State is
    --  @return Whether committed in memory; False for encrypted sources, invalid UTF-8, text longer
    --  than Longest_Field, bounds that are not finite or a full list.
    function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean;
+   --  Replace the kept crop boxes.
+   --  @param Value State to edit.
+   --  @param Crops The crop runs, in page order and none overlapping.
+   --  @return Whether committed in memory; False for more than Most_Crops runs, runs out of order or beyond
+   --  the pages, and boxes that are not finite or smaller than a point either way.
+   function Put_Crops (Value : in out Snapshot; Crops : Page_Crops.Vector) return Boolean;
    --  Remove one mark.
    --  @param Value State to edit.
    --  @param Index Existing mark.

@@ -80,7 +80,22 @@ procedure Crop_Outline_Check is
          Stage := Next;
       end if;
    end Clear_Field;
-   --  Two corners around the page's middle, the second with Shift: every page is cropped.
+   --  Delete in the thumbnails leaves page 1 out; then the outline is shown.
+   procedure Thumb_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 44 =>
+            Send.Key := K.Delete;
+            Stage := 45;
+         when 45 =>
+            if Shows (Text ("page_left_out")) and then Shows (Text ("left_out")) then
+               Stage := 46;
+            end if;
+         when others => Run ("show_outline", Send, 9);
+      end case;
+   end Thumb_Steps;
+   --  Two corners around the page's middle, the second with Shift: every page is cropped. Then page 1 is left
+   --  out from the thumbnails.
    procedure Crop_Steps (Send : in out Viewer_Desktop.Input) is
    begin
       case Stage is
@@ -99,7 +114,8 @@ procedure Crop_Outline_Check is
          when 7 =>
             Send.Key := K.B;
             Stage := 8;
-         when 8 => Run ("show_outline", Send, 9);
+         when 8 => Run ("show_thumbnails", Send, 44);
+         when 44 .. 46 => Thumb_Steps (Send);
          when others => null;
       end case;
    end Crop_Steps;
@@ -165,7 +181,7 @@ procedure Crop_Outline_Check is
             end if;
       end case;
    end Path_Steps;
-   --  Pages 2 and 1 saved as a new PDF.
+   --  The proposed pages, 2 and 3 since page 1 is left out, saved as a new PDF.
    procedure Save_Steps (Send : in out Viewer_Desktop.Input) is
    begin
       case Stage is
@@ -176,10 +192,8 @@ procedure Crop_Outline_Check is
          when 43 => Run ("arrange_pages", Send, 21);
          when 21 =>
             if Shows (Text ("pages_hint")) then
-               Stage := 22;
+               Stage := 24;
             end if;
-         when 22 => Clear_Field (Send, 23);
-         when 23 => Type_In ("2,1", Send, 24);
          when 24 =>
             Send.Key := K.Enter;
             Stage := 25;
@@ -187,6 +201,22 @@ procedure Crop_Outline_Check is
          when others => null;
       end case;
    end Save_Steps;
+   --  The file reopened: its crops are back, so they can be removed.
+   procedure Reopen_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 50 =>
+            if Index > 30 and then Shows (Text ("page") & " 1 / 3") then
+               Stage := 51;
+            end if;
+         when 51 => Run ("remove_crops", Send, 52);
+         when others =>
+            if Shows (Text ("crops_removed")) then
+               Send.Stop := True;
+               Stage := 53;
+            end if;
+      end case;
+   end Reopen_Steps;
    procedure Inspect
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -198,8 +228,10 @@ procedure Crop_Outline_Check is
          if Index > 30 and then Shows (Text ("page") & " 1 / 3") then
             Stage := 1;
          end if;
-      elsif Stage < 9 then
+      elsif Stage < 9 or else Stage in 44 .. 46 then
          Crop_Steps (Send);
+      elsif Stage >= 50 then
+         Reopen_Steps (Send);
       elsif Stage < 20 or else Stage in 40 .. 42 then
          Outline_Steps (Send);
       else
@@ -263,7 +295,12 @@ begin
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
                                 Observe_Tree => Capture'Access) and then Stage = 28,
            "pages cropped and the outline edited" & Stage'Image);
-   Assert (Seen = " cropped cropped | Two1 Start2", "the cropped pages and the edited outline " & Seen);
+   Assert (Seen = " cropped cropped | Two1 Start0", "the cropped pages and the edited outline " & Seen);
+   Index := 0;
+   Stage := 50;
+   Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
+                                Observe_Tree => Capture'Access) and then Stage = 53,
+           "the crops kept with the document" & Stage'Image);
    Ada.Directories.Delete_Tree (Folder);
 exception
    when others =>  --  AQ: audited exception boundary. Remove the temporary folder and propagate.

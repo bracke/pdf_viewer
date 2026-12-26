@@ -151,6 +151,19 @@ procedure Limit_Checks is
          Assert (Copy (1).Page = 3 and then Copy (2).Page = 0 and then Copy (3).Page = 1
                  and then Copy (2).Level = 2, "the pages of a new PDF");
       end;
+      declare
+         Left_Out : Viewer_Page_Copies.Page_Sets.Set;
+         Order : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      begin
+         Left_Out.Insert (2);
+         Assert (Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (Order, 4, Left_Out)) = "1, 3-4",
+                 "a page left out " & Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (Order, 4, Left_Out)));
+         for P in reverse 1 .. 3 loop
+            Order.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => P, others => <>));
+         end loop;
+         Assert (Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (Order, 3, Left_Out)) = "3, 1",
+                 "a page left out of a dragged order");
+      end;
       Edits.Remove (List, 1);
       Assert (Seen = " D1p2", "removed with the entry below " & Seen);
    end Check_Outline_Edits;

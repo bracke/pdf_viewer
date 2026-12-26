@@ -1,10 +1,10 @@
-with Ada.Containers.Ordered_Sets;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Ada.Strings.Maps;
 with Hostkit.Fs;
 with Pdflib.Contexts;
 with Pdflib.Documents;
+with Pdflib.Geometry;
 with Pdflib.Pages;
 with Viewer_Copies;
 with Viewer_Sources;
@@ -183,6 +183,59 @@ package body Viewer_Page_Copies is
       end loop;
       return To_String (Result);
    end Image;
+
+   function Before (A, B : Copies.Page_Choice) return Boolean is (A.Page < B.Page);
+
+   function Kept (Order : Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set)
+                  return Copies.Choice_Vectors.Vector
+   is
+      Result : Copies.Choice_Vectors.Vector;
+   begin
+      if Natural (Order.Length) = Count then
+         for C of Order loop
+            if not Left_Out.Contains (C.Page) then
+               Result.Append (C);
+            end if;
+         end loop;
+      else
+         for P in 1 .. Count loop
+            if not Left_Out.Contains (P) then
+               Result.Append (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, others => <>));
+            end if;
+         end loop;
+      end if;
+      return Result;
+   end Kept;
+
+   function Runs (Crops : Copies.Choice_Vectors.Vector) return Viewer_State.Page_Crops.Vector is
+      use type Pdflib.Geometry.Rectangle;
+      package Sorting is new Copies.Choice_Vectors.Generic_Sorting ("<" => Before);
+      Sorted : Copies.Choice_Vectors.Vector := Crops;
+      Result : Viewer_State.Page_Crops.Vector;
+   begin
+      Sorting.Sort (Sorted);
+      for C of Sorted loop
+         if not Result.Is_Empty and then Result.Last_Element.Last + 1 = C.Page
+           and then Result.Last_Element.Box = C.Crop
+         then
+            Result (Result.Last_Index).Last := C.Page;
+         else
+            Result.Append (Viewer_State.Page_Crop'(First => C.Page, Last => C.Page, Box => C.Crop));
+         end if;
+      end loop;
+      return Result;
+   end Runs;
+
+   function Pages_Of (Crops : Viewer_State.Page_Crops.Vector) return Copies.Choice_Vectors.Vector is
+      Result : Copies.Choice_Vectors.Vector;
+   begin
+      for R of Crops loop
+         for P in R.First .. R.Last loop
+            Result.Append (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, Cropped => True, Crop => R.Box));
+         end loop;
+      end loop;
+      return Result;
+   end Pages_Of;
 
    function All_Pages (Count : Positive) return String is
       Image : constant String := Count'Image;

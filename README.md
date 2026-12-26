@@ -146,9 +146,14 @@ of the area to keep; with Shift held on the second click every page gets
 the same box. The box shows as a frame, and "Remove crops" forgets them all.
 In the sidebar's outline, "Add outline entry for this page", "Rename outline
 entry" and "Remove outline entry" edit the outline; removing an entry also
-removes those below it. Both kinds of change stay in the tab and are used by
-the next new PDF of pages, whose outline is then the edited one; the open
-document is not changed.
+removes those below it. Outline edits stay in the tab; crops are kept with
+the document's private state, like marks, and come back when it is opened
+again. Both are used by the next new PDF of pages, whose outline is then the
+edited one; the open document is not changed.
+
+"Leave this page out of new PDFs", or Delete in the thumbnails, leaves the
+current page out of the page list that new PDFs propose, and marks its
+thumbnail "left out"; the same again keeps it.
 
 "Save marks into this PDF" writes the marks, filled-in fields and
 annotation changes into the open file itself, as the annotated copy would

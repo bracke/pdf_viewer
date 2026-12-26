@@ -764,6 +764,8 @@ is
        Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
    --  Give new text to, remove or restore the selected annotation of the document, in copies only.
    procedure Annotation_Action (Op : Command) is separate;
+   --  The current tab's crops in its document's private state, where it has one.
+   procedure Keep_Crops is separate;
    --  Crop mode, forgetting the crops, and adding, renaming and removing outline entries.
    procedure Page_Edit (Op : Command) is separate;
    procedure Mark_Action (Op : Command) is separate;

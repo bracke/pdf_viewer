@@ -108,6 +108,7 @@ package Viewer_Settings is
    --  @enum Add_Outline_Entry Add an outline entry for the current page for new PDFs.
    --  @enum Rename_Outline_Entry Rename the chosen outline entry for new PDFs.
    --  @enum Remove_Outline_Entry Remove the chosen outline entry for new PDFs.
+   --  @enum Leave_Out_Page Leave the current page out of new PDFs, or keep it again.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -125,7 +126,8 @@ package Viewer_Settings is
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
                    Close_Window, Move_Tab_Left, Move_Tab_Right,
                    Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Crop_Pages, Remove_Crops,
-                   Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry);
+                   Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
+                   Leave_Out_Page);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

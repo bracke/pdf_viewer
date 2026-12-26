@@ -28,9 +28,11 @@ function Crop_Click return Boolean is
             Set (Number, Box);
          end loop;
          Message := To_Unbounded_String (Text ("pages_cropped"));
+         Keep_Crops;
       else
          Set (Tab.Page, Box);
          Message := To_Unbounded_String (Text ("page_cropped"));
+         Keep_Crops;
       end if;
    end Finish;
 

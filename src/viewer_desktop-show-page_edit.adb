@@ -30,7 +30,16 @@ begin
          Message := To_Unbounded_String (Text (if Cropping then "crop_hint" else "crop_off"));
       when Remove_Crops =>
          T.Crops.Clear;
+         Keep_Crops;
          Message := To_Unbounded_String (Text ("crops_removed"));
+      when Leave_Out_Page =>
+         if T.Left_Out.Contains (T.Page) then
+            T.Left_Out.Delete (T.Page);
+            Message := To_Unbounded_String (Text ("page_kept_again"));
+         else
+            T.Left_Out.Insert (T.Page);
+            Message := To_Unbounded_String (Text ("page_left_out"));
+         end if;
       when Add_Outline_Entry =>
          Start_Outline;
          Ask_Title (Text ("page") & T.Page'Image);

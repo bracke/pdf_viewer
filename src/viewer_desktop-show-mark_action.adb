@@ -45,7 +45,8 @@ procedure Mark_Action (Op : Command) is
       Pending_List := Null_Unbounded_String;
       if Op = Arrange_Pages and then Count > 0 then
          Field := Wide.To_Unbounded_Wide_Wide_String
-           (UTF.Decode (if Natural (T.Order.Length) = Count then Viewer_Page_Copies.Image (T.Order)
+           (UTF.Decode (if Natural (T.Order.Length) = Count or else not T.Left_Out.Is_Empty
+                        then Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out))
                         else Viewer_Page_Copies.All_Pages (Count)));
          Caret := Wide.Length (Field);
       end if;
@@ -70,7 +71,7 @@ begin
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
-      when Crop_Pages .. Remove_Outline_Entry => Page_Edit (Op);
+      when Crop_Pages .. Leave_Out_Page => Page_Edit (Op);
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

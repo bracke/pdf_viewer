@@ -420,7 +420,7 @@ begin
          Browse (if Length (Folder.Folder) > 0 then To_String (Folder.Folder) else ".");
       when Quit =>
          Request_Quit;
-      when Bookmark_Page .. Remove_Outline_Entry => Mark_Action (Op);
+      when Bookmark_Page .. Leave_Out_Page => Mark_Action (Op);
       when Full_Screen .. Move_Tab_Right | Toggle_Sidebar => Window_Command;
       when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;

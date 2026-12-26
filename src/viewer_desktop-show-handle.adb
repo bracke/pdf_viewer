@@ -81,7 +81,7 @@ procedure Handle (E : Event) is
          Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF,
          Config.Save_In_Place => Save_In_Place, Config.Crop_Pages => Crop_Pages, Config.Remove_Crops => Remove_Crops,
          Config.Add_Outline_Entry => Add_Outline_Entry, Config.Rename_Outline_Entry => Rename_Outline_Entry,
-         Config.Remove_Outline_Entry => Remove_Outline_Entry];
+         Config.Remove_Outline_Entry => Remove_Outline_Entry, Config.Leave_Out_Page => Leave_Out_Page];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -332,7 +332,9 @@ procedure Handle (E : Event) is
 
    procedure Move_Row is
    begin
-      if Key = K.Up then
+      if Key = K.Delete then
+         Execute (Leave_Out_Page);
+      elsif Key = K.Up then
          Tab.Row := Integer'Max (1, Tab.Row - 1);
       elsif Key = K.Down then
          Tab.Row := Integer'Max (1, Integer'Min (Tab.Row + 1, Row_Count));
@@ -763,7 +765,9 @@ procedure Handle (E : Event) is
    end Reader_Input;
 
    function In_List return Boolean is
-     (Sidebar and then not Focused and then Panel_Mode /= Thumbnails and then Key in K.Up | K.Down | K.Enter);
+     (Sidebar and then not Focused
+      and then ((Panel_Mode /= Thumbnails and then Key in K.Up | K.Down | K.Enter)
+                or else (Panel_Mode = Thumbnails and then Key = K.Delete)));
 
    procedure Navigate is
    begin

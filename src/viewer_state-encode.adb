@@ -16,6 +16,8 @@ function Encode (Value : Snapshot) return String is
       D.Set_Member (Obj, "x", D.New_Float (P.X));
       D.Set_Member (Obj, "y", D.New_Float (P.Y));
    end Anchor;
+   --  The crop runs, when there are any.
+   procedure Put_Crops is separate;
 begin
    Number (Root, "schema", 1);
    Number (Root, "revision", Value.Revision);
@@ -132,5 +134,6 @@ begin
          D.Set_Member (Root, "annotations", Changes);
       end;
    end if;
+   Put_Crops;
    return Jsonlib.Serializers.To_String (D, Root);
 end Encode;

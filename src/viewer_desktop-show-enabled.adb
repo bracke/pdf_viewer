@@ -79,6 +79,6 @@ begin
       when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
       when Export_JSON .. Forget_Trust | Save_In_Place => Saving_Enabled (Op),
-      when Crop_Pages .. Remove_Outline_Entry => Page_Edit_Enabled (Op),
+      when Crop_Pages .. Leave_Out_Page => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

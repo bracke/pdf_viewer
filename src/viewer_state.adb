@@ -138,6 +138,26 @@ package body Viewer_State is
                               Value.Changes (J).Page /= Value.Changes (I).Page
                               or else Value.Changes (J).Position /= Value.Changes (I).Position)));
 
+   function Valid_Crops (Value : Snapshot; Crops : Page_Crops.Vector) return Boolean is
+     (Crops.Last_Index <= Most_Crops
+      and then (for all I in 1 .. Crops.Last_Index =>
+                  Crops (I).First <= Crops (I).Last and then Crops (I).Last <= Value.Pages
+                  and then (I = 1 or else Crops (I).First > Crops (I - 1).Last)
+                  and then Valid (Crops (I).Box.Lower_Left) and then Valid (Crops (I).Box.Upper_Right)
+                  and then Crops (I).Box.Upper_Right.X - Crops (I).Box.Lower_Left.X >= 1.0
+                  and then Crops (I).Box.Upper_Right.Y - Crops (I).Box.Lower_Left.Y >= 1.0));
+
+   function Put_Crops (Value : in out Snapshot; Crops : Page_Crops.Vector) return Boolean is
+   begin
+      if not Valid_Crops (Value, Crops) then
+         return False;
+      elsif Page_Crops."/=" (Value.Crops, Crops) then
+         Value.Crops := Crops;
+         Value.Revision := Value.Revision + 1;
+      end if;
+      return True;
+   end Put_Crops;
+
    function Change_Index (Value : Snapshot; Page, Position : Positive) return Natural is
    begin
       for I in 1 .. Value.Changes.Last_Index loop
@@ -177,7 +197,7 @@ package body Viewer_State is
    begin
       if not Hex (Value.Digest) or else Value.Pages not in 1 .. 50_000 or else Value.Place.Page > Value.Pages
         or else not Valid (Value.Place.Anchor) or else Value.Entries.Last_Index > 256 or else not Valid_Fields (Value)
-        or else not Valid_Changes (Value)
+        or else not Valid_Changes (Value) or else not Valid_Crops (Value, Value.Crops)
       then
          return False;
       end if;
