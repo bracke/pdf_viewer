@@ -1,9 +1,15 @@
 separate (Viewer_Desktop.Show)
 function Enabled (Op : Command) return Boolean is
-   --  Drawing tools need a page to edit, and undo and redo a change in the current tab's marks.
+   --  Revocation can be checked online for a readable document with signatures.
+   function Online_Enabled return Boolean is
+     (Allowed (App, Tabs (Current).Id, Read_Page) and then not Tabs (Current).Failed
+      and then not Tabs (Current).Signatures.Is_Empty);
+   --  Drawing tools need a page to edit, undo and redo a change in the current tab's marks, and the
+   --  online revocation check a signed document.
    function Tool_Enabled (Op : Command) return Boolean is
      (case Op is
          when Pen_Color | Pen_Width => True,
+         when Check_Online => Online_Enabled,
          when Undo_Mark | Redo_Mark => Can_Edit and then not Local.Mark_History.Is_Empty
            (if Op = Undo_Mark then States (Tabs (Current).Slot).Data.Undo else States (Tabs (Current).Slot).Data.Redo),
          when others => Can_Edit and then Tabs (Current).Mapping.Width > 0);
@@ -71,12 +77,12 @@ begin
    return (case Op is
       when Edit_Annotation .. Recolour_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus | Change_Theme | Change_Language | Shortcuts
-         | Toggle_Reload | Toggle_Dark => True,
+         | Toggle_Reload | Toggle_Dark | Toggle_System_Trust => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Recent_Files => not Settings.Recent.Is_Empty,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
-      when Draw_Ink .. Redo_Mark => Tool_Enabled (Op),
+      when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
       when Export_JSON .. Forget_Trust | Save_In_Place => Saving_Enabled (Op),
       when Crop_Pages .. Leave_Out_Page => Page_Edit_Enabled (Op),

@@ -18,6 +18,9 @@
 * Windows reads pages aloud through its speech service and copies regions as images to its clipboard, both
   through Hostkit; saving marks into an open PDF no longer fails there because the viewer holds the file.
   None of this has run on Windows yet.
+* Signatures are also checked against the certificate authorities this computer trusts, and "Check revocation
+  online" fetches the signers' CRLs and OCSP responses for the current document (pdflib D51). The viewer
+  contacts the network only through that command.
 * The document's own annotations can be moved, resized and given the pen colour in the annotated copy.
 * Tabs can be reordered by dragging them along the tab bar, or with Ctrl+Shift+Page Up and Page Down.
 * Started without files, the viewer reopens the windows and tabs open when it last quit.

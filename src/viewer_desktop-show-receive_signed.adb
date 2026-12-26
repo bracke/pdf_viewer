@@ -14,7 +14,8 @@ procedure Receive_Signed (Version : Stamp; Value : Viewer_Signatures.Lists.Vecto
         & Part (Length (S.Signer) > 0, To_String (S.Signer)) & Part (Length (S.Time) > 0, To_String (S.Time))
         & Part (Length (S.Reason) > 0, To_String (S.Reason))
         & Part (S.Changed_Later, Text ("signature_changed_later")) & Part (S.Weak, Text ("signature_weak"))
-        & Part (S.Unrevoked_Unknown, Text ("signature_revocation_unknown"));
+        & Part (S.Unrevoked_Unknown, Text ("signature_revocation_unknown"))
+        & Part (S.Checked_Online, Text ("signature_checked_online"));
    end Signature_Caption;
 begin
    for I in Tabs.all'Range loop

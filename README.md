@@ -182,7 +182,14 @@ certificate file, such as your organisation's root. The certificates are
 copied into the private state folder, so the file can move afterwards, and
 every open document is checked again. Signatures they cover then read
 "Signature valid", with "revocation not checked" when the document carries
-no revocation data for them; nothing is fetched from the network. "Stop
+no revocation data for them. The certificate authorities this computer
+trusts count as well, unless you turn "Trust this computer's certificate
+authorities" off (setting `system_trust`). The viewer never goes online by
+itself: "Check revocation online" asks the authorities named in the signers'
+certificates whether those certificates are revoked, for the current
+document only, and checks again with the answers; covered signatures then
+read "revocation checked online". This tells those authorities which
+certificate you are checking. Nothing fetched is stored. "Stop
 trusting all certificates" removes them again, and "Trusted certificates"
 lists them by name, issuer, expiry and fingerprint; Delete removes the
 chosen one. A signer that does not lead

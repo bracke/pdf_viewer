@@ -80,11 +80,13 @@ procedure Limit_Checks is
       Config.Width := 781;
       Config.Auto_Reload := False;
       Config.Dark_Pages := True;
+      Config.System_Trust := False;
       Assert (Settings.Save (Store, Config), "new revision");
       Config.Auto_Reload := True;
       Config.Dark_Pages := False;
+      Config.System_Trust := True;
       Assert (Settings.Load (Store, Config) and then not Config.Auto_Reload and then Config.Dark_Pages
-              and then Config.Width = 781, "reload and dark page preferences");
+              and then not Config.System_Trust and then Config.Width = 781, "reload, dark page and trust preferences");
       Test_Read (Dir & "/settings.toml");
       Test_Read (Dir & "/absent");
       Assert (F.Write (Dir & "/settings.toml", "[", True) and then Settings.Load (Store, Config)

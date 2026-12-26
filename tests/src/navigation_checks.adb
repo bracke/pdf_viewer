@@ -11,6 +11,7 @@ with Viewer_Signatures;
 with Viewer_Attachments;
 with Viewer_Trust;
 with Attachment_Fixture;
+with Fake_Revocation;
 with Pdflib.Testing.Signing;
 with Pdflib.Testing.Writer;
 with Interfaces;
@@ -116,6 +117,28 @@ procedure Navigation_Checks is
       Assert (Verdict_With (Root) = Viewer_Signatures.Valid, "trusted root: " & Found (1).Result'Image);
       Assert (Verdict_With (Other_Root) = Viewer_Signatures.Unverified_Signer,
               "unrelated root: " & Found (1).Result'Image);
+      --  Online: the trusted signer's two sources are fetched once each, and the CRL settles revocation.
+      Anchors.Clear;
+      Anchors.Append (Certificate (Root));
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Anchors, Found, Partial);
+      Assert (Found (1).Unrevoked_Unknown and then not Found (1).Checked_Online, "offline, revocation unknown");
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Anchors, Found, Partial,
+                              Fetch => Fake_Revocation.Fetch'Access);
+      Assert (Fake_Revocation.Calls = 2 and then Fake_Revocation.OCSP_Calls = 1,
+              "fetched each source once:" & Fake_Revocation.Calls'Image);
+      Assert (Found (1).Result = Viewer_Signatures.Valid and then not Found (1).Unrevoked_Unknown
+              and then Found (1).Checked_Online, "checked online: " & Found (1).Result'Image);
+      --  An untrusted signer has nothing to fetch.
+      Fake_Revocation.Calls := 0;
+      Anchors.Clear;
+      Anchors.Append (Certificate (Other_Root));
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Anchors, Found, Partial,
+                              Fetch => Fake_Revocation.Fetch'Access);
+      Assert (Fake_Revocation.Calls = 0 and then not Found (1).Checked_Online, "untrusted, not fetched");
+      --  The computer's authorities do not include the test root.
+      Viewer_Signatures.Read (Doc, Cancel'Unchecked_Access, Viewer_Signatures.Anchor_Lists.Empty_Vector, Found,
+                              Partial, System_Trust => True);
+      Assert (Found (1).Result = Viewer_Signatures.Unverified_Signer, "system trust: " & Found (1).Result'Image);
       Doc.Close;
       Assert (Viewer_Trust.Decode (Text (Certificate (Root)), Anchors) and then Natural (Anchors.Length) = 1
               and then Anchors (1) = Certificate (Root), "DER");

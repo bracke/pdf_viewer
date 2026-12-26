@@ -18,6 +18,8 @@ with "zlib";
 with "cryptolib";
 with "messages";
 with "i18n";
+with "httpclient";
+with "truststores";
 project Pdf_Viewer is
    package Documentation is
       for Excluded_Project_Files use

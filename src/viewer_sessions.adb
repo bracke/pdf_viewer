@@ -10,6 +10,7 @@ with Hostkit.Fs;
 with Pdflib.Cancellation;
 with Pdflib.Contexts;
 with Pdflib.Documents;
+with Viewer_Revocation;
 with Viewer_Sources;
 
 package body Viewer_Sessions is
@@ -216,7 +217,7 @@ package body Viewer_Sessions is
       Reply : Viewer_Text.Reply;
       Describing, Full : Boolean := False;
       Panel : Viewer_Details.Panel;
-      Verifying, Signed_Partial, Attached_Partial : Boolean := False;
+      Verifying, Signed_Partial, Attached_Partial, System_Trust, Online : Boolean := False;
       Signed : Viewer_Signatures.Lists.Vector;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Attached : Viewer_Attachments.Lists.Vector;
@@ -670,7 +671,7 @@ package body Viewer_Sessions is
 
    procedure Verify
      (App : in out Controller; Id : Session_Id; Anchors : Viewer_Signatures.Anchor_Lists.Vector;
-      Result : out Pdflib.Status) is separate;
+      Result : out Pdflib.Status; System_Trust : Boolean := False; Online : Boolean := False) is separate;
 
    procedure Request_Tile
      (App : in out Controller; Id : Session_Id; Request : Tile_Request; Result : out Pdflib.Status;

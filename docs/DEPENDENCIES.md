@@ -25,6 +25,9 @@ plan baseline. This table records the versions actually inspected and built.
 | jpeglib | jpeglib | jpeglib.gpr | 0.1.0-dev | 12ce7f18d1fde1ee1394dff018c80ec7745809cf | Native JPEG, JPEG 2000 and JBIG2 through pdflib |
 | giflib | giflib | giflib.gpr | 0.1.0-dev | 7dd79761a619c719c89c622e2d913cd95ddd8231 | Native GIF through imagelib |
 | zlib | zlib | zlib.gpr | 0.1.0 | c6cee13f1ee50335819f40b6e2936dfaaa3d07c3 | Native Ada compression and decompression |
+| httpclient | httpclient | httpclient.gpr | 1.0.0 | 0d453b63b55467fe3de42269fadbb8e3e6354d1c | HTTP and HTTPS for "Check revocation online" only, 26 December 2026; compiles two small C helpers (fsync, an empty QUIC placeholder) |
+| truststores | truststores | truststores.gpr | 0.1.0-dev | 90ce36a625ce8687685e0bf98ce279ee0f39c697 | The computer's certificate authorities, 26 December 2026 |
+| ssllib | ssllib | ssllib.gpr | 0.1.0-dev | d710181622c34124b637be6a44aa2d39bed3f57d | TLS through httpclient, 26 December 2026 |
 
 ## Alire releases
 

@@ -184,15 +184,17 @@ package Viewer_Sessions is
    procedure Describe
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
       Details : Boolean := False);
-   --  Check the document's digital signatures offline and list its attachments, on a worker.
+   --  Check the document's digital signatures and list its attachments, on a worker.
    --  The results go to Poll's Signed and Attached.
    --  @param App Owning controller.
    --  @param Id Tab.
    --  @param Anchors The certificates the user trusts, in DER.
    --  @param Result Admission status.
+   --  @param System_Trust Trust this computer's certificate authorities as well.
+   --  @param Online Fetch revocation data for trusted signers, which the user asked for.
    procedure Verify
      (App : in out Controller; Id : Session_Id; Anchors : Viewer_Signatures.Anchor_Lists.Vector;
-      Result : out Pdflib.Status);
+      Result : out Pdflib.Status; System_Trust : Boolean := False; Online : Boolean := False);
    --  One tile in a fixed page grid. The view and annotation intent, opaque
    --  white background and sRGB output are invariant across this cache.
    --  @field Page Physical page.

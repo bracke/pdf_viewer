@@ -57,6 +57,31 @@ procedure Execute (Op : Command) is
         (Text ("toggle_dark") & "  " & Text (if Settings.Dark_Pages then "on_state" else "off_state"));
    end Change_Dark;
 
+   --  Every tab's signatures are checked again with or without the computer's authorities.
+   procedure Change_System_Trust is
+   begin
+      Settings.System_Trust := not Settings.System_Trust;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      for S of Shells loop
+         if S.Live then
+            for V of S.Pages.all loop
+               V.Signed_Document := 0;
+            end loop;
+         end if;
+      end loop;
+      Message := To_Unbounded_String
+        (Text ("toggle_system_trust") & "  " & Text (if Settings.System_Trust then "on_state" else "off_state"));
+   end Change_System_Trust;
+
+   --  Check this tab's signatures again, fetching revocation data online.
+   procedure Check_Revocation is
+      Status : Pdflib.Status;
+   begin
+      Verify (App, Tab.Id, Anchors, Status, Settings.System_Trust, Online => True);
+      Message := To_Unbounded_String
+        (Text (if Status = Success then "revocation_checking" else "revocation_busy"));
+   end Check_Revocation;
+
    procedure Move_Match is
    begin
       R.Notice := Null_Unbounded_String;
@@ -307,6 +332,10 @@ procedure Execute (Op : Command) is
             Change_Reload;
          when Toggle_Dark =>
             Change_Dark;
+         when Toggle_System_Trust =>
+            Change_System_Trust;
+         when Check_Online =>
+            Check_Revocation;
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

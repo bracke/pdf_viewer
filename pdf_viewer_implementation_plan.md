@@ -19,7 +19,8 @@ does not lay out or reshape document text. The PDF format, fonts, graphics, text
 semantics belong entirely to pdflib. Reuse shared facilities in their proper owning crates. Adapt
 app-specific source from Books only where appropriate; do not make Books a dependency of PDF Viewer.
 
-The application must work offline. It must not alter, save over or manage document copies, offer editing
+The application must work offline, and contacts the network only through "Check revocation online" (below). It
+must not alter, save over or manage document copies, offer editing
 of document content, or maintain a PDF library/catalogue. A bounded recent list and per-document reading
 state are not a catalogue. There is no folder scanning, network synchronization, telemetry or OCR.
 
@@ -95,6 +96,13 @@ annotated copy (pdflib SPECIFICATION D41 to D46) to a new file beside the source
 fingerprint the marks belong to, keeps its permission bits and renames it over the source; no backup is kept. The
 first save of each document in a session asks for confirmation. The document's private state is then deleted,
 since its marks are in the file, and the document reopens.
+User decision 2026-12-26: signatures can be checked against the certificate authorities this computer trusts
+(Truststores, setting system_trust, on by default), and "Check revocation online" is the one network access. Only
+when the user runs it for a document, a worker fetches the CRLs and OCSP responses pdflib lists for trusted
+signers whose revocation is unknown (pdflib SPECIFICATION D51) through httpclient: at most 16 sources, each URL
+once, 4 MiB each and 8 MiB in all, with 5 s to connect and 10 s per transfer, no redirects, cookies or
+credentials. The data is used for that check only and never stored. Asking tells each authority which
+certificate is being checked.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
