@@ -459,6 +459,38 @@ procedure State_Checks is
       Assert (Delete (Store, Drawn) = Ready, "forget shapes");
    end Check_Shapes;
 
+   --  Changes to the document's own annotations: replace, forget, limits, protected files, save and restore.
+   procedure Check_Annotation_Changes is
+      Changed : Snapshot := Inspect (Original);
+      Back : Snapshot := Changed;
+      Gone : constant Annotation_Change :=
+        (Page => 1, Position => 2, Removed => True, Bounds => ((10.0, 10.0), (50.0, 40.0)), others => <>);
+      Text : Annotation_Change := (Page => 1, Position => 3, Retexted => True, others => <>);
+   begin
+      Text.Body_Text := Ada.Strings.Unbounded.To_Unbounded_String ("new text");
+      Assert (Put_Change (Changed, Gone) and then Put_Change (Changed, Text) and then Change_Index (Changed, 1, 3) = 2
+              and then Change_Index (Changed, 1, 4) = 0, "two changes kept");
+      Text.Body_Text := Ada.Strings.Unbounded.To_Unbounded_String ("newer text");
+      Assert (Put_Change (Changed, Text) and then Natural (Changed.Changes.Length) = 2
+              and then Ada.Strings.Unbounded."=" (Changed.Changes (2).Body_Text, "newer text"), "a change replaced");
+      Assert (not Put_Change (Changed, (Text with delta Body_Text =>
+                                          Ada.Strings.Unbounded.To_Unbounded_String ([1 => Character'Val (16#FF#)])))
+              and then not Put_Change (Changed, (Text with delta Page => Changed.Pages + 1))
+              and then not Put_Change (Changed, (Gone with delta Bounds => ((0.0, 0.0), (2.0E10, 1.0)))),
+              "invalid changes refused");
+      Assert (Save (Store, Changed) = Ready and then Load (Store, Back) = Ready
+              and then Annotation_Changes."=" (Back.Changes, Changed.Changes), "changes restored");
+      Assert (Put_Change (Changed, (Gone with delta Removed => False)) and then Change_Index (Changed, 1, 2) = 0
+              and then Natural (Changed.Changes.Length) = 1, "a change forgotten");
+      declare
+         Locked : Snapshot := Inspect (Original);
+      begin
+         Locked.Encrypted := True;
+         Assert (not Put_Change (Locked, Gone) and then Locked.Changes.Is_Empty, "never for protected files");
+      end;
+      Assert (Delete (Store, Changed) = Ready, "forget changes");
+   end Check_Annotation_Changes;
+
    --  Forty more changes keep only the newest Most_Undo for undoing.
    procedure Check_Bounded (Marked : in out Snapshot) is
    begin
@@ -548,6 +580,7 @@ procedure State_Checks is
          Check_History;
          Check_Find;
          Check_Shapes;
+         Check_Annotation_Changes;
          Check_Field_Values;
          Value.Encrypted := True;
          Assert (Put (Value, M) and then Save (Store, Value) = Ready and then Index (F.Read (Path), "Reader") = 0,

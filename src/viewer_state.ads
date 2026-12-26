@@ -87,6 +87,23 @@ package Viewer_State is
    Most_Fields : constant := 512;
    --  The longest field name or value kept, in bytes.
    Longest_Field : constant := 4096;
+   --  A change, made in copies only, to an annotation that is already in the document.
+   --  @field Page Its physical page.
+   --  @field Position Its place among the page's annotations, as pdflib gives it.
+   --  @field Removed Whether copies leave it out.
+   --  @field Retexted Whether copies give it Body_Text as its text.
+   --  @field Body_Text The new text, UTF-8.
+   --  @field Bounds Where it is on the page, in canonical units.
+   type Annotation_Change is record
+      Page, Position : Positive := 1;
+      Removed, Retexted : Boolean := False;
+      Body_Text : Ada.Strings.Unbounded.Unbounded_String;
+      Bounds : Pdflib.Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
+   end record;
+   --  Annotation changes in the order they were first made.
+   package Annotation_Changes is new Ada.Containers.Vectors (Positive, Annotation_Change);
+   --  The most annotation changes kept for one document.
+   Most_Changes : constant := 512;
    --  Earlier mark lists, oldest first, for undo and redo.
    package Mark_History is new Ada.Containers.Vectors (Positive, Marks.Vector, Marks."=");
    --  The most mark changes that can be undone.
@@ -100,6 +117,7 @@ package Viewer_State is
    --  @field Place Reading position.
    --  @field Entries Local marks.
    --  @field Fields Entered form values; never kept for encrypted sources.
+   --  @field Changes Removed or retexted annotations of the document; never kept for encrypted sources.
    --  @field Revision Latest in-memory edit.
    --  @field Saved Last successful write.
    --  @field Undo Mark lists before recent changes, newest last; held in memory only.
@@ -111,6 +129,7 @@ package Viewer_State is
       Place : Position;
       Entries : Marks.Vector;
       Fields : Field_Values.Vector;
+      Changes : Annotation_Changes.Vector;
       Revision, Saved : Natural := 0;
       Undo, Redo : Mark_History.Vector;
    end record;
@@ -142,6 +161,18 @@ package Viewer_State is
    --  @param Entered The value.
    --  @return Whether committed in memory; False for encrypted sources, invalid UTF-8 or a full list.
    function Put_Field (Value : in out Snapshot; Name, Entered : String) return Boolean;
+   --  The change kept for one annotation.
+   --  @param Value State to read.
+   --  @param Page Its physical page.
+   --  @param Position Its place among the page's annotations.
+   --  @return Its index in Value.Changes, or 0.
+   function Change_Index (Value : Snapshot; Page, Position : Positive) return Natural;
+   --  Keep or replace the change to one annotation.
+   --  @param Value State to edit.
+   --  @param Item The change; one that neither removes nor retexts forgets the annotation's change.
+   --  @return Whether committed in memory; False for encrypted sources, invalid UTF-8, text longer
+   --  than Longest_Field, bounds that are not finite or a full list.
+   function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean;
    --  Remove one mark.
    --  @param Value State to edit.
    --  @param Index Existing mark.

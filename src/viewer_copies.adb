@@ -104,6 +104,19 @@ package body Viewer_Copies is
       return Result;
    end Markups;
 
+   --  The changes to the document's own annotations as pdflib edits.
+   function Edits (Value : Viewer_State.Snapshot) return Copies.Edit_Vectors.Vector is
+      Result : Copies.Edit_Vectors.Vector;
+   begin
+      for C of Value.Changes loop
+         Result.Append
+           (Copies.Annotation_Edit'
+              (Page => C.Page, Position => C.Position, Contents => C.Body_Text,
+               Action => (if C.Removed then Copies.Remove else Copies.Replace_Contents)));
+      end loop;
+      return Result;
+   end Edits;
+
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
@@ -144,9 +157,12 @@ package body Viewer_Copies is
       return Viewer_State.Outcome
    is
       Items : constant Copies.Markup_Vectors.Vector := Markups (Value);
+      Changes : constant Copies.Edit_Vectors.Vector := Edits (Value);
       Check : Local.Outcome;
    begin
-      if not Permitted or else Value.Encrypted or else (Items.Is_Empty and then Fills.Is_Empty) then
+      if not Permitted or else Value.Encrypted
+        or else (Items.Is_Empty and then Fills.Is_Empty and then Changes.Is_Empty)
+      then
          return Local.Refused;
       end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
@@ -170,7 +186,7 @@ package body Viewer_Copies is
                Put (Text);
             end Emit;
          begin
-            Copies.Write (Doc, Items, Fills, Emit'Access, Written);
+            Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
             Ok := Written = Pdflib.Success;
          end Fill;
       begin

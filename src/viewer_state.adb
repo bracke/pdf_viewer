@@ -121,11 +121,59 @@ package body Viewer_State is
       return True;
    end Put_Field;
 
+   function Valid_Change (C : Annotation_Change) return Boolean is
+     ((C.Removed or else C.Retexted) and then Length (C.Body_Text) <= Longest_Field
+      and then Guikit.Utf8.Is_Valid (To_String (C.Body_Text))
+      and then Valid (C.Bounds.Lower_Left) and then Valid (C.Bounds.Upper_Right));
+
+   function Valid_Changes (Value : Snapshot) return Boolean is
+     (Value.Changes.Last_Index <= Most_Changes and then (not Value.Encrypted or else Value.Changes.Is_Empty)
+      and then (for all I in 1 .. Value.Changes.Last_Index =>
+                  Valid_Change (Value.Changes (I)) and then Value.Changes (I).Page <= Value.Pages
+                  and then (for all J in 1 .. I - 1 =>
+                              Value.Changes (J).Page /= Value.Changes (I).Page
+                              or else Value.Changes (J).Position /= Value.Changes (I).Position)));
+
+   function Change_Index (Value : Snapshot; Page, Position : Positive) return Natural is
+   begin
+      for I in 1 .. Value.Changes.Last_Index loop
+         if Value.Changes (I).Page = Page and then Value.Changes (I).Position = Position then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Change_Index;
+
+   function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean is
+      Index : constant Natural := Change_Index (Value, Item.Page, Item.Position);
+   begin
+      if not (Item.Removed or else Item.Retexted) then
+         if Index > 0 then
+            Value.Changes.Delete (Index);
+            Value.Revision := Value.Revision + 1;
+         end if;
+         return True;
+      elsif Value.Encrypted or else not Valid_Change (Item) or else Item.Page > Value.Pages
+        or else (Index = 0 and then Value.Changes.Last_Index >= Most_Changes)
+      then
+         return False;
+      elsif Index = 0 then
+         Value.Changes.Append (Item);
+      elsif Value.Changes (Index) = Item then
+         return True;
+      else
+         Value.Changes.Replace_Element (Index, Item);
+      end if;
+      Value.Revision := Value.Revision + 1;
+      return True;
+   end Put_Change;
+
    function Valid (Value : Snapshot) return Boolean is
       Count : Natural := 0;
    begin
       if not Hex (Value.Digest) or else Value.Pages not in 1 .. 50_000 or else Value.Place.Page > Value.Pages
         or else not Valid (Value.Place.Anchor) or else Value.Entries.Last_Index > 256 or else not Valid_Fields (Value)
+        or else not Valid_Changes (Value)
       then
          return False;
       end if;

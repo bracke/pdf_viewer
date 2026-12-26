@@ -46,6 +46,7 @@ begin
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Forget_Trust => Dialog := Confirm_Action;
       when Trusted_List => Dialog := Trust_List;
+      when Edit_Annotation .. Restore_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;
    end case;
 end Mark_Action;

@@ -95,6 +95,16 @@ page it covers and each note a note annotation, so other PDF readers show
 them. The source is never written. Encrypted and repaired documents, and
 documents that forbid copying text, are refused.
 
+Annotations that are already in the document can be changed in that copy
+too. Choose one in the Details or annotations list (F4), then run "Change
+annotation text", "Remove annotation from copies" or "Restore annotation"
+from the command menu. The list shows "Changed:" or "Removed:" before it,
+and a removed annotation is crossed out in red on the page. The changes are
+kept with the document's marks, so they come back when it is opened again,
+and only the annotated copy carries them: the viewer still shows the
+document as it is. Form fields, pop-ups and annotations the document locks
+cannot be changed.
+
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the
 document is signed, and Details lists each signature at the top: whether

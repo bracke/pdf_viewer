@@ -30,6 +30,10 @@ procedure Draw_Sidebar is
    end User_Rows;
 
    procedure Document_Rows is
+      --  The change kept for a row's annotation, or 0.
+      function Changed (R : Viewer_Details.Row) return Natural is
+        (if Viewer_Details."=" (R.Category, Viewer_Details.Annotation) and then R.Position > 0 and then Has_State
+         then Local.Change_Index (States (Tab.Slot).Data, Tab.Panel.Page, R.Position) else 0);
    begin
       if Tab.Panel.Page /= Tab.Page then
          Label (10, Y, Side - 14, Text ("loading"));
@@ -49,6 +53,11 @@ procedure Draw_Sidebar is
             end if;
             Label (X, Y, Side - X - 4,
                    (if R.Withheld then Text ("withheld") & "  " & To_String (R.Caption)
+                    elsif Changed (R) > 0 and then States (Tab.Slot).Data.Changes (Changed (R)).Removed then
+                      Text ("annotation_removed_row") & "  " & To_String (R.Caption)
+                    elsif Changed (R) > 0 then
+                      Text ("annotation_retexted_row") & "  "
+                      & To_String (States (Tab.Slot).Data.Changes (Changed (R)).Body_Text)
                     elsif Length (R.Caption) > 0 then To_String (R.Caption)
                     else Text (Ada.Characters.Handling.To_Lower (R.Category'Image))));
             Y := Y + 28;

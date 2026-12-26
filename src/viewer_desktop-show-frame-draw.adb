@@ -189,6 +189,22 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             end loop;
          end Add_Handles;
          function Entries return Natural is (if Has_State then States (Tab.Slot).Data.Entries.Last_Index else 0);
+         --  A red cross over an annotation of this page that copies leave out.
+         procedure Add_Removed (C : Local.Annotation_Change) is
+            B : Pdflib.Geometry.Rectangle renames C.Bounds;
+            One, Two : Local.Point_Lists.Vector;
+         begin
+            if C.Removed and then C.Page = Number and then B.Upper_Right.X - B.Lower_Left.X >= 1.0
+              and then B.Upper_Right.Y - B.Lower_Left.Y >= 1.0
+            then
+               One.Append (B.Lower_Left);
+               One.Append (B.Upper_Right);
+               Two.Append (Pdflib.Geometry.Point'(B.Lower_Left.X, B.Upper_Right.Y));
+               Two.Append (Pdflib.Geometry.Point'(B.Upper_Right.X, B.Lower_Left.Y));
+               Add (Local.Line, Local.Stroke_Lists.To_Vector (One, 1), 4, 2);
+               Add (Local.Line, Local.Stroke_Lists.To_Vector (Two, 1), 4, 2);
+            end if;
+         end Add_Removed;
          --  The I-th mark's bars when it is a drawing on this page, with handles while it is adjusted.
          procedure Add_Mark (I : Positive) is
             M : constant Local.Mark := Shown (I);
@@ -207,6 +223,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          for I in 1 .. Entries loop
             Add_Mark (I);
          end loop;
+         if Has_State then
+            for C of States (Tab.Slot).Data.Changes loop
+               Add_Removed (C);
+            end loop;
+         end if;
          if Mine and then not Pen.Adjusting and then Pen.Page = Number and then Pen.Points.Last_Index >= 2 then
             Add (Pen.Tool, Local.Stroke_Lists.To_Vector (Pen.Points, 1), Pen.Color, Viewer_Drawings.Line_Width (Pen));
          end if;

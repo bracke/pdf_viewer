@@ -100,5 +100,28 @@ begin
          D.Set_Member (Root, "fields", Fields);
       end;
    end if;
+   if not Value.Changes.Is_Empty then
+      declare
+         Changes : constant Node := D.New_Array;
+      begin
+         for C of Value.Changes loop
+            declare
+               Obj : constant Node := D.New_Object;
+            begin
+               Number (Obj, "page", C.Page);
+               Number (Obj, "position", C.Position);
+               D.Set_Member (Obj, "removed", D.New_Boolean (C.Removed));
+               D.Set_Member (Obj, "retexted", D.New_Boolean (C.Retexted));
+               Text (Obj, "text", To_String (C.Body_Text));
+               D.Set_Member (Obj, "left", D.New_Float (C.Bounds.Lower_Left.X));
+               D.Set_Member (Obj, "bottom", D.New_Float (C.Bounds.Lower_Left.Y));
+               D.Set_Member (Obj, "right", D.New_Float (C.Bounds.Upper_Right.X));
+               D.Set_Member (Obj, "top", D.New_Float (C.Bounds.Upper_Right.Y));
+               D.Append (Changes, Obj);
+            end;
+         end loop;
+         D.Set_Member (Root, "annotations", Changes);
+      end;
+   end if;
    return Jsonlib.Serializers.To_String (D, Root);
 end Encode;

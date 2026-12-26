@@ -77,6 +77,11 @@ extension, through the export path checks; attachments are never opened, launche
 A further decision adds drawn marks: freehand ink, rectangles, ellipses, text boxes, lines and arrows, each with
 a colour and a line width, kept in the same local state with their strokes in canonical page space and written
 into the annotated copy as /Ink, /Square, /Circle, /FreeText and /Line annotations (pdflib SPECIFICATION D44).
+User decision 2026-12-26: annotations already in a document can be changed in the annotated copy only. From the
+Details or annotations list, one can be given new text, left out, or restored; the changes are kept in the local
+state with the marks, never for encrypted sources, and pdflib writes them in the same appended update (pdflib
+SPECIFICATION D45). Widgets, pop-ups, locked annotations and locked text cannot be changed; the source is never
+written.
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
 signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose

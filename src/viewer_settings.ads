@@ -90,6 +90,9 @@ package Viewer_Settings is
    --  @enum Pen_Width Change the line width of new drawings.
    --  @enum Undo_Mark Undo the last change to the marks.
    --  @enum Redo_Mark Make the last undone change to the marks again.
+   --  @enum Edit_Annotation Give the selected annotation of the document new text in copies.
+   --  @enum Remove_Annotation Leave the selected annotation of the document out of copies.
+   --  @enum Restore_Annotation Keep the selected annotation of the document as it is in copies.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -104,7 +107,7 @@ package Viewer_Settings is
                    Recent_Files, Reload, Toggle_Reload, Toggle_Dark, Present, Measure, Magnify, Read_Aloud,
                    Copy_Region, Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box,
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
-                   Redo_Mark);
+                   Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

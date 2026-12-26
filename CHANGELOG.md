@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Added changing the document's own annotations in the annotated copy: new text, removal and restoring, kept with the marks.
 * Added polygons, drawn corner by corner, and stamps with their own text, saved as polygon and stamp annotations.
 * Ctrl+F in the marks list finds marks by their note, label or quote.
 * Added a highlighter pen: a wide stroke the text shows through, saved as a see-through ink annotation.

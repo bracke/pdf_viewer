@@ -30,8 +30,28 @@ function Enabled (Op : Command) return Boolean is
          when Trusted_List => Persistent,
          when Forget_Trust => Can_Write and then not Anchors.Is_Empty,
          when others => False);
+   --  Changing an annotation of the document needs one chosen that its flags let change.
+   function Annotation_Enabled (Op : Command) return Boolean is
+      T : View renames Tabs (Current);
+      Index : constant Natural := (if Can_Edit then Chosen_Annotation else 0);
+   begin
+      if Index = 0 or else States (T.Slot).Data.Encrypted then
+         return False;
+      end if;
+      declare
+         R : constant Viewer_Details.Row := T.Panel.Entries (Index);
+         Change : constant Natural := Local.Change_Index (States (T.Slot).Data, T.Panel.Page, R.Position);
+         Removed : constant Boolean := Change > 0 and then States (T.Slot).Data.Changes (Change).Removed;
+      begin
+         return (case Op is
+                    when Edit_Annotation => not R.Locked_Text and then not Removed,
+                    when Remove_Annotation => not R.Locked and then not Removed,
+                    when others => Change > 0);
+      end;
+   end Annotation_Enabled;
 begin
    return (case Op is
+      when Edit_Annotation .. Restore_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus => True,
       when Close_Tab | Next_Tab | Previous_Tab => Tabs (Current).Id /= 0,
       when Change_Theme | Change_Language | Shortcuts | Toggle_Reload | Toggle_Dark => True,

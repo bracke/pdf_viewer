@@ -136,8 +136,9 @@ is
    Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
-     (if Dialog = Edit_Note then (if not Pen.Boxing then "note" elsif Pen.Tool = Local.Stamp then "stamp_text"
-                                  else "text_box")
+     (if Dialog = Edit_Note then
+        (if Intent = Edit_Annotation then "annotation_text" elsif not Pen.Boxing then "note"
+         elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
@@ -272,6 +273,10 @@ is
    --  The name of the attachment of the selected Details row.
    function Chosen_Name return String
      with Pre => Chosen_File > 0;
+   --  The panel entry of the selected Details or Annotations row when copies can change its annotation, or 0.
+   function Chosen_Annotation return Natural;
+   --  The annotation change whose text the note dialog edits.
+   Annotating : Local.Annotation_Change;
    --  Whether a command can run now.
    function Enabled (Op : Command) return Boolean is separate;
    Limit : constant Time := Clock + Seconds (30);
@@ -707,6 +712,8 @@ is
    function Position_Of (Tab : View) return Local.Position is
      ((Tab.Page, Inverse (Tab.Mapping, (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0)),
        Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
+   --  Give new text to, remove or restore the selected annotation of the document, in copies only.
+   procedure Annotation_Action (Op : Command) is separate;
    procedure Mark_Action (Op : Command) is separate;
    procedure Handle_Dialog (E : Event) is separate;
    procedure Start_Presentation is
@@ -815,6 +822,18 @@ is
       Caret := Wide.Length (Field);
       Dialog := Export_Path;
    end Save_File;
+
+   function Chosen_Annotation return Natural is
+      T : View renames Tabs (Current);
+      Index : Positive;
+   begin
+      if Panel_Mode not in Details | Annotations or else T.Id = 0 or else T.Row > Row_Count then
+         return 0;
+      end if;
+      Index := Source_Row (T.Row);
+      return (if Viewer_Details."=" (T.Panel.Entries (Index).Category, Viewer_Details.Annotation)
+                and then T.Panel.Entries (Index).Position > 0 then Index else 0);
+   end Chosen_Annotation;
 
    function Chosen_Name return String is
      (To_String (Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Field_Name));

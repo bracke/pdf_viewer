@@ -226,9 +226,13 @@ package body Viewer_Details is
          for I in 1 .. Limit (Notes.Length) loop
             declare
                A : constant Annotations.Annotation_Info := Notes.Element (I);
+               Whole : constant String := UTF.Encode (Wide.To_Wide_Wide_String (A.Contents.Text));
             begin
-               Value.Entries.Append (Row'(Category => Annotation, Caption => Safe (A.Contents.Text),
-                                          Bounds => A.Rect, others => <>));
+               Value.Entries.Append
+                 (Row'(Category => Annotation, Caption => Safe (A.Contents.Text), Bounds => A.Rect,
+                       Position => (if A.Kind in Annotations.Widget | Annotations.Popup then 0 else A.Position),
+                       Locked => A.Flags.Locked, Locked_Text => A.Flags.Locked_Contents,
+                       Full_Text => To_Unbounded_String (if Whole'Length <= 4096 then Whole else ""), others => <>));
             end;
          end loop;
       end if;

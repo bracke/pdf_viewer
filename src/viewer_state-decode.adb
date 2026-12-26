@@ -123,6 +123,37 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       end loop;
    end Read_Fields;
 
+   --  Changes to the document's own annotations; older files have none.
+   procedure Read_Changes is
+      Changes : Node;
+      function Flag (Obj : Node; Key : String) return Boolean is (D.As_Boolean (Member (Obj, Key, Boolean_Value)));
+   begin
+      V.Changes.Clear;
+      if not Is_Present (D.Member (Root, "annotations")) then
+         return;
+      end if;
+      Changes := Member (Root, "annotations", Array_Value);
+      if D.Length (Changes) > Most_Changes then
+         raise Bad;
+      end if;
+      for I in 1 .. D.Length (Changes) loop
+         declare
+            Obj : constant Node := D.Element (Changes, I);
+         begin
+            if D.Kind (Obj) /= Object_Value or else Number (Obj, "page") = 0 or else Number (Obj, "position") = 0
+            then
+               raise Bad;
+            end if;
+            V.Changes.Append
+              (Annotation_Change'
+                 (Page => Number (Obj, "page"), Position => Number (Obj, "position"), Removed => Flag (Obj, "removed"),
+                  Retexted => Flag (Obj, "retexted"), Body_Text => To_Unbounded_String (Text (Obj, "text")),
+                  Bounds => ((Real (D.Member (Obj, "left")), Real (D.Member (Obj, "bottom"))),
+                             (Real (D.Member (Obj, "right")), Real (D.Member (Obj, "top"))))));
+         end;
+      end loop;
+   end Read_Changes;
+
    function Read_Rotation return Viewer_Layout.Rotation is
       Turn : constant Natural := Number (Root, "rotation");
    begin
@@ -160,6 +191,7 @@ begin
       Read_Mark (D.Element (List, I));
    end loop;
    Read_Fields;
+   Read_Changes;
    if not Valid (V) then
       return Damaged;
    end if;

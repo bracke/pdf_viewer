@@ -267,6 +267,20 @@ procedure Handle_Dialog (E : Event) is
          Finish;
       end Queue_Export;
 
+      --  Keep the annotation's new text from the note dialog.
+      procedure Keep_Annotation_Text is
+      begin
+         Annotating.Retexted := True;
+         Annotating.Body_Text := To_Unbounded_String (Input_Value);
+         if Can_Edit and then Local.Put_Change (V, Annotating) then
+            S.Due := Time_First;
+            Message := To_Unbounded_String (Text ("annotation_retexted"));
+            Finish;
+         else
+            Message := To_Unbounded_String (Text ("limit"));
+         end if;
+      end Keep_Annotation_Text;
+
       procedure Accept_Field is
       begin
          if Key = K.Enter and then (Wide.Length (Field) > 0 or else Editing > 0) then
@@ -303,6 +317,20 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Accept_Field;
 
+      --  The note dialog edits an annotation's text when changing one, else a mark or a path.
+      procedure Field_Key is
+      begin
+         if Dialog = Edit_Note and then Intent = Edit_Annotation then
+            if Key = K.Enter then
+               Keep_Annotation_Text;
+            else
+               Edit (Field, E, 4096);
+            end if;
+         else
+            Accept_Field;
+         end if;
+      end Field_Key;
+
       procedure Confirm_Change is
       begin
          if Key = K.Enter and then Can_Edit then
@@ -322,7 +350,7 @@ procedure Handle_Dialog (E : Event) is
    begin
       case Dialog is
          when Mark_List => Manage_Mark;
-         when Edit_Note | Export_Path => Accept_Field;
+         when Edit_Note | Export_Path => Field_Key;
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest

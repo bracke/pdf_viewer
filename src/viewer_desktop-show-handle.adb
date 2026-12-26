@@ -73,7 +73,8 @@ procedure Handle (E : Event) is
          Config.Draw_Polygon => Draw_Polygon, Config.Add_Stamp => Add_Stamp,
          Config.Adjust_Drawings => Adjust_Drawings,
          Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
-         Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark];
+         Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark, Config.Edit_Annotation => Edit_Annotation,
+         Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
