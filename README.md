@@ -153,7 +153,12 @@ edited one; the open document is not changed.
 
 "Leave this page out of new PDFs", or Delete in the thumbnails, leaves the
 current page out of the page list that new PDFs propose, and marks its
-thumbnail "left out"; the same again keeps it.
+thumbnail "left out"; the same again keeps it. "Turn this page in new PDFs"
+turns it a quarter clockwise each time, and its thumbnail shows by how much.
+"Point outline entry at this page" points the chosen outline entry at the
+current page. Pages merged in from another PDF keep its crops when it is open
+in a tab that has been shown, and crops carry over when marks are saved into
+the PDF.
 
 "Save marks into this PDF" writes the marks, filled-in fields and
 annotation changes into the open file itself, as the annotated copy would
@@ -284,8 +289,9 @@ returns to the found marks, and Esc leaves the find. F1 includes recent files, J
 export, and separate commands to clear recent paths, reset marks or delete
 reading state. Deleting reading state does not remove a PDF or export.
 Ctrl+U undoes the last change to the marks (adding, editing, recolouring,
-removing or resetting them, and drawing) and Ctrl+Y makes it again, up to
-32 changes per document while it is open. Ctrl+Z stays the zoom field.
+removing or resetting them, and drawing) or to the document's own
+annotations, and Ctrl+Y makes it again, up to 32 changes per document while
+it is open. Ctrl+Z stays the zoom field.
 
 F1 also has nine drawing tools: Draw freehand, Highlighter pen, Draw a
 rectangle, Draw an ellipse, Add a text box, Draw a line, Draw an arrow,
@@ -306,8 +312,9 @@ In the annotated copy a stamp whose text names a standard PDF stamp, such
 as Approved, Draft or Confidential, carries that name too.
 
 Move or resize drawings is one more tool. With it, drag a drawing to move
-it or one of its corners to resize it from the opposite corner; the held
-drawing shows four corner handles, and Delete removes it. Ctrl+U undoes a
+it, one of its corners to resize it from the opposite corner, or the middle
+of a side to resize it one way from the side across; the held drawing shows
+eight handles, and Delete removes it. Ctrl+U undoes a
 move, resize or removal like any other change.
 
 Drawings are marks like the others, listed in local annotations,

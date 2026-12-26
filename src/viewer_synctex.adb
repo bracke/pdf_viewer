@@ -50,6 +50,22 @@ package body Viewer_SyncTeX is
       return A = B or else Ends (A, B) or else Ends (B, A);
    end Same_File;
 
+   --  How closely Recorded names Wanted: every component for the same path, else the number of components of
+   --  the shorter when it ends the longer, else 0.
+   function Score (Recorded, Wanted : String) return Natural is
+      A : constant String := Normal (Recorded);
+      B : constant String := Normal (Wanted);
+      function Parts (Path : String) return Natural is
+        (1 + Ada.Strings.Fixed.Count (Path, "/") + Ada.Strings.Fixed.Count (Path, "\"));
+   begin
+      if A = B then
+         return Natural'Last;
+      elsif not Same_File (A, B) then
+         return 0;
+      end if;
+      return Natural'Min (Parts (A), Parts (B));
+   end Score;
+
    procedure Parse (Text : String; Item : out Index; Valid : out Boolean) is
       Unit, Magnification : Long_Float := 1.0;
       X_Offset, Y_Offset : Long_Float := 0.0;
@@ -289,15 +305,21 @@ package body Viewer_SyncTeX is
    end Inverse;
 
    function Forward (Item : Index; File : String; Line : Positive) return Location is
-      Best : Natural := 0;
+      Best, Chosen, Closest : Natural := 0;
    begin
+      --  The input that names File most closely; of equals, the one read first.
+      for T in 1 .. Item.Inputs.Last_Index loop
+         if Score (To_String (Item.Inputs (T)), File) > Closest then
+            Closest := Score (To_String (Item.Inputs (T)), File);
+            Chosen := T;
+         end if;
+      end loop;
       for I in 1 .. Item.Records.Last_Index loop
          declare
             R : Node renames Item.Records (I);
          begin
-            if R.Line >= Line and then R.Tag <= Item.Inputs.Last_Index
+            if Chosen > 0 and then R.Line >= Line and then R.Tag = Chosen
               and then (Best = 0 or else R.Line < Item.Records (Best).Line)
-              and then Same_File (To_String (Item.Inputs (R.Tag)), File)
             then
                Best := I;
                exit when R.Line = Line;

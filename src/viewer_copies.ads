@@ -1,3 +1,4 @@
+with Ada.Containers.Indefinite_Ordered_Sets;
 with Pdflib.Annotation_Copies;
 with Pdflib.Contexts;
 with Pdflib.Documents;
@@ -10,6 +11,12 @@ with Viewer_State;
 --  one appended update, and the copy goes to a user-selected path through the
 --  same checks as other exports.
 package Viewer_Copies is
+   --  Stamp texts, UTF-8.
+   package Text_Sets is new Ada.Containers.Indefinite_Ordered_Sets (String);
+   --  Name stamps whose text is one of Texts, such as each language's default stamp text, as the standard
+   --  Approved stamp in copies. Set once the catalog is loaded; copies made in the background read it.
+   --  @param Texts The texts.
+   procedure Name_Approved (Texts : Text_Sets.Set);
    --  The marks as annotations: one highlight for each page a highlight covers and
    --  one note for each note. Bookmarks have no annotation.
    --  @param Value Local state.

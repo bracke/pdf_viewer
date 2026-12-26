@@ -99,6 +99,7 @@ package Viewer_Page_Copies is
    --  @param Pages The chosen pages of Source, used when Other is empty.
    --  @param List The page list of a merge, read with Merging; used when Other is not empty.
    --  @param Crops The crop boxes of pages of Source, by page; each applies where its page is chosen.
+   --  @param Other_Crops The same for pages of Other.
    --  @param Outline The edited outline that replaces the documents' when Edited.
    --  @param Edited Whether the outline was edited.
    --  @param Replace Whether an existing file may be replaced.
@@ -109,6 +110,8 @@ package Viewer_Page_Copies is
       Pages : Pdflib.Page_Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
       Crops : Pdflib.Page_Copies.Choice_Vectors.Vector := Pdflib.Page_Copies.Choice_Vectors.Empty_Vector;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector := Viewer_Outline_Edits.Item_Vectors.Empty_Vector;
-      Edited : Boolean := False) return Viewer_State.Outcome;
+      Edited : Boolean := False;
+      Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector := Pdflib.Page_Copies.Choice_Vectors.Empty_Vector)
+      return Viewer_State.Outcome;
 
 end Viewer_Page_Copies;

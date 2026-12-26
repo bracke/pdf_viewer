@@ -172,15 +172,19 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          function Shown (I : Positive) return Local.Mark is
            (if Mine and then Pen.Adjusting and then Pen.Chosen = I and then Pen.Page = Number then Pen.Moved
             else States (Tab.Slot).Data.Entries (I));
-         --  Small squares at the corners of the drawing being adjusted.
+         --  Small squares at the corners and the middles of the sides of the drawing being adjusted.
          procedure Add_Handles (M : Local.Mark) is
-            type Corners is array (1 .. 4) of Pdflib.Geometry.Point;
+            type Corners is array (1 .. 8) of Pdflib.Geometry.Point;
             Box : constant Pdflib.Geometry.Rectangle := Viewer_Drawings.Extent (M);
             --  Half a handle's side, in canonical units.
             Half : constant Long_Float := 4.0 / Long_Float'Max (0.01, Per_Point);
+            Middle : constant Pdflib.Geometry.Point :=
+              ((Box.Lower_Left.X + Box.Upper_Right.X) / 2.0, (Box.Lower_Left.Y + Box.Upper_Right.Y) / 2.0);
          begin
             for C of Corners'[Box.Lower_Left, (Box.Upper_Right.X, Box.Lower_Left.Y), Box.Upper_Right,
-                              (Box.Lower_Left.X, Box.Upper_Right.Y)]
+                              (Box.Lower_Left.X, Box.Upper_Right.Y), (Box.Lower_Left.X, Middle.Y),
+                              (Middle.X, Box.Lower_Left.Y), (Box.Upper_Right.X, Middle.Y),
+                              (Middle.X, Box.Upper_Right.Y)]
             loop
                if Boxes.Last_Index < Colors'Last then
                   Boxes.Append (VT.Region'(Number, Viewer_Measure.Bar (P, (C.X - Half, C.Y), (C.X + Half, C.Y), 4.0)));
@@ -316,10 +320,19 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end if;
       end Request_Missing;
 
-      --  Remember the page for a sharp magnifier lens, when its zoom can be doubled.
+      --  Whether tiles at twice the pixels of a page at zoom Factor can be asked for.
+      function Lens_Possible (Factor : Long_Float) return Boolean is
+         Zoom_To, Density : Long_Float;
+         Possible : Boolean;
+      begin
+         Viewer_Magnifier.Doubled (Factor, Scale, Zoom'Last, Viewer_Layout.Density'Last, Zoom_To, Density, Possible);
+         return Possible;
+      end Lens_Possible;
+
+      --  Remember the page for a sharp magnifier lens, when its zoom or pixel density can be doubled.
       procedure Note_Lens_Page is
       begin
-         if Win.Track and then Lens_Count < Lens_Pages'Length and then 2.0 * Tab.Factor <= Zoom'Last then
+         if Win.Track and then Lens_Count < Lens_Pages'Length and then Lens_Possible (Tab.Factor) then
             Lens_Count := Lens_Count + 1;
             Lens_Pages (Lens_Count) := (Info.Version, Number, (Integer (Left), Integer (Upper), P.Width, P.Height),
                                         Tab.Factor, Tab.Turn);
@@ -837,16 +850,24 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       Waiting := Saved_Wait;
    end Other_Pane;
 
+   --  A tile at twice the page's pixels: twice its zoom, or past the zoom's limit twice the pixel density, which
+   --  renders the same pixels.
    procedure Lens_Tile (Item : Lens_Page; Column, Row : Natural; X, Y : Integer; Inner : Image_Rectangle) is
-      Request : constant Tile_Request :=
-        (Page => Item.Page, Column => Column, Row => Row, Factor => 2.0 * Item.Factor, Scale => Scale,
-         Turn => Item.Turn, others => <>);
+      Zoom_To, Density : Long_Float;
+      Possible : Boolean;
       Code : Pdflib.Status;
    begin
-      Viewer_Images.Emit (Pictures, Item.Version, Request, X, Y, Inner, Images, Code);
-      if Code = Invalid_State then
-         Request_Tile (App, Item.Version.Id, Request, Code, Background => True);
-      end if;
+      Viewer_Magnifier.Doubled (Item.Factor, Scale, Zoom'Last, Viewer_Layout.Density'Last, Zoom_To, Density, Possible);
+      declare
+         Request : constant Tile_Request :=
+           (Page => Item.Page, Column => Column, Row => Row, Factor => Zoom_To, Scale => Density, Turn => Item.Turn,
+            others => <>);
+      begin
+         Viewer_Images.Emit (Pictures, Item.Version, Request, X, Y, Inner, Images, Code);
+         if Code = Invalid_State then
+            Request_Tile (App, Item.Version.Id, Request, Code, Background => True);
+         end if;
+      end;
    end Lens_Tile;
 
    --  The lens: the frame's page images stretched at once, covered by up to four tiles rendered at

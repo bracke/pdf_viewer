@@ -6,6 +6,27 @@ with Hostkit.Metadata;
 with Viewer_Highlights;
 
 package body Viewer_Copies is
+   --  The texts named Approved, shared with the threads that make copies.
+   protected Approved is
+      procedure Set (Texts : Text_Sets.Set);
+      function Contains (Text : String) return Boolean;
+   private
+      Known : Text_Sets.Set;
+   end Approved;
+
+   protected body Approved is
+      procedure Set (Texts : Text_Sets.Set) is
+      begin
+         Known := Texts;
+      end Set;
+
+      function Contains (Text : String) return Boolean is (Known.Contains (Text));
+   end Approved;
+
+   procedure Name_Approved (Texts : Text_Sets.Set) is
+   begin
+      Approved.Set (Texts);
+   end Name_Approved;
 
    package Copies renames Pdflib.Annotation_Copies;
    package Local renames Viewer_State;
@@ -51,6 +72,9 @@ package body Viewer_Copies is
                        when Local.Line | Local.Arrow => Copies.Line, when Local.Polygon => Copies.Polygon,
                        when Local.Stamp => Copies.Stamp);
       Item.Line_Width := Long_Float (M.Width);
+      if M.Kind = Local.Stamp and then Approved.Contains (To_String (M.Body_Text)) then
+         Item.Stamp_Name := To_Unbounded_String ("Approved");
+      end if;
       Item.Marker := M.Kind = Local.Highlighter;
       Item.Font_Size := Text_Size;
       if M.Kind in Local.Freehand_Kind | Local.Polygon then

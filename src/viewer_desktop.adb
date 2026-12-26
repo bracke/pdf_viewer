@@ -202,7 +202,7 @@ package body Viewer_Desktop is
       Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
       Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
       Recolour_Annotation, Save_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry,
-      Remove_Outline_Entry, Leave_Out_Page,
+      Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
       Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,

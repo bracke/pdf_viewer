@@ -444,10 +444,13 @@ procedure Desktop_Checks is
       Dir : constant String := Ada.Directories.Full_Name (".") & "/synctex-" & F.Random_ID;
       Records : constant String :=
         "SyncTeX Version:1" & LF & "Input:1:/work/./main.tex" & LF & "Input:2:/work/chapter.tex" & LF
+        & "Input:3:/work/appendix/chapter.tex" & LF
         & "Output:pdf" & LF & "Magnification:1000" & LF & "Unit:1" & LF & "X Offset:0" & LF & "Y Offset:0" & LF
         & "Content:" & LF & "!100" & LF & "{1" & LF & "[1,5:4736286,4736286:30000000,2000000,0" & LF
         & "h1,6:4736286,6000000:20000000,655360,0" & LF & "]" & LF & "}1" & LF & "{3" & LF
         & "h2,30:4736286,20000000:20000000,655360,0" & LF & "x2,31,4:5000000,30000000" & LF & "}3" & LF
+        & "{4" & LF & "h3,29:4736286,5000000:20000000,655360,0" & LF
+        & "h3,30:4736286,10000000:20000000,655360,0" & LF & "}4" & LF
         & "Postamble:" & LF;
       Item : S.Index;
       Valid : Boolean;
@@ -509,7 +512,10 @@ procedure Desktop_Checks is
       Place := S.Forward (Item, "chapter.tex", 30);
       Assert (Place.Page = 3 and then abs (Place.Y - 304.03) < 0.1, "forward to a line" & Place.Y'Image);
       Assert (S.Forward (Item, "/work/main.tex", 6).Page = 1, "recorded ./ components");
-      Assert (S.Forward (Item, "chapter.tex", 29).Page = 3, "nearest later line");
+      Assert (S.Forward (Item, "chapter.tex", 29).Page = 3, "nearest later line, in the input read first");
+      Assert (S.Forward (Item, "appendix/chapter.tex", 30).Page = 4
+              and then S.Forward (Item, "/work/appendix/chapter.tex", 30).Page = 4,
+              "the input that names the file most closely");
       Assert (S.Forward (Item, "other.tex", 1).Page = 0 and then S.Forward (Item, "chapter.tex", 32).Page = 0,
               "no records");
       S.Split_Target ("30:chapter.tex", Target, Number);
@@ -770,15 +776,21 @@ procedure Desktop_Checks is
 
    --  F2 adds a framed lens over the page at the pointer, which sharpens as tiles at twice the zoom
    --  arrive, and removes it again.
-   procedure Magnifier_Check is
+   procedure Magnifier_Check (Zoomed : Boolean := False) is
       Inputs : Viewer_Chooser.Paths.Vector;
-      Index, Plain, Waited : Natural := 0;
+      Index, Plain, Waited, Steps : Natural := 0;
       Done : Boolean := False;
       procedure Inspect_Lens
         (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
       is
          pragma Unreferenced (Active, Page, Ink);
       begin
+         --  Past 400%, where the zoom cannot double: twenty steps in reach the 800% limit.
+         if Zoomed and then Steps < 20 then
+            Steps := Steps + 1;
+            Send.Key := K.Equal;
+            return;
+         end if;
          Index := Index + 1;
          case Index is
             when 1 => Send := (Pointer => Viewer_Desktop.Move, X => 600, Y => 300, others => <>);
@@ -810,7 +822,7 @@ procedure Desktop_Checks is
    begin
       Inputs.Append (Root & "tests/fixtures/mixed.pdf");
       Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Lens'Access) and then Done,
-              "magnifier" & Index'Image & Waited'Image);
+              "magnifier" & Zoomed'Image & Index'Image & Waited'Image);
    end Magnifier_Check;
 
    --  A presentation steps single fitted pages, turns them by itself and
@@ -936,6 +948,7 @@ begin
    Facing_Check;
    Presentation_Check;
    Magnifier_Check;
+   Magnifier_Check (Zoomed => True);
    SyncTeX_Check;
    Speech_Check;
    Snapshot_Check;

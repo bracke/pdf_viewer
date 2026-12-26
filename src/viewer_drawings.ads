@@ -15,7 +15,12 @@ package Viewer_Drawings is
    --  @enum Lower_Right The lower right corner.
    --  @enum Upper_Right The upper right corner.
    --  @enum Upper_Left The upper left corner.
-   type Grip is (None, Inside, Lower_Left, Lower_Right, Upper_Right, Upper_Left);
+   --  @enum Left_Side The left side of its extent: dragging resizes it across, from the right side.
+   --  @enum Bottom_Side The bottom side: dragging resizes it up and down, from the top side.
+   --  @enum Right_Side The right side.
+   --  @enum Top_Side The top side.
+   type Grip is (None, Inside, Lower_Left, Lower_Right, Upper_Right, Upper_Left, Left_Side, Bottom_Side,
+                 Right_Side, Top_Side);
    --  The corners that resize, in the order of Grip.
    subtype Corner is Grip range Lower_Left .. Upper_Left;
    --  The drawing tool and the stroke or shape being drawn.
@@ -72,7 +77,10 @@ package Viewer_Drawings is
    --  @return The smallest rectangle around its points.
    function Extent (Item : Viewer_State.Mark) return Pdflib.Geometry.Rectangle
      with Pre => not Item.Strokes.Is_Empty and then not Item.Strokes (1).Is_Empty;
-   --  Where a point holds a drawing: a corner within Reach, else inside its extent widened by Reach.
+   --  The sides that resize one way.
+   subtype Side is Grip range Left_Side .. Top_Side;
+   --  Where a point holds a drawing: a corner within Reach, else a side within Reach, else inside its extent
+   --  widened by Reach.
    --  @param Item A drawing.
    --  @param At_Point A point in canonical page space.
    --  @param Reach How far from the drawing still holds it, in canonical units.

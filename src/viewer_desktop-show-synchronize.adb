@@ -205,6 +205,9 @@ procedure Synchronize is
                T.Restored := True;
                if T.Crops.Is_Empty then
                   T.Crops := Viewer_Page_Copies.Pages_Of (S.Data.Crops);
+               elsif S.Data.Crops.Is_Empty and then Local.Put_Crops (S.Data, Viewer_Page_Copies.Runs (T.Crops)) then
+                  --  A tab reopened on a new state, such as after saving into the PDF, keeps its crops there.
+                  S.Due := Time_First;
                end if;
                for F of S.Data.Fields loop
                   if not T.Fills.Contains (F.Name) then

@@ -8,6 +8,12 @@
   proposes a new order. New PDFs keep page labels, outline entries and named destinations.
 * Pages can be cropped, and outline entries added, renamed and removed, for new PDFs of pages.
 * Pages can be left out of new PDFs from the thumbnails, and crops are kept with the document's state.
+* Pages can be turned for new PDFs from a command, shown on their thumbnails, and outline entries pointed at
+  the current page. Merged pages keep the other PDF's crops, and crops survive saving marks into the PDF.
+* Undo and redo cover changes to the document's own annotations. Drawings resize from their sides as well as
+  their corners. The magnifier stays sharp above 400% zoom by doubling the pixel density instead.
+* Translated default stamps are saved as PDF's standard Approved stamp (pdflib D50).
+* SyncTeX forward search uses the input file that names the wanted file most closely.
 * The document's own annotations can be moved, resized and given the pen colour in the annotated copy.
 * Tabs can be reordered by dragging them along the tab bar, or with Ctrl+Shift+Page Up and Page Down.
 * Started without files, the viewer reopens the windows and tabs open when it last quit.

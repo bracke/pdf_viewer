@@ -456,7 +456,19 @@ procedure State_Checks is
       begin
          Assert (Items (1).Kind = Copies.Polygon and then Items (1).Strokes (1).Last_Index = 3
                  and then Items (2).Kind = Copies.Stamp
-                 and then To_String (Items (2).Contents) = "Draft", "converted to a polygon and a stamp");
+                 and then To_String (Items (2).Contents) = "Draft" and then Length (Items (2).Stamp_Name) = 0,
+                 "converted to a polygon and a stamp");
+      end;
+      declare
+         Approved : Viewer_Copies.Text_Sets.Set;
+      begin
+         Approved.Include ("GODKENDT");
+         Viewer_Copies.Name_Approved (Approved);
+         Seal.Body_Text := To_Unbounded_String ("GODKENDT");
+         Assert (Put (Drawn, Seal), "a translated default stamp kept");
+         Assert (To_String (Viewer_Copies.Markups (Drawn) (3).Stamp_Name) = "Approved",
+                 "a translated default stamp is the Approved stamp");
+         Viewer_Copies.Name_Approved (Viewer_Copies.Text_Sets.Empty_Set);
       end;
       Assert (Delete (Store, Drawn) = Ready, "forget shapes");
    end Check_Shapes;
@@ -486,6 +498,16 @@ procedure State_Checks is
       Assert (Delete (Store, Cropped) = Ready, "forget crops");
    end Check_Crops;
 
+   --  The text change and then the change before it undone, and both redone.
+   procedure Check_Change_Undo (Changed : in out Snapshot) is
+   begin
+      Assert (Undo (Changed) and then Ada.Strings.Unbounded."=" (Changed.Changes (2).Body_Text, "new text")
+              and then Undo (Changed) and then Change_Index (Changed, 1, 3) = 0
+              and then Redo (Changed) and then Redo (Changed)
+              and then Ada.Strings.Unbounded."=" (Changed.Changes (2).Body_Text, "newer text"),
+              "annotation changes undone and redone");
+   end Check_Change_Undo;
+
    --  Changes to the document's own annotations: replace, forget, limits, protected files, save and restore.
    procedure Check_Annotation_Changes is
       Changed : Snapshot := Inspect (Original);
@@ -500,6 +522,7 @@ procedure State_Checks is
       Text.Body_Text := Ada.Strings.Unbounded.To_Unbounded_String ("newer text");
       Assert (Put_Change (Changed, Text) and then Natural (Changed.Changes.Length) = 2
               and then Ada.Strings.Unbounded."=" (Changed.Changes (2).Body_Text, "newer text"), "a change replaced");
+      Check_Change_Undo (Changed);
       Assert (not Put_Change (Changed, (Text with delta Body_Text =>
                                           Ada.Strings.Unbounded.To_Unbounded_String ([1 => Character'Val (16#FF#)])))
               and then not Put_Change (Changed, (Text with delta Page => Changed.Pages + 1))

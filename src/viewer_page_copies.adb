@@ -252,12 +252,14 @@ package body Viewer_Page_Copies is
               else Check);
    end Target;
 
-   --  Gives each page of the open document in Pages the crop box Crops has for it.
-   procedure Apply_Crops (Pages : in out Copies.Choice_Vectors.Vector; Crops : Copies.Choice_Vectors.Vector) is
+   --  Gives each page of source Source in Pages the crop box Crops has for it.
+   procedure Apply_Crops
+     (Pages : in out Copies.Choice_Vectors.Vector; Crops : Copies.Choice_Vectors.Vector; Source : Copies.Source_Number)
+   is
    begin
       for C of Pages loop
          for K of Crops loop
-            if C.Source = 1 and then K.Page = C.Page then
+            if C.Source = Source and then K.Page = C.Page then
                C.Cropped := True;
                C.Crop := K.Crop;
             end if;
@@ -270,7 +272,9 @@ package body Viewer_Page_Copies is
       Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
       Crops : Copies.Choice_Vectors.Vector := Copies.Choice_Vectors.Empty_Vector;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector := Viewer_Outline_Edits.Item_Vectors.Empty_Vector;
-      Edited : Boolean := False) return Viewer_State.Outcome
+      Edited : Boolean := False;
+      Other_Crops : Copies.Choice_Vectors.Vector := Copies.Choice_Vectors.Empty_Vector)
+      return Viewer_State.Outcome
    is
       Check : Local.Outcome;
    begin
@@ -347,7 +351,8 @@ package body Viewer_Page_Copies is
                Choose_Listed;
             end if;
          end if;
-         Apply_Crops (Chosen, Crops);
+         Apply_Crops (Chosen, Crops, 1);
+         Apply_Crops (Chosen, Other_Crops, 2);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then

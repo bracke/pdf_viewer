@@ -176,6 +176,17 @@ procedure Layout_Checks is
       Pixel : Guikit.Shared_Bytes.Byte_Vectors.Vector;
    begin
       Assert (Viewer_Magnifier.Lens (90, 300, 200, Area).Width = 0, "no lens outside the area");
+      declare
+         Zoom_To, Density : Long_Float;
+         Possible : Boolean;
+      begin
+         Viewer_Magnifier.Doubled (2.0, 1.5, 8.0, 16.0, Zoom_To, Density, Possible);
+         Assert (Possible and then Zoom_To = 4.0 and then Density = 1.5, "a lens at twice the zoom");
+         Viewer_Magnifier.Doubled (8.0, 1.5, 8.0, 16.0, Zoom_To, Density, Possible);
+         Assert (Possible and then Zoom_To = 8.0 and then Density = 3.0, "past the zoom limit, twice the density");
+         Viewer_Magnifier.Doubled (8.0, 16.0, 8.0, 16.0, Zoom_To, Density, Possible);
+         Assert (not Possible, "neither can double");
+      end;
       Assert (Viewer_Magnifier.Lens (120, 300, 200, Area) = (100, 200, 120, 200), "lens kept inside the area");
       for I in 1 .. 4 loop
          Pixel.Append (255);
@@ -453,6 +464,19 @@ procedure Layout_Checks is
       Assert (not Ready, "two corners are no polygon");
    end Check_Polygon;
 
+   --  A side resizes one way only, from the side across.
+   procedure Check_Sides (Box : Viewer_State.Mark) is
+      use Viewer_Drawings;
+      Moved : Viewer_State.Mark;
+   begin
+      Moved := Adjusted (Box, Right_Side, (40.0, 20.0), (60.0, 99.0));
+      Assert (Moved.Strokes (1) (1) = (10.0, 10.0) and then Moved.Strokes (1) (2) = (60.0, 30.0),
+              "resized across from the other side only");
+      Moved := Adjusted (Box, Bottom_Side, (25.0, 10.0), (0.0, 0.0));
+      Assert (Moved.Strokes (1) (1) = (10.0, 0.0) and then Moved.Strokes (1) (2) = (40.0, 30.0),
+              "resized down from the top side only");
+   end Check_Sides;
+
    --  A drawing is held by a corner or inside, moves and resizes, and text box text wraps.
    procedure Check_Adjusting is
       use Viewer_Drawings;
@@ -468,8 +492,10 @@ procedure Layout_Checks is
       Box.Strokes.Append (Corners);
       Ink.Strokes.Append (Viewer_State.Point_Lists.To_Vector ((15.0, 15.0), 1));
       Assert (Grip_At (Box, (40.5, 30.5), 2.0) = Upper_Right and then Grip_At (Box, (25.0, 20.0), 2.0) = Inside
-              and then Grip_At (Box, (25.0, 31.5), 2.0) = Inside and then Grip_At (Box, (50.0, 50.0), 2.0) = None,
-              "corners, inside and outside");
+              and then Grip_At (Box, (25.0, 31.5), 2.0) = Top_Side and then Grip_At (Box, (9.0, 20.0), 2.0) = Left_Side
+              and then Grip_At (Box, (25.0, 33.5), 2.0) = None and then Grip_At (Box, (50.0, 50.0), 2.0) = None,
+              "corners, sides, inside and outside");
+      Check_Sides (Box);
       Moved := Adjusted (Box, Inside, (25.0, 20.0), (35.0, 25.0));
       Assert (Moved.Strokes (1) (2) = (50.0, 35.0) and then Moved.Anchor = (20.0, 15.0), "moved");
       Moved := Adjusted (Box, Upper_Right, (40.0, 30.0), (70.0, 50.0));

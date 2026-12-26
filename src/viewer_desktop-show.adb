@@ -83,7 +83,7 @@ is
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
       Other, List : Unbounded_String;
       --  The tab's crop boxes and edited outline for a new PDF of pages.
-      Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      Crops, Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
@@ -142,6 +142,8 @@ is
    Published_Tab : Session_Id := 0;
    Attached, Bridge_Failed, RTL : Boolean := False;
    Edit_Keys : Viewer_Settings.Shortcuts;
+   --  Every language's default stamp text, named Approved in copies; then the locale Code again.
+   procedure Name_Stamps (Code : String) is separate;
    procedure Language is
       Code : constant String :=
         (case Settings.Locale is
@@ -159,7 +161,7 @@ is
    begin
       RTL := Locale'Length >= 2 and then Locale (Locale'First .. Locale'First + 1) in "ar" | "he" | "fa" | "ur";
       if Set_Locale /= null then
-         Set_Locale (Code);
+         Name_Stamps (Code);
       end if;
    end Language;
    Persistent : constant Boolean := State_Directory /= "" or else (not Headless and then not Smoke);
@@ -764,6 +766,8 @@ is
        Tab.Factor, Tab.Turn, Mode'Pos (Tab.Layout), Fit_Mode'Pos (Tab.Sizing)));
    --  Give new text to, remove or restore the selected annotation of the document, in copies only.
    procedure Annotation_Action (Op : Command) is separate;
+   --  The crops of a tab, in any window, showing the PDF at Path, or none.
+   function Crops_Of (Path : String) return Pdflib.Page_Copies.Choice_Vectors.Vector is separate;
    --  The current tab's crops in its document's private state, where it has one.
    procedure Keep_Crops is separate;
    --  Crop mode, forgetting the crops, and adding, renaming and removing outline entries.

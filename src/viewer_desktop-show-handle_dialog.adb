@@ -303,6 +303,7 @@ procedure Handle_Dialog (E : Event) is
                            Choices => (if Intent = Arrange_Pages then Pending_Pages
                                        else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
+                           Other_Crops => Crops_Of (To_String (Pending_Other)),
                            Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, others => <>);
          Queued := True;
          Finish;

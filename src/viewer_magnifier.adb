@@ -11,6 +11,19 @@ package body Viewer_Magnifier is
       return (if R <= L or else D <= T then (others => <>) else (L, T, R - L, D - T));
    end Meet;
 
+   procedure Doubled (Factor, Scale, Zoom_Limit, Density_Limit : Long_Float; Zoom, Density : out Long_Float;
+                      Possible : out Boolean) is
+   begin
+      Zoom := Factor;
+      Density := Scale;
+      if 2.0 * Factor <= Zoom_Limit then
+         Zoom := 2.0 * Factor;
+      else
+         Density := 2.0 * Scale;
+      end if;
+      Possible := Zoom <= Zoom_Limit and then Density <= Density_Limit;
+   end Doubled;
+
    function Lens (X, Y : Integer; Size : Positive; Area : Image_Rectangle) return Image_Rectangle is
      (if X not in Area.X .. Area.X + Area.Width - 1 or else Y not in Area.Y .. Area.Y + Area.Height - 1
       then (others => <>)

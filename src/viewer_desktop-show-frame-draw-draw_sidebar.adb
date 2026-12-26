@@ -65,6 +65,23 @@ procedure Draw_Sidebar is
       end loop;
    end Document_Rows;
 
+   --  How far the page at thumbnail position Place turns in new PDFs, in degrees.
+   function Turn_Of (Place : Positive) return Natural is
+     (if Arranged (Tab, Info.Pages) and then Place <= Tab.Order.Last_Index
+      then 90 * Natural (Tab.Order (Place).Turn) else 0);
+
+   --  Page I's number under its thumbnail at position Place, and whether new PDFs leave it out or turn it.
+   procedure Page_Label (I, Place : Positive) is
+   begin
+      if Tab.Left_Out.Contains (I) or else Turn_Of (Place) /= 0 then
+         Label (8, Y + 96, Side - 12,
+                I'Image & (if Tab.Left_Out.Contains (I) then " " & Text ("left_out") else "")
+                & (if Turn_Of (Place) /= 0 then " " & Text ("turned") & Turn_Of (Place)'Image else ""));
+      else
+         Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
+      end if;
+   end Page_Label;
+
    procedure Preview_Rows is
       Start : constant Positive := Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2);
    begin
@@ -89,11 +106,7 @@ procedure Draw_Sidebar is
                Preview (App, Tab.Id, I, 96, Status, Background => True);
                Label (8, Y, Side - 12, Text (if Status = Success then "loading" else "limit"));
             end if;
-            if Tab.Left_Out.Contains (I) then
-               Label (8, Y + 96, Side - 12, I'Image & " " & Text ("left_out"));
-            else
-               Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
-            end if;
+            Page_Label (I, Place);
             Y := Y + 122;
          end;
       end loop;

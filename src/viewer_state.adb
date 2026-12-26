@@ -168,11 +168,14 @@ package body Viewer_State is
       return 0;
    end Change_Index;
 
+   procedure Remember (Value : in out Snapshot; Before : Marks.Vector);
+
    function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean is
       Index : constant Natural := Change_Index (Value, Item.Page, Item.Position);
    begin
       if not (Item.Removed or else Item.Retexted or else Item.Moved or else Item.Recoloured) then
          if Index > 0 then
+            Remember (Value, Value.Entries);
             Value.Changes.Delete (Index);
             Value.Revision := Value.Revision + 1;
          end if;
@@ -181,10 +184,12 @@ package body Viewer_State is
         or else (Index = 0 and then Value.Changes.Last_Index >= Most_Changes)
       then
          return False;
-      elsif Index = 0 then
-         Value.Changes.Append (Item);
-      elsif Value.Changes (Index) = Item then
+      elsif Index > 0 and then Value.Changes (Index) = Item then
          return True;
+      end if;
+      Remember (Value, Value.Entries);
+      if Index = 0 then
+         Value.Changes.Append (Item);
       else
          Value.Changes.Replace_Element (Index, Item);
       end if;
@@ -227,7 +232,7 @@ package body Viewer_State is
       if Value.Undo.Last_Index = Most_Undo then
          Value.Undo.Delete_First;
       end if;
-      Value.Undo.Append (Before);
+      Value.Undo.Append (History_Step'(Before, Value.Changes));
       Value.Redo.Clear;
    end Remember;
 
@@ -288,8 +293,9 @@ package body Viewer_State is
       if From.Is_Empty then
          return False;
       end if;
-      To.Append (Value.Entries);
-      Value.Entries := From.Last_Element;
+      To.Append (History_Step'(Value.Entries, Value.Changes));
+      Value.Entries := From.Last_Element.Entries;
+      Value.Changes := From.Last_Element.Changes;
       From.Delete_Last;
       Value.Revision := Value.Revision + 1;
       return True;

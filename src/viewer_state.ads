@@ -124,8 +124,15 @@ package Viewer_State is
    package Page_Crops is new Ada.Containers.Vectors (Positive, Page_Crop);
    --  The most crop runs kept for one document.
    Most_Crops : constant := 2_000;
-   --  Earlier mark lists, oldest first, for undo and redo.
-   package Mark_History is new Ada.Containers.Vectors (Positive, Marks.Vector, Marks."=");
+   --  The marks and annotation changes as they were before a change.
+   --  @field Entries The marks.
+   --  @field Changes The changes to the document's own annotations.
+   type History_Step is record
+      Entries : Marks.Vector;
+      Changes : Annotation_Changes.Vector;
+   end record;
+   --  Earlier steps, oldest first, for undo and redo.
+   package Mark_History is new Ada.Containers.Vectors (Positive, History_Step);
    --  The most mark changes that can be undone.
    Most_Undo : constant := 32;
    --  Shared digest state with revision acknowledgements.
@@ -141,8 +148,8 @@ package Viewer_State is
    --  @field Crops Crop boxes for new PDFs of pages.
    --  @field Revision Latest in-memory edit.
    --  @field Saved Last successful write.
-   --  @field Undo Mark lists before recent changes, newest last; held in memory only.
-   --  @field Redo Mark lists that undoing left, newest last; held in memory only.
+   --  @field Undo Marks and annotation changes before recent changes, newest last; held in memory only.
+   --  @field Redo Marks and annotation changes that undoing left, newest last; held in memory only.
    type Snapshot is record
       Digest : Viewer_Sessions.Fingerprint := [others => ' '];
       Pages : Natural := 0;
@@ -208,7 +215,7 @@ package Viewer_State is
    --  Remove every mark.
    --  @param Value State to edit.
    procedure Clear_Marks (Value : in out Snapshot);
-   --  Put back the marks as they were before the last change, keeping the change for Redo.
+   --  Put back the marks and annotation changes as they were before the last change, keeping it for Redo.
    --  @param Value State to edit.
    --  @return Whether there was a change to undo.
    function Undo (Value : in out Snapshot) return Boolean;

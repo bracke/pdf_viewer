@@ -50,7 +50,8 @@ package Viewer_SyncTeX is
    --  Where a source line ended up: its first record, else that of the
    --  nearest later line of the same file.
    --  @param Item Records of the document.
-   --  @param File Source path, matched in full or by its trailing components.
+   --  @param File Source path, matched in full or by its trailing components. Of several inputs it matches,
+   --  the one with the most matching components is searched; of equals, the one read first.
    --  @param Line Line number.
    --  @return The place, or Page = 0 when the file has no records there.
    function Forward (Item : Index; File : String; Line : Positive) return Location;

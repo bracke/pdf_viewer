@@ -198,6 +198,25 @@ package body Viewer_Drawings is
          when Lower_Left => Upper_Right, when Upper_Right => Lower_Left,
          when Lower_Right => Upper_Left, when Upper_Left => Lower_Right);
 
+   --  A side of Box within Reach of At_Point, else Inside when it is within Box widened by Reach, else None.
+   function Side_At (Box : Rectangle; At_Point : Point; Reach : Long_Float) return Grip is
+      Across : constant Boolean := At_Point.X in Box.Lower_Left.X .. Box.Upper_Right.X;
+      Up : constant Boolean := At_Point.Y in Box.Lower_Left.Y .. Box.Upper_Right.Y;
+   begin
+      if Across and then abs (At_Point.Y - Box.Lower_Left.Y) <= Reach then
+         return Bottom_Side;
+      elsif Across and then abs (At_Point.Y - Box.Upper_Right.Y) <= Reach then
+         return Top_Side;
+      elsif Up and then abs (At_Point.X - Box.Lower_Left.X) <= Reach then
+         return Left_Side;
+      elsif Up and then abs (At_Point.X - Box.Upper_Right.X) <= Reach then
+         return Right_Side;
+      end if;
+      return (if At_Point.X in Box.Lower_Left.X - Reach .. Box.Upper_Right.X + Reach
+                and then At_Point.Y in Box.Lower_Left.Y - Reach .. Box.Upper_Right.Y + Reach
+              then Inside else None);
+   end Side_At;
+
    function Grip_At (Item : Viewer_State.Mark; At_Point : Point; Reach : Long_Float) return Grip is
       Box : Rectangle;
    begin
@@ -212,9 +231,7 @@ package body Viewer_Drawings is
             return C;
          end if;
       end loop;
-      return (if At_Point.X in Box.Lower_Left.X - Reach .. Box.Upper_Right.X + Reach
-                and then At_Point.Y in Box.Lower_Left.Y - Reach .. Box.Upper_Right.Y + Reach
-              then Inside else None);
+      return Side_At (Box, At_Point, Reach);
    end Grip_At;
 
    function Drawing_At
@@ -244,12 +261,23 @@ package body Viewer_Drawings is
          end if;
          return Fixed + (Value - Fixed) * New_Span / Old_Span;
       end Scaled;
+      DX : constant Long_Float := To.X - From.X;
+      DY : constant Long_Float := To.Y - From.Y;
+      L : constant Long_Float := Box.Lower_Left.X;
+      B : constant Long_Float := Box.Lower_Left.Y;
+      R : constant Long_Float := Box.Upper_Right.X;
+      T : constant Long_Float := Box.Upper_Right.Y;
       function Moved (P : Point) return Point is
-        (if Held = Inside or else Held = None then (P.X + (To.X - From.X), P.Y + (To.Y - From.Y))
-         else (Scaled (P.X, Corner_Of (Box, Opposite (Held)).X, Corner_Of (Box, Held).X,
-                       Corner_Of (Box, Held).X + To.X - From.X),
-               Scaled (P.Y, Corner_Of (Box, Opposite (Held)).Y, Corner_Of (Box, Held).Y,
-                       Corner_Of (Box, Held).Y + To.Y - From.Y)));
+        (case Held is
+            when None | Inside => (P.X + DX, P.Y + DY),
+            when Corner => (Scaled (P.X, Corner_Of (Box, Opposite (Held)).X, Corner_Of (Box, Held).X,
+                                    Corner_Of (Box, Held).X + DX),
+                            Scaled (P.Y, Corner_Of (Box, Opposite (Held)).Y, Corner_Of (Box, Held).Y,
+                                    Corner_Of (Box, Held).Y + DY)),
+            when Left_Side => (Scaled (P.X, R, L, L + DX), P.Y),
+            when Right_Side => (Scaled (P.X, L, R, R + DX), P.Y),
+            when Bottom_Side => (P.X, Scaled (P.Y, T, B, B + DY)),
+            when Top_Side => (P.X, Scaled (P.Y, B, T, T + DY)));
    begin
       if Held = None then
          return Item;
