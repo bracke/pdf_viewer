@@ -79,9 +79,9 @@ is
       Slot : Natural := 0;
       Page : Positive := 1;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
-      --  The chosen pages of a new PDF of pages, and the document to append to one.
+      --  The chosen pages of a new PDF of pages, and the other document of a merge with its page list.
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
-      Other : Unbounded_String;
+      Other, List : Unbounded_String;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Data : Local.Snapshot;
       Config : Viewer_Settings.Config;
@@ -170,6 +170,10 @@ is
    --  The marks list's find field takes typing; the text to find is Field.
    Finding : Boolean := False;
    --  The drawing tool and what it is drawing.
+   --  The pages, or the other document of a merge and its page list, that the path dialog of a new PDF of pages
+   --  goes on to save; Pending_Other is set while the page list of a merge is asked for.
+   Pending_Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+   Pending_Other, Pending_List : Unbounded_String;
    Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
@@ -177,7 +181,9 @@ is
         (if Intent = Edit_Annotation then "annotation_text" elsif not Pen.Boxing then "note"
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
-      elsif Dialog = Pick_Input then (if Intent = Arrange_Pages then "pages_hint" else "merge_hint")
+      elsif Dialog = Pick_Input then
+        (if Intent = Arrange_Pages then "pages_hint" elsif Length (Pending_Other) > 0 then "merge_pages_hint"
+         else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
    --  The extension of the attachment the path dialog saves.
@@ -191,9 +197,6 @@ is
    Caret, Origin : Natural := 0;
    Field : Wide.Unbounded_Wide_Wide_String;
    Pending_Write : Transfer;
-   --  The pages, or the document to append, that the path dialog of a new PDF of pages goes on to save.
-   Pending_Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
-   Pending_Other : Unbounded_String;
    --  The sources the user has agreed, this session, to have the marks written into.
    Agreed_Sources : Viewer_Chooser.Paths.Vector;
    Pending_Recent : Unbounded_String;
@@ -361,6 +364,11 @@ is
       --  @param E The event.
       --  @return Whether the event was a carried tab's.
       function Carry_Tab (E : Event) return Boolean;
+      --  Take the pointer's moves while a thumbnail is held, and on release put its page where it was let go,
+      --  or show the page when it was let go where it was picked up.
+      --  @param E The event.
+      --  @return Whether the event was a held thumbnail's.
+      function Carry_Thumb (E : Event) return Boolean;
       --  The place of a tab among the window's open tabs, from 0.
       --  @param I An open tab.
       --  @return Its place.
@@ -538,6 +546,22 @@ is
       Geometry_Ready (Version, Page);
    end Display;
 
+   --  The position, in the thumbnails' order, of the thumbnail held since a press on it, or 0.
+   Thumb_Held : Natural := 0;
+   --  Whether Tab's thumbnails are in an order of their own for its Count pages.
+   function Arranged (Tab : View; Count : Natural) return Boolean is
+     (Count > 0 and then Natural (Tab.Order.Length) = Count);
+   --  The page at position Place of Tab's thumbnails.
+   function Shown (Tab : View; Place : Positive; Count : Natural) return Positive is
+     (if Arranged (Tab, Count) and then Place <= Count then Tab.Order (Place).Page else Place);
+   --  The position of Page among Tab's thumbnails.
+   function Place_Of (Tab : View; Page : Positive; Count : Natural) return Positive is separate;
+   --  Moves the page at thumbnail position From to position To of the current tab.
+   procedure Move_Thumb (From, To : Positive) is separate;
+   --  The cache slot of Page's thumbnail: by its position among its tab's thumbnails, so the pages shown
+   --  together never share one.
+   function Thumb_Slot (Version : Stamp; Page : Positive) return Positive is separate;
+
    procedure Receive_Thumbnail (Version : Stamp; Page, Width, Height : Positive; Data : Byte_Array) is
       Bytes : Byte_Vectors.Vector;
       Pixels : Byte_Array := Data;
@@ -549,7 +573,7 @@ is
          for B of Pixels loop
             Bytes.Append (B);
          end loop;
-         Thumbs (1 + Page mod Thumbs'Length) := (Version, Page, Width, Height, Guikit.Shared_Bytes.To_Shared (Bytes));
+         Thumbs (Thumb_Slot (Version, Page)) := (Version, Page, Width, Height, Guikit.Shared_Bytes.To_Shared (Bytes));
          Win.Dirty := True;
       end if;
    end Receive_Thumbnail;
@@ -580,7 +604,7 @@ is
       if Panel then
          Receive_Details (Version, (Page => Page, Partial => True, others => <>));
       else
-         Thumbs (1 + Page mod Thumbs'Length) := (Version, Page, others => <>);
+         Thumbs (Thumb_Slot (Version, Page)) := (Version, Page, others => <>);
       end if;
       Win.Dirty := True;
    end Unavailable;
@@ -676,6 +700,7 @@ is
    end Push;
 
    procedure Jump (Page : Natural; Destination : Navigation.Destination := (others => <>)) is separate;
+
    procedure Follow (Target : Navigation.Link_Target) is separate;
    --  Change a form field of the tab: a check box or radio button at once, a text or choice field
    --  through its dialog.

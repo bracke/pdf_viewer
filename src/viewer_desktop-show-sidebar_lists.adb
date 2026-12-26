@@ -66,7 +66,7 @@ package body Sidebar_Lists is
                T.Target := (Long_Float (Width) / 2.0, Long_Float (Height) / 2.0);
                T.Pinned := True;
             end;
-         when Thumbnails => Jump (Number);
+         when Thumbnails => Jump (Shown (T, Number, Inspect (App, T.Id).Pages));
          when others =>
             declare
                Item : Viewer_Details.Row renames T.Panel.Entries (Source_Row (Number));

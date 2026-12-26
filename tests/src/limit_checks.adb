@@ -3,6 +3,7 @@ with Viewer_Page_Copies;
 with Pdflib.Page_Copies;
 with Viewer_Images;
 with Ada.Directories;
+with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with AUnit.Assertions; use AUnit.Assertions;
@@ -111,12 +112,47 @@ procedure Limit_Checks is
       Viewer_Images.Darken (Pixels);
       Assert (Pixels = Original, "darkening twice restores the pixels");
    end Check_Darken;
+   --  Turns, open ends, the other document of a merge and the list written back from pages.
+   procedure Check_Turns_And_Merges is
+      use type Pdflib.Page_Copies.Source_Number;
+      use type Pdflib.Page_Copies.Quarter_Turns;
+      Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      Entries : Viewer_Page_Copies.Entry_Vectors.Vector;
+      function Seen return String is
+         Result : Unbounded_String;
+      begin
+         for C of Pages loop
+            Append (Result, " " & (if C.Source = 2 then "b" else "") & Ada.Strings.Fixed.Trim (C.Page'Image,
+                    Ada.Strings.Left) & (if C.Turn > 0 then "t" & Ada.Strings.Fixed.Trim (C.Turn'Image,
+                    Ada.Strings.Left) else ""));
+         end loop;
+         return To_String (Result);
+      end Seen;
+   begin
+      Assert (Viewer_Page_Copies.Parse ("2-@90, 1@-90", 3, Pages) and then Seen = " 2t1 3t1 1t3", "turns " & Seen);
+      Assert (Viewer_Page_Copies.Parse ("3-1@180", 3, Pages) and then Seen = " 3t2 2t2 1t2", "a turned range " & Seen);
+      Assert (Viewer_Page_Copies.Read ("1, 2:2-, 2-3", 3, True, Entries)
+              and then Viewer_Page_Copies.Expand (Entries, 3, 4, Pages) and then Seen = " 1 b2 b3 b4 2 3",
+              "inserted pages " & Seen);
+      Assert (Viewer_Page_Copies.Image (Pages) = "1, 2:2-4, 2-3", "the list of inserted pages");
+      Assert (not Viewer_Page_Copies.Expand (Entries, 3, 1, Pages) and then Pages.Is_Empty,
+              "pages beyond the other document");
+      Assert (Viewer_Page_Copies.Read ("2:1, 2:1", 3, True, Entries)
+              and then not Viewer_Page_Copies.Expand (Entries, 3, 2, Pages), "an other page twice");
+      Assert (not Viewer_Page_Copies.Read ("2:1", 3, False, Entries), "no other document");
+      Assert (Viewer_Page_Copies.Parse ("3, 2, 1@90, 4, 5", 5, Pages)
+              and then Viewer_Page_Copies.Image (Pages) = "3-2, 1@90, 4-5", "the list of pages " &
+                Viewer_Page_Copies.Image (Pages));
+   end Check_Turns_And_Merges;
+
    procedure Check_Page_Lists is
       type Lists is array (Positive range <>) of Unbounded_String;
       Refused_Lists : constant Lists :=
         [To_Unbounded_String (""), To_Unbounded_String ("1,1"), To_Unbounded_String ("0"), To_Unbounded_String ("4"),
-         To_Unbounded_String ("1,"), To_Unbounded_String ("1-"), To_Unbounded_String ("a"),
-         To_Unbounded_String ("1-3,2"), To_Unbounded_String ("9999999")];
+         To_Unbounded_String ("1,"), To_Unbounded_String ("-2"), To_Unbounded_String ("a"),
+         To_Unbounded_String ("1-3,2"), To_Unbounded_String ("9999999"), To_Unbounded_String ("1@45"),
+         To_Unbounded_String ("2:1"), To_Unbounded_String ("3:1"), To_Unbounded_String ("1@"),
+         To_Unbounded_String ("1-,2")];
       Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
       function Order return String is
          Result : Unbounded_String;
@@ -134,6 +170,7 @@ procedure Limit_Checks is
          Assert (not Viewer_Page_Copies.Parse (To_String (Bad), 3, Pages) and then Pages.Is_Empty,
                  "refused page list " & To_String (Bad));
       end loop;
+      Check_Turns_And_Merges;
    end Check_Page_Lists;
    procedure Check_Chooser is
    begin

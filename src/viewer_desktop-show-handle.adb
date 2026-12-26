@@ -345,8 +345,9 @@ procedure Handle (E : Event) is
          Set_Section (if Panel_Mode = Section'Last then Thumbnails else Section'Succ (Panel_Mode));
       elsif Panel_Mode /= Thumbnails then
          Pick_Row (Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28, True);
-      else
-         Jump (Integer'Max (1, Tab.Page - 2) + (Y - 114) / 122);
+      elsif Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2) + (Y - 114) / 122 <= Info.Pages then
+         Thumb_Held := Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2) + (Y - 114) / 122;
+         Win.Hold := True;
       end if;
    end Click_Sidebar;
 

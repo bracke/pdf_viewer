@@ -66,11 +66,13 @@ procedure Draw_Sidebar is
    end Document_Rows;
 
    procedure Preview_Rows is
+      Start : constant Positive := Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2);
    begin
-      for I in Integer'Max (1, Tab.Page - 2) .. Info.Pages loop
-         exit when Y + 100 > Top + CH or else I - Integer'Max (1, Tab.Page - 2) >= Thumbs'Length;
+      for Place in Start .. Info.Pages loop
+         exit when Y + 100 > Top + CH or else Place - Start >= Thumbs'Length;
          declare
-            T : Thumb renames Thumbs (1 + I mod Thumbs'Length);
+            I : constant Positive := Shown (Tab, Place, Info.Pages);
+            T : Thumb renames Thumbs (1 + Place mod Thumbs'Length);
          begin
             if I = Tab.Page then
                Rect (4, Y, Side - 8, 118, Selected_Item_Color);

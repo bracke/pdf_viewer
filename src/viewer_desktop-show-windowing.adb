@@ -79,7 +79,7 @@ package body Windowing is
       Annotating : Local.Annotation_Change;
       Has_Page : Boolean := False;
       Waiting : Boolean := False;
-      Tab_Held : Natural := 0;
+      Tab_Held, Thumb_Held : Natural := 0;
    end record;
    Rests : array (1 .. Max_Windows) of Window_Rest;
 
@@ -162,6 +162,7 @@ package body Windowing is
          R.Has_Page := Has_Page;
          R.Waiting := Waiting;
          R.Tab_Held := Tab_Held;
+         R.Thumb_Held := Thumb_Held;
       end if;
    end Park;
 
@@ -243,6 +244,7 @@ package body Windowing is
          Has_Page := R.Has_Page;
          Waiting := R.Waiting;
          Tab_Held := R.Tab_Held;
+         Thumb_Held := R.Thumb_Held;
    end Load;
 
    procedure Switch_To (To : Positive) is
@@ -556,6 +558,36 @@ package body Windowing is
       end if;
       return True;
    end Carry_Tab;
+
+   function Carry_Thumb (E : Event) return Boolean is
+      Tab : View renames Tabs (Current);
+      Count : constant Natural := Inspect (App, Tab.Id).Pages;
+      Page_X : constant Integer := Integer (Long_Float (E.X) * Scale);
+      X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
+      Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
+      Start : constant Positive := Integer'Max (1, Place_Of (Tab, Tab.Page, Count) - 2);
+   begin
+      if Thumb_Held = 0 or else not (E.Dragging or else E.Released) then
+         return False;
+      elsif E.Released then
+         declare
+            Held : constant Positive := Thumb_Held;
+            To : constant Positive :=
+              Integer'Max (1, Integer'Min (Count, Start + Integer'Max (0, Y - 114) / 122));
+         begin
+            Thumb_Held := 0;
+            Win.Hold := False;
+            if X not in 0 .. Side_Width - 1 or else Count = 0 then
+               null;
+            elsif To = Held then
+               Jump (Shown (Tab, Held, Count));
+            else
+               Move_Thumb (Held, To);
+            end if;
+         end;
+      end if;
+      return True;
+   end Carry_Thumb;
 
    --  Give the keyboard to another open window than This.
    procedure Pass_Focus is

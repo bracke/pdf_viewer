@@ -50,7 +50,7 @@ procedure Tick is
       for I in 1 .. Win.Count loop
          Access_Focus := 0;
          Focus_Pane (Win.Input (I));
-         if not Carry_Tab (Win.Input (I)) then
+         if not Carry_Tab (Win.Input (I)) and then not Carry_Thumb (Win.Input (I)) then
             Handle (Win.Input (I));
          end if;
          CryptoLib.Secure_Wipe.Wipe (Win.Input (I).Char'Address, Wide_Wide_Character'Size / 8);

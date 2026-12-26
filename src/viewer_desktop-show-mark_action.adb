@@ -36,12 +36,17 @@ procedure Mark_Action (Op : Command) is
          Dialog := Confirm_Action;
       end if;
    end Save_Or_Ask;
-   --  Ask for the page list, proposing every page, or for the document to append.
+   --  Ask for the page list, proposing the order the thumbnails were dragged into or every page, or for the
+   --  other document of a merge.
    procedure Pick_Pages is
       Count : constant Natural := Inspect (App, T.Id).Pages;
    begin
+      Pending_Other := Null_Unbounded_String;
+      Pending_List := Null_Unbounded_String;
       if Op = Arrange_Pages and then Count > 0 then
-         Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (Viewer_Page_Copies.All_Pages (Count)));
+         Field := Wide.To_Unbounded_Wide_Wide_String
+           (UTF.Decode (if Natural (T.Order.Length) = Count then Viewer_Page_Copies.Image (T.Order)
+                        else Viewer_Page_Copies.All_Pages (Count)));
          Caret := Wide.Length (Field);
       end if;
       Dialog := Pick_Input;

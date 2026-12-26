@@ -162,13 +162,14 @@ procedure Publish is
       begin
          declare
             I : constant Positive := (if Panel_Mode /= Thumbnails then Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28
-                                      else Integer'Max (1, Tab.Page - 2) + (Y - 114) / 122);
+                                      else Integer'Max (1, Place_Of (Tab, Tab.Page, Row_Count) - 2) + (Y - 114) / 122);
          begin
             if I <= Row_Count and then (Panel_Mode /= Thumbnails or else (Y - 114) mod 122 = 96) then
                Add_Node (Role_List_Item,
                          (if Readable or else Panel_Mode = Thumbnails then S else Text ("no_access")),
                          L.X, Y, L.Width, 24, (Pick, I),
-                         Active => I = (if Panel_Mode /= Thumbnails then Tab.Row else Tab.Page));
+                         Active => (if Panel_Mode /= Thumbnails then I = Tab.Row
+                                    else Shown (Tab, I, Row_Count) = Tab.Page));
             else
                Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
             end if;

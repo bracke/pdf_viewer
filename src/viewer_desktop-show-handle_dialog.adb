@@ -252,18 +252,36 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Manage_Mark;
 
-      --  The page list or the document to append, then the path of the new PDF.
+      --  The page list, or the other document of a merge and then its page list; then the path of the new PDF.
       procedure Pick_Key is
          Count : constant Natural := Inspect (App, T.Id).Pages;
+         Merge_List : constant Boolean := Intent = Merge_PDF and then Length (Pending_Other) > 0;
+
+         --  Whether the typed page list does not read.
+         function List_Invalid return Boolean is
+            Entries : Viewer_Page_Copies.Entry_Vectors.Vector;
+         begin
+            if Intent = Arrange_Pages then
+               return Count = 0 or else not Viewer_Page_Copies.Parse (Input_Value, Count, Pending_Pages);
+            end if;
+            return Merge_List and then (Count = 0 or else not Viewer_Page_Copies.Read (Input_Value, Count, True,
+                                                                                     Entries));
+         end List_Invalid;
       begin
          if Key /= K.Enter then
             Edit (Field, E, 4096);
-         elsif Intent = Arrange_Pages
-           and then (Count = 0 or else not Viewer_Page_Copies.Parse (Input_Value, Count, Pending_Pages))
-         then
+         elsif List_Invalid then
             Message := To_Unbounded_String (Text ("page_list_invalid"));
+         elsif Intent = Merge_PDF and then not Merge_List and then Wide.Length (Field) > 0 and then Count > 0 then
+            Pending_Other := To_Unbounded_String (Input_Value);
+            Field := Wide.To_Unbounded_Wide_Wide_String
+              (UTF.Decode (Viewer_Page_Copies.All_Pages (Count) & ", 2:1-"));
+            Caret := Wide.Length (Field);
          elsif Wide.Length (Field) > 0 then
-            Pending_Other := (if Intent = Merge_PDF then To_Unbounded_String (Input_Value) else Null_Unbounded_String);
+            Pending_List := (if Merge_List then To_Unbounded_String (Input_Value) else Null_Unbounded_String);
+            if Intent /= Merge_PDF then
+               Pending_Other := Null_Unbounded_String;
+            end if;
             Field := Wide.Null_Unbounded_Wide_Wide_String;
             Caret := 0;
             Dialog := Export_Path;
@@ -284,7 +302,7 @@ procedure Handle_Dialog (E : Event) is
                            Data => V, Permitted => Allowed (App, T.Id, Export_Text),
                            Choices => (if Intent = Arrange_Pages then Pending_Pages
                                        else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
-                           Other => Pending_Other, others => <>);
+                           Other => Pending_Other, List => Pending_List, others => <>);
          Queued := True;
          Finish;
       end Queue_Export;

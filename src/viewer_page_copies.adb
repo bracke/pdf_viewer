@@ -1,4 +1,6 @@
+with Ada.Containers.Ordered_Sets;
 with Ada.Strings.Fixed;
+with Ada.Strings.Unbounded;
 with Ada.Strings.Maps;
 with Hostkit.Fs;
 with Pdflib.Contexts;
@@ -10,89 +12,177 @@ with Viewer_Sources;
 package body Viewer_Page_Copies is
 
    package Copies renames Pdflib.Page_Copies;
+   package Position_Sets is new Ada.Containers.Ordered_Sets (Positive);
    package Local renames Viewer_State;
    use type Pdflib.Status;
    use type Local.Outcome;
+   use type Copies.Source_Number;
+   use type Copies.Quarter_Turns;
 
-   function Parse (Text : String; Count : Positive; Pages : out Copies.Choice_Vectors.Vector) return Boolean is
+   --  A number of up to six digits, or 0.
+   function Number (Part : String) return Natural is
+     (if Part'Length in 1 .. 6 and then (for all C of Part => C in '0' .. '9') then Natural'Value (Part) else 0);
+
+   --  The quarter turns Text names ("0", "90", "180", "270" or "-90"), or 4 when it names none.
+   function Turns (Text : String) return Natural is
+     (if Text = "0" then 0 elsif Text = "90" then 1 elsif Text = "180" then 2
+      elsif Text = "270" or else Text = "-90" then 3 else 4);
+
+   --  The source the prefix Prefix (before ":") names, or 0: "" and "1" the open document, "2" the other one of a
+   --  merge.
+   function Source_Of (Prefix : String; Merging : Boolean) return Natural is
+     (if Prefix = "" or else Prefix = "1" then 1 elsif Prefix = "2" and then Merging then 2 else 0);
+
+   --  The page or range Text names, such as "3", "1-2", "9-7" or "4-": High is Low for a page and 0 for an open
+   --  end; Low is 0 when Text names none.
+   procedure Range_Of (Text : String; Low, High : out Natural) is
+      Dash : constant Natural := Ada.Strings.Fixed.Index (Text, "-");
+   begin
+      Low := Number (Text (Text'First .. (if Dash = 0 then Text'Last else Dash - 1)));
+      High := (if Dash = 0 then Low elsif Dash = Text'Last then 0 else Number (Text (Dash + 1 .. Text'Last)));
+      if Dash > 0 and then Dash < Text'Last and then High = 0 then
+         Low := 0;
+      end if;
+   end Range_Of;
+
+   --  The entry Part reads as, Valid False when it does not.
+   procedure Entry_Of (Part : String; Count : Positive; Merging : Boolean; Item : out Page_Entry; Valid : out Boolean)
+   is
+      At_Sign : constant Natural := Ada.Strings.Fixed.Index (Part, "@");
+      Colon : constant Natural := Ada.Strings.Fixed.Index (Part, ":");
+      Last : constant Natural := (if At_Sign = 0 then Part'Last else At_Sign - 1);
+      Turn : constant String := (if At_Sign = 0 then "0" else Part (At_Sign + 1 .. Part'Last));
+      Source : constant Natural := Source_Of (Part (Part'First .. Colon - 1), Merging);
+      Low, High : Natural := 0;
+   begin
+      Item := (others => <>);
+      if Source > 0 and then Colon < Last and then Turns (Turn) <= 3 then
+         Range_Of (Part ((if Colon = 0 then Part'First else Colon + 1) .. Last), Low, High);
+      end if;
+      Valid := Low > 0 and then (Source = 2 or else (Low <= Count and then High <= Count));
+      if Valid then
+         Item := (Source => Copies.Source_Number (Source), Low => Low,
+                  High => (if High = 0 and then Source = 1 then Count else High),
+                  Turn => Copies.Quarter_Turns (Turns (Turn)));
+      end if;
+   end Entry_Of;
+
+   function Read (Text : String; Count : Positive; Merging : Boolean; Entries : out Entry_Vectors.Vector)
+                  return Boolean
+   is
       Separators : constant Ada.Strings.Maps.Character_Set := Ada.Strings.Maps.To_Set (",;");
-      Seen : array (1 .. Count) of Boolean := [others => False];
       Clean : String (1 .. Text'Length);
       Last : Natural := 0;
       From : Positive := 1;
-
-      --  A page number of 1 .. Count, or 0.
-      function Number (Part : String) return Natural is
-         Value : Natural := 0;
-      begin
-         if Part'Length = 0 or else Part'Length > 6 or else (for some C of Part => C not in '0' .. '9') then
-            return 0;
-         end if;
-         Value := Natural'Value (Part);
-         return (if Value in 1 .. Count then Value else 0);
-      end Number;
-
-      function Add (Page : Positive) return Boolean is
-      begin
-         if Seen (Page) or else Natural (Pages.Length) >= Copies.Max_Pages then
-            return False;
-         end if;
-         Seen (Page) := True;
-         Pages.Append (Copies.Page_Choice'(Source => 1, Page => Page));
-         return True;
-      end Add;
-
-      function Entry_Of (Part : String) return Boolean is
-         Dash : constant Natural := Ada.Strings.Fixed.Index (Part, "-");
-      begin
-         if Dash = 0 then
-            return Number (Part) > 0 and then Add (Number (Part));
-         end if;
-         declare
-            Low : constant Natural := Number (Part (Part'First .. Dash - 1));
-            High : constant Natural := Number (Part (Dash + 1 .. Part'Last));
-         begin
-            if Low = 0 or else High = 0 then
-               return False;
-            end if;
-            for P in Natural'Min (Low, High) .. Natural'Max (Low, High) loop
-               if not Add (if Low <= High then P else Low + High - P) then
-                  return False;
-               end if;
-            end loop;
-            return True;
-         end;
-      end Entry_Of;
+      Item : Page_Entry;
+      Valid : Boolean;
    begin
-      Pages.Clear;
+      Entries.Clear;
       for C of Text loop
          if C /= ' ' then
             Last := Last + 1;
             Clean (Last) := C;
          end if;
       end loop;
-      if Last = 0 then
-         return False;
-      end if;
-      loop
+      while Last > 0 loop
          declare
             Stop : constant Natural := Ada.Strings.Fixed.Index (Clean (From .. Last), Separators);
             To : constant Natural := (if Stop = 0 then Last else Stop - 1);
          begin
-            if not Entry_Of (Clean (From .. To)) then
-               Pages.Clear;
+            Entry_Of (Clean (From .. To), Count, Merging, Item, Valid);
+            if not Valid or else (Stop > 0 and then Stop = Last) or else Natural (Entries.Length) >= Copies.Max_Pages
+            then
+               Entries.Clear;
                return False;
             end if;
+            Entries.Append (Item);
             exit when Stop = 0;
             From := Stop + 1;
-            if From > Last then
+         end;
+      end loop;
+      return not Entries.Is_Empty;
+   end Read;
+
+   function Expand
+     (Entries : Entry_Vectors.Vector; Count, Other_Count : Natural; Pages : out Copies.Choice_Vectors.Vector)
+      return Boolean
+   is
+      Counts : constant array (Copies.Source_Number) of Natural := [Count, Other_Count];
+      Seen : array (Copies.Source_Number) of Position_Sets.Set;
+
+      function Add (Item : Page_Entry; Page : Positive) return Boolean is
+      begin
+         if Page > Counts (Item.Source) or else Seen (Item.Source).Contains (Page)
+           or else Natural (Pages.Length) >= Copies.Max_Pages
+         then
+            return False;
+         end if;
+         Seen (Item.Source).Insert (Page);
+         Pages.Append (Copies.Page_Choice'(Source => Item.Source, Page => Page, Turn => Item.Turn));
+         return True;
+      end Add;
+   begin
+      Pages.Clear;
+      for Item of Entries loop
+         declare
+            High : constant Natural := (if Item.High = 0 then Counts (Item.Source) else Item.High);
+         begin
+            if High = 0 then
                Pages.Clear;
                return False;
             end if;
+            for P in Natural'Min (Item.Low, High) .. Natural'Max (Item.Low, High) loop
+               if not Add (Item, (if Item.Low <= High then P else Item.Low + High - P)) then
+                  Pages.Clear;
+                  return False;
+               end if;
+            end loop;
          end;
       end loop;
-      return True;
+      return not Pages.Is_Empty;
+   end Expand;
+
+   function Parse (Text : String; Count : Positive; Pages : out Copies.Choice_Vectors.Vector) return Boolean is
+      Entries : Entry_Vectors.Vector;
+   begin
+      Pages.Clear;
+      return Read (Text, Count, False, Entries) and then Expand (Entries, Count, 0, Pages);
    end Parse;
+
+   function Image (Pages : Copies.Choice_Vectors.Vector) return String is
+      use Ada.Strings.Unbounded;
+      Result : Unbounded_String;
+      I : Positive := 1;
+
+      function Digits_Of (N : Natural) return String is
+         Text : constant String := N'Image;
+      begin
+         return Text (Text'First + 1 .. Text'Last);
+      end Digits_Of;
+
+      --  Whether Pages (J) follows Pages (J - 1) one page up (Step 1) or down (Step -1).
+      function Follows (J : Positive; Step : Integer) return Boolean is
+        (Pages (J).Source = Pages (J - 1).Source and then Pages (J).Turn = Pages (J - 1).Turn
+         and then Pages (J).Page = Pages (J - 1).Page + Step);
+   begin
+      while I <= Pages.Last_Index loop
+         declare
+            Step : constant Integer :=
+              (if I < Pages.Last_Index and then Follows (I + 1, 1) then 1
+               elsif I < Pages.Last_Index and then Follows (I + 1, -1) then -1 else 0);
+            J : Positive := I;
+         begin
+            while Step /= 0 and then J < Pages.Last_Index and then Follows (J + 1, Step) loop
+               J := J + 1;
+            end loop;
+            Append (Result, (if I > 1 then ", " else "") & (if Pages (I).Source = 2 then "2:" else "")
+                    & Digits_Of (Pages (I).Page) & (if J > I then "-" & Digits_Of (Pages (J).Page) else "")
+                    & (if Pages (I).Turn > 0 then "@" & Digits_Of (90 * Natural (Pages (I).Turn)) else ""));
+            I := J + 1;
+         end;
+      end loop;
+      return To_String (Result);
+   end Image;
 
    function All_Pages (Count : Positive) return String is
       Image : constant String := Count'Image;
@@ -111,7 +201,8 @@ package body Viewer_Page_Copies is
 
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Other, Path : String;
-      Pages : Copies.Choice_Vectors.Vector; Replace : Boolean) return Viewer_State.Outcome
+      Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "")
+      return Viewer_State.Outcome
    is
       Check : Local.Outcome;
    begin
@@ -165,22 +256,24 @@ package body Viewer_Page_Copies is
             Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written);
             Ok := Written = Pdflib.Success;
          end Fill;
-         --  Every page of the source, then every page of the document to append.
-         procedure Choose_All is
+         --  The pages List names of the source and the other document, or every page of both without a list.
+         procedure Choose_Listed is
+            Entries : Entry_Vectors.Vector;
+            Count : constant Natural := Pdflib.Pages.Count (Doc);
          begin
-            for P in 1 .. Pdflib.Pages.Count (Doc) loop
-               Chosen.Append (Copies.Page_Choice'(Source => 1, Page => P));
-            end loop;
-            for P in 1 .. Pdflib.Pages.Count (Appended) loop
-               Chosen.Append (Copies.Page_Choice'(Source => 2, Page => P));
-            end loop;
-         end Choose_All;
+            if Count = 0 or else not Read ((if List = "" then All_Pages (Count) & ", 2:1-" else List), Count, True,
+                                           Entries)
+              or else not Expand (Entries, Count, Pdflib.Pages.Count (Appended), Chosen)
+            then
+               Check := Local.Refused;
+            end if;
+         end Choose_Listed;
       begin
          Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check);
          if Check = Local.Ready and then Other /= "" then
             Open_Other;
             if Check = Local.Ready then
-               Choose_All;
+               Choose_Listed;
             end if;
          end if;
          if Check /= Local.Ready then

@@ -52,7 +52,42 @@ procedure Page_Copy_Check is
          Stage := Next;
       end if;
    end Type_In;
-   --  The proposed list of every page, saved as it is.
+   --  Clears the field with backspaces, then goes on to Next.
+   procedure Clear_Field (Send : in out Viewer_Desktop.Input; Next : Natural) is
+   begin
+      Send.Key := K.Backspace;
+      Typed_Count := Typed_Count + 1;
+      if Typed_Count = 12 then
+         Typed_Count := 0;
+         Stage := Next;
+      end if;
+   end Clear_Field;
+   --  Opens the sidebar (B) on its thumbnails and drags the first page's onto the third place.
+   procedure Drag_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 40 =>
+            Send.Key := K.B;
+            Stage := 41;
+         when 41 =>
+            if Shows (Text ("thumbnails")) then
+               Send := (Pointer => Viewer_Desktop.Down, X => 60, Y => 150, others => <>);
+               Stage := 42;
+            end if;
+         when 42 =>
+            Send := (Pointer => Viewer_Desktop.Move, X => 60, Y => 400, others => <>);
+            Stage := 43;
+         when 43 =>
+            Send := (Pointer => Viewer_Desktop.Up, X => 60, Y => 400, others => <>);
+            Stage := 44;
+         when 44 =>
+            if Shows (Text ("pages_moved")) then
+               Run ("arrange_pages", Send, 20);
+            end if;
+         when others => null;
+      end case;
+   end Drag_Steps;
+   --  The proposed list of the dragged order, saved as it is.
    procedure Every_Steps (Send : in out Viewer_Desktop.Input) is
    begin
       case Stage is
@@ -78,12 +113,9 @@ procedure Page_Copy_Check is
       case Stage is
          when 2 =>
             if Shows (Text ("pages_hint")) then
-               Send.Key := K.Backspace;
                Stage := 3;
             end if;
-         when 3 .. 4 =>
-            Send.Key := K.Backspace;
-            Stage := Stage + 1;
+         when 3 => Clear_Field (Send, 5);
          when 5 => Type_In ("3,1", Send, 6);
          when 6 =>
             Send.Key := K.Enter;
@@ -105,16 +137,32 @@ procedure Page_Copy_Check is
       case Stage is
          when 0 =>
             if Index > 30 and then Shows (Text ("page") & " 1 / 3") then
-               Stage := 1;
+               Stage := 40;
             end if;
-         when 1 => Run ("arrange_pages", Send, 20);
+         when 40 .. 44 => Drag_Steps (Send);
          when 20 .. 23 => Every_Steps (Send);
          when 24 => Run ("arrange_pages", Send, 2);
          when 2 .. 9 => Reorder_Steps (Send);
          when others => null;
       end case;
    end Arrange_Steps;
-   --  All three pages with the other document appended.
+   --  The proposed list of a merge replaced by page 1, the other document's page turned, then pages 2 and 3.
+   procedure List_Steps (Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 30 =>
+            if Shows (Text ("merge_pages_hint")) then
+               Stage := 31;
+            end if;
+         when 31 => Clear_Field (Send, 32);
+         when 32 => Type_In ("1,2:1@90,2-3", Send, 33);
+         when 33 =>
+            Send.Key := K.Enter;
+            Stage := 13;
+         when others => null;
+      end case;
+   end List_Steps;
+   --  Page 1, the other document's page turned, then pages 2 and 3.
    procedure Merge_Steps (Send : in out Viewer_Desktop.Input) is
    begin
       case Stage is
@@ -122,7 +170,8 @@ procedure Page_Copy_Check is
          when 11 => Type_In (Other, Send, 12);
          when 12 =>
             Send.Key := K.Enter;
-            Stage := 13;
+            Stage := 30;
+         when 30 .. 33 => List_Steps (Send);
          when 13 => Type_In (Merged, Send, 14);
          when 14 =>
             Send.Key := K.Enter;
@@ -143,7 +192,7 @@ procedure Page_Copy_Check is
    begin
       Index := Index + 1;
       Assert (Index < 3_000, "bounded page copy check" & Stage'Image);
-      if Stage in 10 .. 15 then
+      if Stage in 10 .. 15 | 30 .. 33 then
          Merge_Steps (Send);
       else
          Arrange_Steps (Send);
@@ -184,7 +233,8 @@ procedure Page_Copy_Check is
       Assert (Pdflib."=" (Result, Pdflib.Success), "the new PDF opens " & Result'Image);
       for I in 1 .. Pdflib.Pages.Count (Doc) loop
          Pdflib.Pages.Get (Doc, I, Page, Result);
-         Ada.Strings.Unbounded.Append (Seen, Natural'Image (Natural (Page.Width)));
+         Ada.Strings.Unbounded.Append (Seen, Natural'Image (Natural (Page.Width))
+                                       & (if Page.Rotation /= 0 then "r" & Page.Rotation'Image else ""));
       end loop;
       return Ada.Strings.Unbounded.To_String (Seen);
    end Widths_Of;
@@ -196,9 +246,10 @@ begin
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
                                 Observe_Tree => Capture'Access) and then Stage = 16,
            "pages arranged and merged" & Stage'Image);
-   Assert (Widths_Of (Every) = " 100 200 300", "every page is proposed " & Widths_Of (Every));
+   Assert (Widths_Of (Every) = " 200 300 100", "the dragged order is proposed " & Widths_Of (Every));
    Assert (Widths_Of (Arranged) = " 300 100", "pages 3 and 1 " & Widths_Of (Arranged));
-   Assert (Widths_Of (Merged) = " 100 200 300 400", "the wide page appended " & Widths_Of (Merged));
+   --  The wide page, 400 by 100, turned a quarter is 100 wide.
+   Assert (Widths_Of (Merged) = " 100 100r 90 200 300", "the wide page inserted and turned " & Widths_Of (Merged));
    Ada.Directories.Delete_Tree (Folder);
 exception
    when others =>  --  AQ: audited exception boundary. Remove the temporary folder and propagate.

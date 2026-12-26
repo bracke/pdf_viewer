@@ -130,11 +130,16 @@ which other readers then draw again in the new colour.
 
 "Save pages as a new PDF" proposes every page, such as "1-12"; type the
 pages in the order wanted, such as "3, 1-2, 12-10", to reorder them, and
-leave pages out to delete them from the new file. "Append another PDF and
-save as a new PDF" asks for a second PDF and writes this document's pages
-followed by all of its pages. Both then ask for the new file's path, which
-may be neither source; the sources are never written. Links to pages that
-are left out go nowhere, and outlines and page labels are not carried over.
+leave pages out to delete them from the new file. "4-" runs to the last
+page, and "@90", "@180" or "@270" after an entry turns its pages clockwise,
+as in "1-2@90". Dragging a thumbnail in the sidebar onto another place moves
+that page there, and the command then proposes the new order. "Append
+another PDF and save as a new PDF" asks for a second PDF, then proposes
+"1-12, 2:1-": "2:" marks the second PDF's pages, so "1-3, 2:1-2, 4-"
+inserts its first two pages after page 3. Both then ask for the new file's
+path, which may be neither source; the sources are never written. Each page
+keeps its page label, the outline keeps the entries whose pages are kept,
+and links to pages that are left out go nowhere.
 
 "Save marks into this PDF" writes the marks, filled-in fields and
 annotation changes into the open file itself, as the annotated copy would

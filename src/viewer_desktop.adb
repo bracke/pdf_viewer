@@ -239,6 +239,8 @@ package body Viewer_Desktop is
    package Fill_Maps is new Ada.Containers.Ordered_Maps (Unbounded_String, Unbounded_String);
    type View is record
       Fills : Fill_Maps.Map;
+      --  The order the thumbnails were dragged into, every page once, or empty for the document's own order.
+      Order : Pdflib.Page_Copies.Choice_Vectors.Vector;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
       Reader : Reading;
