@@ -53,6 +53,10 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
             Page_Item (A);
          when Pick_File =>
             Pick_Pin (A);
+         when Pick_Media =>
+            if Kind = A11y.Hosts.Activate_Request and then A.Index > 0 then
+               Press_Media (A.Index);
+            end if;
          when Pick =>
             Pick_Item (A);
          when Read_Document =>

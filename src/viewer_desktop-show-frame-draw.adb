@@ -748,6 +748,10 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end loop;
    end Change_Marks;
 
+   --  The playing video's latest frame in its annotation's place on the shown page, kept in
+   --  proportion; centred on the canvas when the annotation has no place.
+   procedure Media_Frame is separate;
+
    procedure Page_Content is
    begin
       Measure_Marks;
@@ -760,6 +764,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end loop;
       end if;
       Canvas;
+      Media_Frame;
       if Can_Edit and then Tab.Restored and then Has_Page and then not Waiting and then not Tab.Pinned then
          declare
             S : Record_State renames States (Tab.Slot);

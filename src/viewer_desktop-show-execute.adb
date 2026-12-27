@@ -335,7 +335,10 @@ procedure Execute (Op : Command) is
    --  Or ask for the path of the other version to compare with.
    procedure Start_Output (Op : Command) is
    begin
-      if Op = Compare_Documents then
+      if Op in Play_Media .. Stop_Media then
+         Media_Command (Op);
+         return;
+      elsif Op = Compare_Documents then
          Intent := Compare_Documents;
          Pending_Other := Null_Unbounded_String;
          Field := Wide.Null_Unbounded_Wide_Wide_String;
@@ -378,7 +381,7 @@ procedure Execute (Op : Command) is
             Change_Dark;
          when Toggle_System_Trust | Check_Online | Toggle_Auto_Revocation =>
             Signature_Option;
-         when Print_Document | Compare_Documents => Start_Output (Op);
+         when Print_Document | Compare_Documents | Play_Media .. Stop_Media => Start_Output (Op);
          when Go_To | Zoom_Percent =>
             Entering := True;
             Zooming := Op = Zoom_Percent;

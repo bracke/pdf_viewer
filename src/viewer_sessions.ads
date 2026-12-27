@@ -1,6 +1,7 @@
 with Viewer_Details;
 with Viewer_Signatures;
 with Viewer_Attachments;
+with Viewer_Media;
 with Viewer_Text;
 with Viewer_Layout;
 with Pdflib.Rendering;
@@ -194,7 +195,7 @@ package Viewer_Sessions is
    procedure Describe
      (App : in out Controller; Id : Session_Id; Page : Positive; Result : out Pdflib.Status;
       Details : Boolean := False);
-   --  Check the document's digital signatures and list its attachments, on a worker.
+   --  Check the document's digital signatures and list its attachments and media, on a worker.
    --  The results go to Poll's Signed and Attached.
    --  @param App Owning controller.
    --  @param Id Tab.
@@ -263,6 +264,7 @@ package Viewer_Sessions is
    --  @param Text_Ready Accepted search, selection or accessibility result.
    --  @param Signed The checked signatures of a document, and whether the check was incomplete.
    --  @param Attached The attachments of a document, and whether the listing was incomplete.
+   --  @param Media_Found The sound and video of a document, and whether the listing was incomplete.
    procedure Poll
      (App : in out Controller;
       Receive : access procedure (Version : Stamp; Page, Width, Height : Positive; Data : Pdflib.Byte_Array) := null;
@@ -276,6 +278,8 @@ package Viewer_Sessions is
       Text_Ready : access procedure (Version : Stamp; Value : Viewer_Text.Reply) := null;
       Signed : access procedure (Version : Stamp; Value : Viewer_Signatures.Lists.Vector; Partial : Boolean) := null;
       Attached : access procedure (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
+        := null;
+      Media_Found : access procedure (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean)
         := null);
    --  Outstanding requests, including unpublished results.
    --  @param App Controller.

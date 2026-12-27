@@ -84,6 +84,23 @@ procedure Synchronize is
          elsif Item.Complete then Text ("compare_done") & Count
          else Text ("compare_done") & Count & "  " & Text ("compare_partial"));
    end Compared;
+   --  A sound or video made ready: played, or why it cannot be.
+   procedure Media_Ready (Item : Transfer) is
+      Media : Viewer_Media.Prepared := Item.Media;
+   begin
+      if Item.Result = Local.Ready then
+         Viewer_Players.Start (Player, Media);
+         Play_Slot := Item.Slot;
+         Play_Source := Item.Source;
+         Play_Item := Item.Clip;
+         Play_Seen := 0;
+         Message := To_Unbounded_String (Text ("media_playing") & "  " & Viewer_Players.Title (Player));
+      else
+         Viewer_Media.Release (Media);
+         Message := To_Unbounded_String (Text (if Item.Result = Local.Refused then "media_refused"
+                                               else "media_failed"));
+      end if;
+   end Media_Ready;
    --  A user's write: done, or waiting for an overwrite approval or the document's password.
    procedure Written (Item : Transfer) is
    begin
@@ -157,6 +174,7 @@ procedure Synchronize is
             Written (Item);
          when List_Printers => Printers_Found (Item);
          when Compare_Job => Compared (Item);
+         when Media_Job => Media_Ready (Item);
          when Erase =>
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;

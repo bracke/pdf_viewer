@@ -60,7 +60,14 @@ procedure Poll_Results is
       Receive_Attached (Version, Value, Partial);
       Switch_To (Back);
    end Files_In;
+
+   procedure Media_In (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean) is
+   begin
+      Switch_To (Owner (Version.Id));
+      Receive_Media (Version, Value, Partial);
+      Switch_To (Back);
+   end Media_In;
 begin
    Poll (App, Thumbnail'Access, Tile'Access, Geometry'Access, Details'Access, Missing'Access, Text_Ready'Access,
-         Signed'Access, Files_In'Access);
+         Signed'Access, Files_In'Access, Media_In'Access);
 end Poll_Results;

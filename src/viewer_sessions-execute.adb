@@ -190,6 +190,7 @@ begin
          Viewer_Signatures.Read (Doc, Cancel, J.Anchors, J.Signed, J.Signed_Partial, J.System_Trust,
                                  (if J.Online then Viewer_Revocation.Fetch'Access else null));
          Viewer_Attachments.Read (Doc, Cancel, J.Attached, J.Attached_Partial);
+         Viewer_Media.Read (Doc, Cancel, J.Media, J.Media_Partial);
          Result := Success;
       elsif J.Describing then
          declare

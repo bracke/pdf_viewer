@@ -17,7 +17,9 @@ package Viewer_Details is
    --  @enum Information Document property.
    --  @enum Widget A form field widget on the page that can be filled in.
    --  @enum Signature A checked digital signature of the document.
-   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature, Attachment);
+   --  @enum Attachment An attached file.
+   --  @enum Media A sound or video of the document.
+   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature, Attachment, Media);
    --  Sanitized display row.
    --  @field Category Sidebar group.
    --  @field Caption User-visible inert title.
@@ -39,6 +41,7 @@ package Viewer_Details is
    --  @field Locked_Text The annotation's text must not change.
    --  @field Recolourable The annotation is of a kind whose colour copies can change.
    --  @field Full_Text The annotation's whole text, exact UTF-8, when it is at most 4096 bytes.
+   --  @field Clip A sound or video's position in the tab's media, else 0.
    type Row is record
       Category : Kind := Information;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
@@ -58,6 +61,7 @@ package Viewer_Details is
       Locked, Locked_Text : Boolean := False;
       Recolourable : Boolean := False;
       Full_Text : Ada.Strings.Unbounded.Unbounded_String;
+      Clip : Natural := 0;
    end record;
    --  Reader-owned row storage.
    package Rows is new Ada.Containers.Vectors (Positive, Row);

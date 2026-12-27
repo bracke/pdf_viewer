@@ -75,7 +75,7 @@ is
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Add_Trust, Remove_Trust,
-                         Clear_Trust, List_Printers, Print_Job, Compare_Job);
+                         Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -102,6 +102,9 @@ is
       --  A comparison's changes, and whether it read everything.
       Changes : Viewer_Compare.Change_Vectors.Vector;
       Complete : Boolean := True;
+      --  A sound or video to play, and what it was made into; the player takes Media.
+      Clip : Viewer_Media.Summary;
+      Media : Viewer_Media.Prepared;
    end record;
    --  Write a user-selected file on the writer task.
    --  @param Store Private directory to protect.
@@ -141,7 +144,8 @@ is
    --  The certificates the user trusts, in DER.
    Anchors : Viewer_Signatures.Anchor_Lists.Vector;
    Tree : Accessibility_Node_Vectors.Vector;
-   type Binding_Kind is (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget, Pick_File);
+   type Binding_Kind is
+     (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget, Pick_File, Pick_Media);
    type Binding is record
       Kind : Binding_Kind := Passive;
       Index : Natural := 0;
@@ -151,6 +155,13 @@ is
    Access_Focus : Natural := 0;
    Published_Tab : Session_Id := 0;
    Attached, Bridge_Failed, RTL : Boolean := False;
+   --  The sound or video playing, from which document and where on its page.
+   Player : Viewer_Players.Player;
+   use type Viewer_Players.Phase;
+   Play_Slot : Natural := 0;
+   Play_Source : Unbounded_String;
+   Play_Item : Viewer_Media.Summary;
+   Play_Seen : Natural := 0;
    Edit_Keys : Viewer_Settings.Shortcuts;
    --  Every language's default stamp text, named Approved in copies; then the locale Code again.
    procedure Name_Stamps (Code : String) is separate;
@@ -233,6 +244,12 @@ is
      (Tabs (Current).Slot > 0 and then States (Tabs (Current).Slot).Loaded
       and then not States (Tabs (Current).Slot).Blocked and then not States (Tabs (Current).Slot).Removed);
    function Can_Edit return Boolean is (Can_Write and then Has_State);
+   --  Play the current tab's Number-th sound or video: made ready on the writer task, then played.
+   procedure Play_Clip (Number : Positive) is separate;
+   --  Play, pause or stop sound and video.
+   procedure Media_Command (Op : Command) is separate;
+   --  Play the current tab's Number-th sound or video, or pause or resume it while it plays.
+   procedure Press_Media (Number : Positive) is separate;
    Known : Descriptions;
    Next : Positive := 1;
    Controls : Buttons;
@@ -616,6 +633,8 @@ is
    procedure Receive_Attached (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
      is separate;
 
+   procedure Receive_Media (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean) is separate;
+
    procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
    begin
       if Panel then
@@ -626,29 +645,7 @@ is
       Win.Dirty := True;
    end Unavailable;
 
-   procedure Forget (Tab : in out View) is
-   begin
-      for T of Thumbs loop
-         if T.Version.Id = Tab.Id then
-            T := (others => <>);
-         end if;
-      end loop;
-      Tab.Slot := 0;
-      Tab.Restored := False;
-      Tab.Spoken := Null_Unbounded_String;
-      Tab.Spoken_Page := 0;
-      Tab.Reader := (others => <>);
-      Tab.Panel := (others => <>);
-      Tab.Fills.Clear;
-      Tab.Signatures.Clear;
-      Tab.Files.Clear;
-      Tab.Changes.Clear;
-      Tab.Compared := Null_Unbounded_String;
-      Tab.Signed_Document := 0;
-      Tab.Past.Count := 0;
-      Tab.Future.Count := 0;
-      Viewer_Images.Retire (Pictures, Tab.Id);
-   end Forget;
+   procedure Forget (Tab : in out View) is separate;
 
    --  A widget's field value: the one entered in the tab, else the document's.
    function Fill_Value (T : View; Item : Viewer_Details.Row) return String is
@@ -944,7 +941,9 @@ is
             if Headless then
                delay 0.002;
             else
-               GPU.Wait_For_Events (if Pending (App) > 0 then 0.008 else 0.05);
+               GPU.Wait_For_Events
+                 (if Pending (App) > 0 or else Viewer_Players.State (Player) = Viewer_Players.Playing then 0.008
+                  else 0.05);
             end if;
          end if;
       end loop;

@@ -49,6 +49,8 @@ i18n = { path = "../../i18n" }
 httpclient = { path = "../../httpclient" }
 ssllib = { path = "../../ssllib" }
 truststores = { path = "../../truststores" }
+videolib = { path = "../../videolib" }
+audiolib = { path = "../../audiolib" }
 
 [build-profiles]
 "*" = "development"

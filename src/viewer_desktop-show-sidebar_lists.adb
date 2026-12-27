@@ -77,6 +77,8 @@ package body Sidebar_Lists is
                   Follow (Item.Target);
                elsif Item.Category = Viewer_Details.Attachment and then Enabled (Save_Attachment) then
                   Execute (Save_Attachment);
+               elsif Item.Category = Viewer_Details.Media and then Item.Clip > 0 then
+                  Play_Clip (Item.Clip);
                else
                   Message := (if Item.Withheld then To_Unbounded_String (Text ("withheld")) else Item.Caption);
                end if;

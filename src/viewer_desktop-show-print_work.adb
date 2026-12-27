@@ -1,7 +1,12 @@
 separate (Viewer_Desktop.Show)
 procedure Print_Work (Request : in out Transfer) is
 begin
-   if Request.Kind = Compare_Job then
+   if Request.Kind = Media_Job then
+      Request.Result :=
+        (if not Request.Permitted then Local.Refused
+         else Viewer_Media.Preparing.Prepare (To_String (Request.Source), Request.Data.Digest, Request.Data.Repair,
+                                              Request.Clip, Request.Media));
+   elsif Request.Kind = Compare_Job then
       Request.Result :=
         (if not Request.Permitted then Local.Refused
          else Viewer_Compare.Compare (To_String (Request.Source), Request.Data.Digest, Request.Data.Repair,

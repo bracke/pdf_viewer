@@ -1,8 +1,14 @@
 separate (Viewer_Desktop.Show)
 function Enabled (Op : Command) return Boolean is
+   --  A sound or video can be played when the document has one, and paused or stopped while one plays.
+   function Media_Enabled (Op : Command) return Boolean is
+     (if Op = Play_Media then Has_State and then Allowed (App, Tabs (Current).Id, Read_Page)
+        and then (for some M of Tabs (Current).Media => M.Embedded)
+      else Viewer_Players.State (Player) /= Viewer_Players.Idle);
    --  Printing needs the document's permission; comparing needs its text and a file opened without a password.
    function Output_Enabled (Op : Command) return Boolean is
-     (Has_State and then
+     (if Op in Play_Media .. Stop_Media then Media_Enabled (Op)
+      else Has_State and then
         (if Op = Print_Document then Allowed (App, Tabs (Current).Id, Print_Pages)
          else not States (Tabs (Current).Slot).Data.Encrypted and then Allowed (App, Tabs (Current).Id, Search_Page)));
    --  Revocation can be checked online for a readable document with signatures.
@@ -30,7 +36,7 @@ function Enabled (Op : Command) return Boolean is
          when Go_Back => Tabs (Current).Past.Count > 0,
          when Go_Forward => Tabs (Current).Future.Count > 0,
          when Reload => Allowed (App, Tabs (Current).Id, Reopen),
-         when Print_Document | Compare_Documents => Output_Enabled (Op),
+         when Print_Document | Compare_Documents | Play_Media .. Stop_Media => Output_Enabled (Op),
          when others => Allowed (App, Tabs (Current).Id, Read_Page));
    --  Whether a command that writes a file or the trusted certificates can run.
    function Saving_Enabled (Op : Command) return Boolean is

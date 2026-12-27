@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Sound and video: media embedded in a document are listed in Details and played on request through videolib
+  and audiolib, drawn in their place on the page, with sound through the platform's sound program (Hostkit
+  PlaySound on Windows, only compile-checked). Lists come from pdflib D54.
 * Compare with another version: the open document's words are diffed with another PDF's on the writer task,
   and the sidebar's Changes section lists what was added, removed or changed, tinted on the pages.
 * Print layout: paper size, orientation, actual size or fit, 2 to 16 pages per sheet and booklets, with a

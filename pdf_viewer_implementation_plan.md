@@ -115,8 +115,16 @@ repaired document is reopened with its repair policy, and its update lists every
 repair rebuilt the page tree from loose pages, the update writes a new tree (pdflib SPECIFICATION D53).
 
 No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
-signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia, 3D, external PDF references, plugins, document scripting or general-purpose
-action execution. No script engine or fallback external PDF renderer may be linked or invoked.
+signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia
+beyond the exception below, 3D, external PDF references, plugins, document scripting or general-purpose
+action execution.
+
+User decision 2026-12-27: sound and video embedded in a document (Screen renditions, Movie, Sound and
+RichMedia assets, listed by pdflib D54) are played when the user asks, through videolib and audiolib, never
+automatically and never from outside the document. Media are decoded on a player task, never the GUI thread;
+sound goes to the platform's sound program (pw-play, paplay or aplay; afplay; PlaySound on Windows) through a
+temporary WAV file deleted when playback stops. Rendition actions, scripts and media players' own controls
+are not run. No script engine or fallback external PDF renderer may be linked or invoked.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,

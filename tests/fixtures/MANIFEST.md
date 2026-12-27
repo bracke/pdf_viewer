@@ -15,6 +15,11 @@ in docs/DEPENDENCIES.md. No third-party PDF engine runs during generation or tes
 * jpx/pillow-gray-53-lrcp.j2k and .oracle.gray supply 60 by 42 grayscale pixels.
 * jbig2/generic-arith-template-0.jb2 and .expected supply 44 by 27 packed monochrome pixels.
 
+media/avi_mjpeg_audio_32x16.avi (6000 bytes, SHA-256 d7c0edc1f044ac01f30b7a50ad6660e342f1330a9dd7f9fd7fcf2ba3eee2e9e9)
+is copied from ../videolib/tests/fixtures/generated, where videolib's MIT-licensed Videolib_Fixtures
+generator (revision 26ecc26) writes it: Motion JPEG 4:2:0 with interleaved PCM sound. The media
+checks embed it in generated PDFs; it is never shipped.
+
 The output-profile probe reads a local RGB ICC file up to 16 MiB. It is not bundled.
 
 Session_Checks reads the pdflib encryption/office-calc-plain.pdf, rc4-40, rc4-128,

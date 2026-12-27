@@ -190,6 +190,32 @@ procedure Tick is
       end if;
    end Advance_Speech;
 
+   --  Redraw every window when the playing media shows a new frame or changes what it does,
+   --  and say when it ends, fails or reaches no sound program.
+   procedure Follow_Media is
+      Now : constant Natural := Viewer_Players.Serial (Player);
+      State : constant Viewer_Players.Phase := Viewer_Players.State (Player);
+   begin
+      if Play_Slot = 0 or else Now = Play_Seen then
+         return;
+      end if;
+      Play_Seen := Now;
+      for S of Shells loop
+         if S.Live then
+            S.Shell.Dirty := True;
+         end if;
+      end loop;
+      if State = Viewer_Players.Ended then
+         Message := To_Unbounded_String (Text ("media_ended"));
+      elsif State = Viewer_Players.Failed then
+         Message := To_Unbounded_String (Text ("media_failed"));
+      elsif State = Viewer_Players.Paused then
+         Message := To_Unbounded_String (Text ("media_paused"));
+      elsif not Viewer_Players.Sound_Heard (Player) then
+         Message := To_Unbounded_String (Text ("media_silent"));
+      end if;
+   end Follow_Media;
+
    --  Say how the last copied region went.
    procedure Report_Copy is
    begin
@@ -398,6 +424,7 @@ begin
    Advance_Presentation;
    Advance_Forward;
    Advance_Speech;
+   Follow_Media;
    Report_Copy;
    Advance_Search;
    Service_Accessibility;

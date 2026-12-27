@@ -236,6 +236,17 @@ file that needs a password, or has more than 500,000 words, is not compared.
 At most 4,000 changes are listed. The changes last until the document is
 reopened.
 
+Sound and video embedded in the document are listed in Details after the
+attached files, with their name, type and page. Choosing one, clicking its
+place on the page, or "Play sound or video" plays it: video is drawn in the
+annotation's place, or centred when it has none, and sound goes to pw-play,
+paplay or aplay on Linux, afplay on macOS, or Windows' own PlaySound. A second
+choice or click pauses and resumes it; "Stop sound or video" ends it. Media are
+never played on their own, nothing outside the document is fetched, a
+document that needs a password cannot have its media played, and the status
+bar says when no sound program was found. Sound and picture are kept in step
+only roughly, because the sound program plays the whole sound on its own.
+
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar
 says when a document has any. Enter or a click on one, a click on a file's

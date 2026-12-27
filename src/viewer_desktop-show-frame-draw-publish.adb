@@ -54,6 +54,33 @@ procedure Publish is
       end loop;
    end Add_Toolbar;
 
+   --  Whether a media row of the tab is what plays.
+   function Is_Playing (R : Viewer_Details.Row) return Boolean is
+     (Play_Slot = Tab.Slot and then R.Clip in 1 .. Tab.Media.Last_Index
+      and then Play_Item.Index = Tab.Media (R.Clip).Index
+      and then Viewer_Players.State (Player) /= Viewer_Players.Idle);
+
+   --  A media button's name: what pressing it does, and the media's name.
+   function Media_Name (R : Viewer_Details.Row) return String is
+     (Text (if Is_Playing (R) then "pause_media" else "play_media") & "  " & To_String (R.Field_Name));
+
+   --  What a media button shows: the phase, and the size of the frame drawn, while it plays.
+   function Media_Description (R : Viewer_Details.Row) return String is
+      Pixels : Guikit.Shared_Bytes.Bytes;
+      Frame_Width, Frame_Height : Natural;
+   begin
+      if not Is_Playing (R) then
+         return "";
+      end if;
+      Viewer_Players.Frame (Player, Pixels, Frame_Width, Frame_Height);
+      return Text (case Viewer_Players.State (Player) is
+                      when Viewer_Players.Paused => "media_paused",
+                      when Viewer_Players.Ended => "media_ended",
+                      when Viewer_Players.Failed => "media_failed",
+                      when others => "media_playing")
+        & (if Frame_Width > 0 then Natural'Image (Frame_Width) & " x" & Natural'Image (Frame_Height) else "");
+   end Media_Description;
+
    --  A link or form field on the shown page, at its place on screen.
    procedure Add_Page_Item (I : Positive; R : Viewer_Details.Row) is
       A : constant Geometry.Point := Forward (Tab.Mapping, R.Bounds.Lower_Left);
@@ -68,6 +95,9 @@ procedure Publish is
       elsif R.Category = Viewer_Details.Link then
          Add_Node (Role_Link, Text ("link") & I'Image, Natural (L), Natural (U),
                    Natural (Right - L), Natural (Bottom - U), (Open_Link, I));
+      elsif R.Category = Viewer_Details.Media then
+         Add_Node (Role_Button, Media_Name (R), Natural (L), Natural (U), Natural (Right - L), Natural (Bottom - U),
+                   (Pick_Media, R.Clip), Description => Media_Description (R), Page_Field => True);
       elsif R.Category = Viewer_Details.Attachment then
          Add_Node (Role_Button, Text ("save_attachment") & "  " & To_String (R.Field_Name), Natural (L), Natural (U),
                    Natural (Right - L), Natural (Bottom - U), (Pick_File, I), Page_Field => True);
@@ -84,6 +114,20 @@ procedure Publish is
       end if;
    end Add_Page_Item;
 
+   --  A button over each sound or video placed on the shown page.
+   procedure Add_Media is
+   begin
+      if Tab.Fixed or else Tab.Mapping.Width = 0 then
+         return;
+      end if;
+      for K in 1 .. Tab.Media.Last_Index loop
+         if Tab.Media (K).Embedded and then Tab.Media (K).Placed and then Tab.Media (K).Page = Tab.Page then
+            Add_Page_Item (K, Viewer_Details.Row'(Category => Viewer_Details.Media, Bounds => Tab.Media (K).Rect,
+                                                  Field_Name => Tab.Media (K).Name, Clip => K, others => <>));
+         end if;
+      end loop;
+   end Add_Media;
+
    procedure Add_Links is
    begin
       if Tab.Panel.Page = Tab.Page and then not Tab.Fixed and then Tab.Mapping.Width > 0 then
@@ -96,6 +140,7 @@ procedure Publish is
             end if;
          end loop;
       end if;
+      Add_Media;
       if not Tab.Fixed and then Tab.Mapping.Width > 0 and then Export_Enabled (Save_Copy) then
          for I in 1 .. Tab.Files.Last_Index loop
             if Tab.Files (I).File > 0 and then Tab.Files (I).File_Page = Tab.Page then

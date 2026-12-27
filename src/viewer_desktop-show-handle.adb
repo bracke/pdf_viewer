@@ -67,6 +67,7 @@ procedure Handle (E : Event) is
          Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
          Config.Print_Document => Print_Document,
          Config.Compare_Documents => Compare_Documents,
+         Config.Play_Media => Play_Media, Config.Pause_Media => Pause_Media, Config.Stop_Media => Stop_Media,
          Config.Present => Present,
          Config.Measure => Measure,
          Config.Magnify => Magnify,
@@ -436,7 +437,33 @@ procedure Handle (E : Event) is
       return False;
    end Click_File;
 
-   function Click_Page return Boolean is (Click_Widget or else Click_Link or else Click_File);
+   --  A click on a sound or video of the page plays it, or pauses and resumes it while it plays.
+   function Click_Media return Boolean is
+   begin
+      if Y not in 76 .. Height - 32 or else Tab.Fixed or else Tab.Mapping.Width = 0 or else Tab.Media.Is_Empty then
+         return False;
+      end if;
+      declare
+         P : constant Geometry.Point := Inverse (Tab.Mapping, (Long_Float (Page_X), Long_Float (Y)));
+      begin
+         for K in 1 .. Tab.Media.Last_Index loop
+            declare
+               M : Viewer_Media.Summary renames Tab.Media (K);
+            begin
+               if M.Embedded and then M.Placed and then M.Page = Tab.Page
+                 and then P.X in M.Rect.Lower_Left.X .. M.Rect.Upper_Right.X
+                 and then P.Y in M.Rect.Lower_Left.Y .. M.Rect.Upper_Right.Y
+               then
+                  Press_Media (K);
+                  return True;
+               end if;
+            end;
+         end loop;
+      end;
+      return False;
+   end Click_Media;
+
+   function Click_Page return Boolean is (Click_Widget or else Click_Link or else Click_File or else Click_Media);
 
    procedure Click_Controls is
    begin

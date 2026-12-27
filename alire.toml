@@ -24,6 +24,8 @@ messages = "*"
 i18n = "*"
 httpclient = "^1.0.0"
 truststores = "*"
+videolib = "*"
+audiolib = "*"
 
 [[pins]]
 pdflib = { path = "../pdflib" }
@@ -44,6 +46,8 @@ i18n = { path = "../i18n" }
 httpclient = { path = "../httpclient" }
 ssllib = { path = "../ssllib" }
 truststores = { path = "../truststores" }
+videolib = { path = "../videolib" }
+audiolib = { path = "../audiolib" }
 
 [build-profiles]
 "*" = "development"

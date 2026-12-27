@@ -714,6 +714,8 @@ package body Windowing is
 
    procedure Cleanup is
    begin
+      Viewer_Players.Stop (Player);
+      Play_Slot := 0;
       Clear (Entry_Text);
       if Attached then
          for I in Shells'Range loop
