@@ -239,13 +239,16 @@ reopened.
 Sound and video embedded in the document are listed in Details after the
 attached files, with their name, type and page. Choosing one, clicking its
 place on the page, or "Play sound or video" plays it: video is drawn in the
-annotation's place, or centred when it has none, and sound goes to pw-play,
-paplay or aplay on Linux, afplay on macOS, or Windows' own PlaySound. A second
+annotation's place, or centred when it has none. Sound goes straight to the
+system's sound output (PulseAudio or PipeWire on Linux, Core Audio on macOS,
+waveOut on Windows), and the picture is timed by the sound actually heard, so
+the two stay in step and a pause stops both at once. Where there is no sound
+output, the sound goes to pw-play, paplay or aplay on Linux, afplay on macOS,
+or Windows' own PlaySound instead, and is then only roughly in step. A second
 choice or click pauses and resumes it; "Stop sound or video" ends it. Media are
 never played on their own, nothing outside the document is fetched, a
 document that needs a password cannot have its media played, and the status
-bar says when no sound program was found. Sound and picture are kept in step
-only roughly, because the sound program plays the whole sound on its own.
+bar says when no sound could be played.
 
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar

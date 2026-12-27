@@ -122,8 +122,9 @@ action execution.
 User decision 2026-12-27: sound and video embedded in a document (Screen renditions, Movie, Sound and
 RichMedia assets, listed by pdflib D54) are played when the user asks, through videolib and audiolib, never
 automatically and never from outside the document. Media are decoded on a player task, never the GUI thread;
-sound goes to the platform's sound program (pw-play, paplay or aplay; afplay; PlaySound on Windows) through a
-temporary WAV file deleted when playback stops. Rendition actions, scripts and media players' own controls
+sound goes to the system's sound output through Hostkit.Audio_Output, and the video follows the frames
+heard; only where there is no such output does it go to the platform's sound program (pw-play, paplay or
+aplay; afplay; PlaySound on Windows) through a temporary WAV file deleted when playback stops. Rendition actions, scripts and media players' own controls
 are not run. No script engine or fallback external PDF renderer may be linked or invoked.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by

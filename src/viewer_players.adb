@@ -14,6 +14,7 @@ package body Viewer_Players is
    use type Ada.Real_Time.Time;
    use type Ada.Streams.Stream_Element_Offset;
    use type Videolib.Status_Code;
+   use type Videolib.Tick;
    use type Viewer_Media.Bytes_Access;
 
    protected body Control is
@@ -102,8 +103,32 @@ package body Viewer_Players is
       end;
    end Draw;
 
+   --  The clock a video session runs on: what the Runner last set, from the sound heard or elapsed time.
+   type Sound_Clock is limited new Videolib.Playback.Clock with record
+      Value : Videolib.Tick := 0 with Atomic;
+   end record;
+
+   overriding function Now (Item : Sound_Clock) return Videolib.Tick is (Item.Value);
+
+   --  How far into the sound the listener has got, or Otherwise when the sound output does not play it.
+   function Heard_Or (Sound : Viewer_Sound.Playing; Otherwise : Duration) return Duration is
+     (if Viewer_Sound.Through_Output (Sound) then Viewer_Sound.Heard (Sound) else Otherwise);
+
+   --  Whether a sound without video is over: all heard on the sound output, else Played reached Length.
+   function Sound_Done (Sound : in out Viewer_Sound.Playing; Played, Length : Duration) return Boolean is
+   begin
+      if Viewer_Sound.Through_Output (Sound) then
+         return Viewer_Sound.Finished (Sound);
+      end if;
+      return Played >= Length;
+   end Sound_Done;
+
    task body Runner is
       Mine : Viewer_Media.Prepared;
+      --  Before the session, which holds on to it until it is closed.
+      Time : aliased Sound_Clock;
+      --  What the clock had reached when the video last started again from the beginning: it never goes back.
+      Restarts : Videolib.Tick := 0;
       Session : Videolib.Playback.Session;
       Sound : Viewer_Sound.Playing;
       Status : Videolib.Status_Code := Videolib.Ok;
@@ -116,13 +141,31 @@ package body Viewer_Players is
       Length : Duration := 0.0;
       Current : Phase := Playing;
 
+      --  How far the media has got: the sound heard, while the sound output plays it; else elapsed time.
       function Played return Duration is
-        (if Current = Playing then Before + Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Started) else Before);
+        (if Current /= Playing then Before
+         else Heard_Or (Sound, Before + Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Started)));
+
+      --  The session's clock follows Played, so frames are shown when their sound is heard.
+      procedure Set_Clock is
+      begin
+         Time.Value := Restarts + Videolib.Tick (Long_Float (Played) * 1.0E9);
+      end Set_Clock;
+
+      --  The sound output has played all: the picture goes on by elapsed time from where the sound ended.
+      procedure Sound_Over is
+      begin
+         if Viewer_Sound.Through_Output (Sound) and then Viewer_Sound.Finished (Sound) then
+            Before := Viewer_Sound.Heard (Sound);
+            Started := Ada.Real_Time.Clock;
+            Viewer_Sound.Stop (Sound);
+         end if;
+      end Sound_Over;
 
       procedure Sound_From (Point : Duration) is
       begin
          if Mine.Wave /= null and then Mine.Rate > 0 and then Mine.Channels > 0 then
-            Link.Set_Heard (Viewer_Sound.Start (Sound, Mine.Wave.all, Mine.Rate, Mine.Channels, Point));
+            Link.Set_Heard (Viewer_Sound.Start (Sound, Mine.Wave, Mine.Rate, Mine.Channels, Point));
          end if;
       end Sound_From;
 
@@ -158,6 +201,7 @@ package body Viewer_Players is
                if Mine.Video /= null then
                   Videolib.Playback.Stop (Session, Status);
                end if;
+               Restarts := Time.Value;
                Before := 0.0;
                Resume;
             when Idle | Failed =>
@@ -168,6 +212,8 @@ package body Viewer_Players is
       --  One step of a video: the frame that became due, drawn; events read.
       procedure Video_Step is
       begin
+         Sound_Over;
+         Set_Clock;
          Videolib.Playback.Poll (Session, Frame, Status);
          loop
             Videolib.Playback.Next_Event (Session, Event, Got);
@@ -194,7 +240,7 @@ package body Viewer_Players is
          Length := Duration (Long_Float (Mine.Wave'Length - 44) / Long_Float (Mine.Rate * Mine.Channels * 2));
       end if;
       if Mine.Video /= null then
-         Videolib.Playback.Open_Memory (Session, Mine.Video.all, Status);
+         Videolib.Playback.Open_Memory (Session, Mine.Video.all, Status, Time => Time'Unchecked_Access);
          if Status = Videolib.Ok then
             Videolib.Playback.Play (Session, Status);
          end if;
@@ -212,9 +258,10 @@ package body Viewer_Players is
          if Request = Toggle_Order then
             Toggle;
          end if;
+         Viewer_Sound.Feed (Sound);
          if Current = Playing and then Mine.Video /= null then
             Video_Step;
-         elsif Current = Playing and then Played >= Length then
+         elsif Current = Playing and then Sound_Done (Sound, Played, Length) then
             Before := Length;
             Change (Ended);
          else

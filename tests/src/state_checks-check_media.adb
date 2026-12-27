@@ -1,10 +1,12 @@
 with Ada.Containers;
 with Ada.Environment_Variables;
+with Ada.Real_Time;
 with Ada.Streams;
 with Ada.Streams.Stream_IO;
 with Ada.Text_IO;
 with Guikit.Shared_Bytes;
 with Hostkit;
+with Hostkit.Audio_Output;
 with Hostkit.Host;
 with Pdflib.Media;
 with Pdflib.Testing.Writer;
@@ -295,9 +297,112 @@ procedure Check_Media is
       Check_Unheard (Sound);
       Assert (Inspect (Movie_File).Digest = Before.Digest, "the document is not written");
    end Check_Files;
+   --  The fixture video, with Seconds of silence as its sound: nothing is heard.
+   function Silent_Video (Seconds : Duration) return M.Prepared is
+      use Ada.Streams.Stream_IO;
+      Input : File_Type;
+      Last : Ada.Streams.Stream_Element_Offset;
+      Rate : constant := 11_025;
+   begin
+      return Result : M.Prepared do
+         Open (Input, In_File, Root & "tests/fixtures/media/avi_mjpeg_audio_32x16.avi");
+         Result.Video := new M.Bytes (1 .. Ada.Streams.Stream_Element_Offset (Size (Input)));
+         Read (Input, Result.Video.all, Last);
+         Close (Input);
+         Result.Wave := new M.Bytes'
+           (M.Wave_File ([1 .. Ada.Streams.Stream_Element_Offset (2 * Natural (Seconds * Rate)) => 0], Rate, 1));
+         Result.Rate := Rate;
+         Result.Channels := 1;
+         Result.Title := To_Unbounded_String ("silence.avi");
+      end return;
+   end Silent_Video;
+
+   --  Played through the system's sound output where it has one: the picture follows the sound heard,
+   --  a pause and a resume carry on from where hearing stopped, and a sound alone ends when its last
+   --  sample is heard. Without an output, the player falls back to the sound programs.
+   procedure Check_Output is
+      --  Whether the system's sound output opens here: not on a machine with no sound server.
+      function Output_Opens return Boolean is
+         use type Hostkit.Audio_Output.Outcome;
+         Probe : Hostkit.Audio_Output.Device;
+         Result : Hostkit.Audio_Output.Outcome;
+         Reason : Unbounded_String;
+      begin
+         Hostkit.Audio_Output.Open (Probe, 11_025, 1, "pdf_viewer_tests", Result, Reason);
+         Hostkit.Audio_Output.Close (Probe);
+         return Result = Hostkit.Audio_Output.Done;
+      end Output_Opens;
+
+      --  The sound output takes the sound, not a program, and hearing runs from the start point to the end.
+      procedure Check_Heard (Wave : M.Bytes_Access) is
+         Sound : Viewer_Sound.Playing;
+         Last : Duration := 0.1;
+      begin
+         Assert (Viewer_Sound.Start (Sound, Wave, 11_025, 1, 0.1) and then Viewer_Sound.Through_Output (Sound),
+                 "the sound went to a program while the sound output opens");
+         for Step in 1 .. 300 loop
+            Viewer_Sound.Feed (Sound);
+            Assert (Viewer_Sound.Heard (Sound) >= Last and then Viewer_Sound.Heard (Sound) <= 0.31,
+                    "hearing went back or past the end");
+            Last := Viewer_Sound.Heard (Sound);
+            exit when Viewer_Sound.Finished (Sound);
+            delay 0.01;
+         end loop;
+         Assert (Viewer_Sound.Finished (Sound) and then Viewer_Sound.Heard (Sound) >= 0.29,
+                 "the sound did not finish at its end");
+         Viewer_Sound.Stop (Sound);
+      end Check_Heard;
+
+      Item : P.Player;
+      Video : M.Prepared := Silent_Video (0.4);
+      Sound : M.Prepared := Silent_Video (0.3);
+      Pixels : Guikit.Shared_Bytes.Bytes;
+      Width, Height : Natural := 0;
+      Paused_At : Duration;
+   begin
+      Viewer_Sound.Program := Null_Unbounded_String;
+      M.Free (Sound.Video);
+      if not Output_Opens then
+         M.Release (Video);
+         M.Release (Sound);
+         return;
+      end if;
+      Check_Heard (Sound.Wave);
+      P.Start (Item, Video);
+      Wait_For (Item, P.Playing, 2.0, "output playing");
+      delay 0.15;
+      P.Frame (Item, Pixels, Width, Height);
+      Assert (Width > 0 and then P.Position (Item) > 0.0 and then P.Position (Item) < 0.4,
+              "a frame drawn while the sound is heard");
+      P.Toggle (Item);
+      Wait_For (Item, P.Paused, 2.0, "paused on the output");
+      Paused_At := P.Position (Item);
+      delay 0.1;
+      Assert (P.Position (Item) = Paused_At, "hearing went on while paused");
+      P.Toggle (Item);
+      Wait_For (Item, P.Playing, 2.0, "resumed on the output");
+      Assert (P.Position (Item) >= Paused_At, "resuming went back");
+      Wait_For (Item, P.Ended, 5.0, "video ended on the output");
+      P.Stop (Item);
+      declare
+         use type Ada.Real_Time.Time;
+         Begun : constant Ada.Real_Time.Time := Ada.Real_Time.Clock;
+      begin
+         P.Start (Item, Sound);
+         Wait_For (Item, P.Ended, 5.0, "sound ended on the output");
+         Assert (Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Begun) >= 0.28 and then P.Position (Item) >= 0.29,
+                 "the sound ended before its last sample was heard");
+      end;
+      P.Stop (Item);
+   exception
+      when others =>  --  AQ: audited exception boundary. A player left running would hold up the program's end.
+         P.Stop (Item);
+         raise;
+   end Check_Output;
 begin
    Check_Samples;
    Check_Wave;
    Check_Commands;
    Check_Files;
+   Check_Output;
 end Check_Media;
