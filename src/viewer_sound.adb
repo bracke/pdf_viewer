@@ -50,60 +50,6 @@ package body Viewer_Sound is
       return True;
    end Command;
 
-   --  How many bytes a stretch of time is, in whole frames.
-   function Bytes_Of (Item : Playing; Span : Duration) return Natural is
-     (Natural (Long_Float (Span) * Long_Float (Item.Rate)) * Item.Channels * 2);
-
-   procedure Feed (Item : in out Playing) is
-      use type Hostkit.Audio_Output.Frame_Count;
-      Result : Hostkit.Audio_Output.Outcome;
-      Reason : Unbounded_String;
-      Last : Natural;
-   begin
-      if not Item.Live or else Item.Drained then
-         return;
-      end if;
-      Last := Item.Wave'Length - 44;
-      --  A fiftieth of a second at a time while less than a tenth waits to be heard.
-      while Item.Cursor < Last
-        and then Hostkit.Audio_Output.Written (Item.Output) - Hostkit.Audio_Output.Played (Item.Output)
-          < Hostkit.Audio_Output.Frame_Count (Item.Rate / 10)
-      loop
-         declare
-            Count : constant Natural := Natural'Min (Last - Item.Cursor, Bytes_Of (Item, 0.02));
-            From : constant Ada.Streams.Stream_Element_Offset :=
-              Item.Wave'First + 44 + Ada.Streams.Stream_Element_Offset (Item.Cursor);
-         begin
-            Hostkit.Audio_Output.Write
-              (Item.Output, Item.Wave (From .. From + Ada.Streams.Stream_Element_Offset (Count) - 1), Result, Reason);
-            exit when Count = 0 or else Hostkit.Audio_Output."/=" (Result, Hostkit.Audio_Output.Done);
-            Item.Cursor := Item.Cursor + Count;
-         end;
-      end loop;
-   end Feed;
-
-   function Through_Output (Item : Playing) return Boolean is (Item.Live);
-
-   function Heard (Item : Playing) return Duration is
-     (Duration (Long_Float (Item.First_Frame + Natural (Hostkit.Audio_Output.Played (Item.Output)))
-                / Long_Float (Item.Rate)));
-
-   function Finished (Item : in out Playing) return Boolean is
-      use type Hostkit.Audio_Output.Frame_Count;
-      Result : Hostkit.Audio_Output.Outcome;
-   begin
-      --  All fed and less than a twentieth of a second left to hear: wait for that and the device's own
-      --  delay, so a picture is never held up for longer.
-      if not Item.Drained and then Item.Cursor >= Item.Wave'Length - 44
-        and then Hostkit.Audio_Output.Written (Item.Output) - Hostkit.Audio_Output.Played (Item.Output)
-          <= Hostkit.Audio_Output.Frame_Count (Item.Rate / 20)
-      then
-         Hostkit.Audio_Output.Drain (Item.Output, Result);
-         Item.Drained := True;
-      end if;
-      return Item.Drained;
-   end Finished;
-
    procedure Stop (Item : in out Playing) is
       Status : Hostkit.Spawn.Status;
       --  Nothing is left to do when stopping fails: the program just runs out.
@@ -112,11 +58,6 @@ package body Viewer_Sound is
       Removed : Hostkit.Fs.Delete_Tree_Outcome;
       pragma Unreferenced (Removed);
    begin
-      if Item.Live then
-         Hostkit.Audio_Output.Close (Item.Output);
-         Item.Live := False;
-         Item.Drained := False;
-      end if;
       if Item.Running then
          if Hostkit.Host.Current = Hostkit.Host.Windows and then Length (Program) = 0 then
             Hostkit.Sound.Stop;
@@ -173,47 +114,14 @@ package body Viewer_Sound is
          return False;
    end Write;
 
-   --  Opens the sound output for the samples from From on; False where there is none.
-   function Start_Output
-     (Item : in out Playing; Wave : not null Viewer_Media.Bytes_Access; Rate, Channels : Positive; From : Duration)
-      return Boolean
-   is
-      Result : Hostkit.Audio_Output.Outcome;
-      Reason : Unbounded_String;
-      Frames : constant Natural := (Wave'Length - 44) / (Channels * 2);
-   begin
-      if Length (Program) > 0 or else Wave'Length < 44 or else Rate not in Hostkit.Audio_Output.Sample_Rate
-        or else Channels > Hostkit.Audio_Output.Most_Channels or else not Hostkit.Audio_Output.Is_Supported
-      then
-         return False;
-      end if;
-      Hostkit.Audio_Output.Open (Item.Output, Rate, Channels, "PDF Viewer", Result, Reason);
-      if Hostkit.Audio_Output."/=" (Result, Hostkit.Audio_Output.Done) then
-         return False;
-      end if;
-      Item.Live := True;
-      Item.Drained := False;
-      Item.Wave := Wave;
-      Item.Rate := Rate;
-      Item.Channels := Channels;
-      Item.First_Frame := Natural'Min (Frames, Natural (Long_Float (From) * Long_Float (Rate)));
-      Item.Cursor := Item.First_Frame * Channels * 2;
-      Feed (Item);
-      return True;
-   end Start_Output;
-
    function Start
-     (Item : in out Playing; Wave : not null Viewer_Media.Bytes_Access; Rate, Channels : Positive; From : Duration)
-      return Boolean
+     (Item : in out Playing; Wave : Viewer_Media.Bytes; Rate, Channels : Positive; From : Duration) return Boolean
    is
       Name : Unbounded_String;
       Arguments : Hostkit.String_Vectors.Vector;
       Options : Hostkit.Spawn.Options;
    begin
       Stop (Item);
-      if Start_Output (Item, Wave, Rate, Channels, From) then
-         return True;
-      end if;
       Item.Folder := To_Unbounded_String (Hostkit.Fs.Create_Temporary_Directory ("pdf-viewer-sound"));
       if Length (Item.Folder) = 0 then
          return False;
@@ -221,7 +129,7 @@ package body Viewer_Sound is
       declare
          Path : constant String := To_String (Item.Folder) & "/sound.wav";
       begin
-         if not Write (Path, Wave.all, Rate, Channels, From) then
+         if not Write (Path, Wave, Rate, Channels, From) then
             Stop (Item);
             return False;
          end if;

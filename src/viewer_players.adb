@@ -1,11 +1,13 @@
 with Ada.Containers;
+with Audiolib;
+with Audiolib.Playback;
 with Ada.Real_Time;
 with Ada.Streams;
 with Ada.Unchecked_Deallocation;
 with Interfaces;
 with Videolib;
 with Videolib.Frames;
-with Videolib.Playback;
+with Videolib.Players;
 with Videolib.Rendering;
 with Viewer_Sound;
 
@@ -14,7 +16,7 @@ package body Viewer_Players is
    use type Ada.Real_Time.Time;
    use type Ada.Streams.Stream_Element_Offset;
    use type Videolib.Status_Code;
-   use type Videolib.Tick;
+   use type Audiolib.Status_Code;
    use type Viewer_Media.Bytes_Access;
 
    protected body Control is
@@ -103,153 +105,150 @@ package body Viewer_Players is
       end;
    end Draw;
 
-   --  The clock a video session runs on: what the Runner last set, from the sound heard or elapsed time.
-   type Sound_Clock is limited new Videolib.Playback.Clock with record
-      Value : Videolib.Tick := 0 with Atomic;
-   end record;
-
-   overriding function Now (Item : Sound_Clock) return Videolib.Tick is (Item.Value);
-
-   --  How far into the sound the listener has got, or Otherwise when the sound output does not play it.
-   function Heard_Or (Sound : Viewer_Sound.Playing; Otherwise : Duration) return Duration is
-     (if Viewer_Sound.Through_Output (Sound) then Viewer_Sound.Heard (Sound) else Otherwise);
-
-   --  Whether a sound without video is over: all heard on the sound output, else Played reached Length.
-   function Sound_Done (Sound : in out Viewer_Sound.Playing; Played, Length : Duration) return Boolean is
-   begin
-      if Viewer_Sound.Through_Output (Sound) then
-         return Viewer_Sound.Finished (Sound);
-      end if;
-      return Played >= Length;
-   end Sound_Done;
+   --  The media went to the system's sound output through the library players, or to a sound program.
+   type Route is (Library, Program);
 
    task body Runner is
       Mine : Viewer_Media.Prepared;
-      --  Before the session, which holds on to it until it is closed.
-      Time : aliased Sound_Clock;
-      --  What the clock had reached when the video last started again from the beginning: it never goes back.
-      Restarts : Videolib.Tick := 0;
-      Session : Videolib.Playback.Session;
+      --  A video, with its sound, and a sound alone: played by videolib and audiolib, timed by the sound heard.
+      Movie : Videolib.Players.Player;
+      Clip : Audiolib.Playback.Player;
+      --  A sound alone where there is no sound output, or for a test's stand-in program.
       Sound : Viewer_Sound.Playing;
+      Way : Route := Library;
       Status : Videolib.Status_Code := Videolib.Ok;
-      Frame : Videolib.Frames.Frame;
-      Event : Videolib.Playback.Event;
-      Got : Videolib.Status_Code;
       Request : Order;
       Started : Ada.Real_Time.Time := Ada.Real_Time.Clock;
       Before : Duration := 0.0;
       Length : Duration := 0.0;
       Current : Phase := Playing;
+      Shown_Serial : Natural := 0;
+      Frame : Videolib.Frames.Frame;
 
-      --  How far the media has got: the sound heard, while the sound output plays it; else elapsed time.
+      --  A test's stand-in program takes the sound, so nothing is heard.
+      function Testing return Boolean is (Ada.Strings.Unbounded.Length (Viewer_Sound.Program) > 0);
+
+      --  How far the media has got; while not playing, where it stood when that stopped.
       function Played return Duration is
         (if Current /= Playing then Before
-         else Heard_Or (Sound, Before + Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Started)));
-
-      --  The session's clock follows Played, so frames are shown when their sound is heard.
-      procedure Set_Clock is
-      begin
-         Time.Value := Restarts + Videolib.Tick (Long_Float (Played) * 1.0E9);
-      end Set_Clock;
-
-      --  The sound output has played all: the picture goes on by elapsed time from where the sound ended.
-      procedure Sound_Over is
-      begin
-         if Viewer_Sound.Through_Output (Sound) and then Viewer_Sound.Finished (Sound) then
-            Before := Viewer_Sound.Heard (Sound);
-            Started := Ada.Real_Time.Clock;
-            Viewer_Sound.Stop (Sound);
-         end if;
-      end Sound_Over;
-
-      procedure Sound_From (Point : Duration) is
-      begin
-         if Mine.Wave /= null and then Mine.Rate > 0 and then Mine.Channels > 0 then
-            Link.Set_Heard (Viewer_Sound.Start (Sound, Mine.Wave, Mine.Rate, Mine.Channels, Point));
-         end if;
-      end Sound_From;
+         elsif Mine.Video /= null then Duration (Long_Float (Movie.Position) / 1.0E9)
+         elsif Way = Library then
+           (if Clip.Sample_Rate = 0 then Before
+            else Duration (Long_Float (Clip.Position) / Long_Float (Clip.Sample_Rate)))
+         else Before + Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Started));
 
       procedure Change (Value : Phase) is
       begin
+         if Current = Playing and then Value /= Playing then
+            Before := Played;
+         end if;
          Current := Value;
          Link.Set_Phase (Value);
       end Change;
 
-      procedure Resume is
+      --  The sound program from a point, where the library players cannot play the sound.
+      procedure Program_From (Point : Duration) is
+      begin
+         Started := Ada.Real_Time.Clock;
+         Before := Point;
+         Link.Set_Heard (Viewer_Sound.Start (Sound, Mine.Wave.all, Mine.Rate, Mine.Channels, Point));
+      end Program_From;
+
+      procedure Begin_Media is
+         Got : Audiolib.Status_Code := Audiolib.Unsupported_Feature;
       begin
          if Mine.Video /= null then
-            Videolib.Playback.Play (Session, Status);
+            if Testing or else not Audiolib.Playback.Output_Available then
+               --  The picture from videolib, the sound from a program, roughly in step.
+               Movie.Play_Memory (Mine.Video.all, Status, Sound => False, Name_Shown => "PDF Viewer");
+               if Status = Videolib.Ok and then Mine.Wave /= null and then Mine.Rate > 0 and then Mine.Channels > 0
+               then
+                  Way := Program;
+                  Program_From (0.0);
+               end if;
+            else
+               Movie.Play_Memory (Mine.Video.all, Status, Name_Shown => "PDF Viewer");
+            end if;
+         elsif Mine.Wave /= null and then Mine.Rate > 0 and then Mine.Channels > 0 then
+            Length := Duration (Long_Float (Mine.Wave'Length - 44) / Long_Float (Mine.Rate * Mine.Channels * 2));
+            if not Testing then
+               Clip.Play_Memory (Mine.Wave.all, Got, Name_Shown => "PDF Viewer");
+            end if;
+            if Got = Audiolib.Ok then
+               Way := Library;
+               Link.Set_Heard (True);
+            else
+               Way := Program;
+               Program_From (0.0);
+            end if;
          end if;
-         Started := Ada.Real_Time.Clock;
-         Sound_From (Before);
-         Change (Playing);
-      end Resume;
+      end Begin_Media;
 
       procedure Toggle is
       begin
          case Current is
             when Playing =>
                Before := Played;
-               if Mine.Video /= null then
-                  Videolib.Playback.Pause (Session, Status);
+               Movie.Pause;
+               Clip.Pause;
+               if Way = Program then
+                  Viewer_Sound.Stop (Sound);
                end if;
-               Viewer_Sound.Stop (Sound);
                Change (Paused);
-            when Paused =>
-               Resume;
-            when Ended =>
-               if Mine.Video /= null then
-                  Videolib.Playback.Stop (Session, Status);
+            when Paused | Ended =>
+               if Current = Ended then
+                  Before := 0.0;
                end if;
-               Restarts := Time.Value;
-               Before := 0.0;
-               Resume;
+               Movie.Resume;
+               Clip.Resume;
+               if Way = Program then
+                  Program_From (Before);
+               end if;
+               Change (Playing);
             when Idle | Failed =>
                null;
          end case;
       end Toggle;
 
-      --  One step of a video: the frame that became due, drawn; events read.
-      procedure Video_Step is
+      --  The state of the library players, and a new picture drawn.
+      procedure Follow is
       begin
-         Sound_Over;
-         Set_Clock;
-         Videolib.Playback.Poll (Session, Frame, Status);
-         loop
-            Videolib.Playback.Next_Event (Session, Event, Got);
-            exit when Got /= Videolib.Ok;
-         end loop;
-         if Status = Videolib.Ok then
-            Draw (Frame, Link);
-         elsif Status = Videolib.End_Of_Stream then
-            Before := Played;
-            Change (Ended);
-         elsif Status in Videolib.Would_Block | Videolib.Need_Output | Videolib.Timestamp_Unavailable then
-            delay 0.005;
-         else
-            Before := Played;
+         if Mine.Video /= null then
+            if Movie.Serial /= Shown_Serial then
+               Shown_Serial := Movie.Serial;
+               Movie.Current_Frame (Frame);
+               Draw (Frame, Link);
+            end if;
+            case Movie.State is
+               when Videolib.Players.Ended =>
+                  Viewer_Sound.Stop (Sound);
+                  Change (Ended);
+               when Videolib.Players.Failed | Videolib.Players.Idle =>
+                  Viewer_Sound.Stop (Sound);
+                  Change (Failed);
+               when others =>
+                  null;
+            end case;
+         elsif Way = Library then
+            case Clip.State is
+               when Audiolib.Playback.Ended => Change (Ended);
+               when Audiolib.Playback.Failed | Audiolib.Playback.Idle => Change (Failed);
+               when others => null;
+            end case;
+         elsif Played >= Length then
+            Before := Length;
             Viewer_Sound.Stop (Sound);
-            Change (Failed);
+            Change (Ended);
          end if;
-      end Video_Step;
+      end Follow;
    begin
       accept Begin_Play (Media : Viewer_Media.Prepared) do
          Mine := Media;
       end Begin_Play;
-      if Mine.Wave /= null and then Mine.Rate > 0 and then Mine.Channels > 0 then
-         Length := Duration (Long_Float (Mine.Wave'Length - 44) / Long_Float (Mine.Rate * Mine.Channels * 2));
-      end if;
-      if Mine.Video /= null then
-         Videolib.Playback.Open_Memory (Session, Mine.Video.all, Status, Time => Time'Unchecked_Access);
-         if Status = Videolib.Ok then
-            Videolib.Playback.Play (Session, Status);
-         end if;
-      end if;
+      Begin_Media;
       if Status /= Videolib.Ok then
          Change (Failed);
       else
-         Started := Ada.Real_Time.Clock;
-         Sound_From (0.0);
          Change (Playing);
       end if;
       loop
@@ -258,22 +257,20 @@ package body Viewer_Players is
          if Request = Toggle_Order then
             Toggle;
          end if;
-         Viewer_Sound.Feed (Sound);
-         if Current = Playing and then Mine.Video /= null then
-            Video_Step;
-         elsif Current = Playing and then Sound_Done (Sound, Played, Length) then
-            Before := Length;
-            Change (Ended);
-         else
-            delay 0.02;
+         if Current = Playing then
+            Follow;
          end if;
          Link.Set_Position (Played);
+         delay (if Current = Playing then 0.008 else 0.02);
       end loop;
+      Movie.Stop;
+      Clip.Stop;
       Viewer_Sound.Stop (Sound);
-      Videolib.Playback.Close (Session);
       Viewer_Media.Release (Mine);
    exception
       when others =>  --  AQ: audited exception boundary. A player that fails says so; the window goes on.
+         Movie.Stop;
+         Clip.Stop;
          Viewer_Sound.Stop (Sound);
          Viewer_Media.Release (Mine);
          Link.Set_Phase (Failed);

@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-* Sound and picture in step: embedded sound now plays through the system's sound output (Hostkit.Audio_Output),
-  and the video is timed by the frames actually heard, so a pause stops both and nothing drifts. The sound
-  programs remain as a fallback where there is no sound output.
+* Sound and picture in step: media now play through videolib's and audiolib's own players (Videolib.Players,
+  Audiolib.Playback), which send the sound to the system's sound output and time the video by the frames
+  actually heard, so a pause stops both and nothing drifts. The sound programs remain as a fallback where there
+  is no sound output.
 * Sound and video: media embedded in a document are listed in Details and played on request through videolib
   and audiolib, drawn in their place on the page, with sound through the platform's sound program (Hostkit
   PlaySound on Windows, only compile-checked). Lists come from pdflib D54.

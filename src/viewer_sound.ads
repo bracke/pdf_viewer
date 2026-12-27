@@ -2,15 +2,13 @@ with Ada.Strings.Unbounded;
 with Hostkit;
 with Hostkit.Host;
 with Viewer_Media;
-private with Hostkit.Audio_Output;
 private with Hostkit.Spawn;
 
---  Play a sound. The system's sound output, through Hostkit.Audio_Output, is used first: the
---  samples are fed to it a little at a time from Feed, and Heard says how far the listener has
---  got, so a picture can follow the sound. Where there is no such output, or Program names a
---  test's stand-in, the sound goes to the system's sound program instead: pw-play, paplay or
---  aplay on Linux, afplay on macOS, or on Windows its sound service through Hostkit.Sound, from a
---  private temporary file that is deleted when it stops; how far that has got cannot be told.
+--  Play a sound with the system's sound program where the system has no sound output that
+--  audiolib can use, or a test names its own program: pw-play, paplay or aplay on Linux, afplay
+--  on macOS. Windows has no sound program to start without a shell, so there the file goes
+--  to its sound service through Hostkit.Sound. The sound is written to a private temporary
+--  file that is deleted when it stops.
 package Viewer_Sound is
 
    --  A program that plays sound files instead of the system's, for tests: started with the
@@ -33,36 +31,13 @@ package Viewer_Sound is
 
    --  Start playing a WAV file's samples from a point in time, stopping what Item played.
    --  @param Item The sound.
-   --  @param Wave A 16-bit PCM WAV file, as Viewer_Media.Wave_File writes it; it must stay until Stop.
+   --  @param Wave A 16-bit PCM WAV file, as Viewer_Media.Wave_File writes it.
    --  @param Rate Its frames per second.
    --  @param Channels Its channels.
    --  @param From Seconds into the sound to start at.
-   --  @return Whether the sound output, a program or the system's service took the sound.
+   --  @return Whether a program or the system's service took the sound.
    function Start
-     (Item : in out Playing; Wave : not null Viewer_Media.Bytes_Access; Rate, Channels : Positive; From : Duration)
-      return Boolean;
-
-   --  Keep the sound output a tenth of a second ahead; call it often from the playing task. Nothing for a program.
-   --  @param Item The sound.
-   procedure Feed (Item : in out Playing);
-
-   --  Whether the sound output plays the sound, so that Heard tells how far it has got.
-   --  @param Item The sound.
-   --  @return True while the sound output plays it.
-   function Through_Output (Item : Playing) return Boolean;
-
-   --  How far into the sound the listener has got, when the sound output plays it.
-   --  @param Item The sound.
-   --  @return Seconds from the start of the sound; From until the output has played anything.
-   function Heard (Item : Playing) return Duration
-     with Pre => Through_Output (Item);
-
-   --  Whether the sound output has played the whole sound; once all was fed and less than a twentieth of a
-   --  second is left to hear, this waits for that.
-   --  @param Item The sound.
-   --  @return True once every sample has been heard.
-   function Finished (Item : in out Playing) return Boolean
-     with Pre => Through_Output (Item);
+     (Item : in out Playing; Wave : Viewer_Media.Bytes; Rate, Channels : Positive; From : Duration) return Boolean;
 
    --  Stop the sound and delete its file.
    --  @param Item The sound.
@@ -74,15 +49,6 @@ private
       Child : Hostkit.Spawn.Process_Handle;
       Running : Boolean := False;
       Folder : Ada.Strings.Unbounded.Unbounded_String;
-      --  The sound output, the samples it plays, the next byte to feed, and the frame it started at.
-      Output : Hostkit.Audio_Output.Device;
-      Live : Boolean := False;
-      Wave : Viewer_Media.Bytes_Access;
-      Rate : Positive := 8_000;
-      Channels : Positive := 1;
-      Cursor : Natural := 0;
-      First_Frame : Natural := 0;
-      Drained : Boolean := False;
    end record;
 
 end Viewer_Sound;

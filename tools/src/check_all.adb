@@ -2,8 +2,14 @@ with Ada.Directories;
 with GNAT.OS_Lib;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
+with Project_Tools.Files;
+with Project_Tools.Lanes;
 with Project_Tools.Processes; use Project_Tools.Processes;
 
+--  The viewer's gate: tools/bin/check_all [--fresh] [--only WORD ...], from the root. --only runs just the
+--  steps whose label contains one of the words. The test step is skipped while its inputs (the viewer's and
+--  its sibling crates' sources, the tests and their fixtures) are those it last passed with, as recorded in
+--  obj/gate-stamps; --fresh runs it anyway.
 procedure Check_All is
    Alr : constant String := Locate_Command ("alr");
    App : constant String := "./bin/pdf_viewer";
@@ -99,35 +105,82 @@ procedure Check_All is
       Ada.Text_IO.Put_Line ("PASS link audit " & Path);
    end Audit;
 
+   Stamps : constant String := "obj/gate-stamps/";
+
+   --  The crates the viewer builds on, by their folder beside this one.
+   Siblings : constant Argument_Items :=
+     [Argument ("pdflib"), Argument ("jpeglib"), Argument ("giflib"), Argument ("imagelib"), Argument ("tomllib"),
+      Argument ("jsonlib"), Argument ("textrender"), Argument ("guikit"), Argument ("hostkit"),
+      Argument ("humanize"), Argument ("a11ykit"), Argument ("zlib"), Argument ("cryptolib"), Argument ("messages"),
+      Argument ("i18n"), Argument ("httpclient"), Argument ("ssllib"), Argument ("truststores"),
+      Argument ("videolib"), Argument ("audiolib")];
+
+   --  The inputs of the test suite: the viewer, its tests and fixtures, and the crates it builds on.
+   function Test_Print return String is
+      Items : Project_Tools.Files.Path_List (1 .. Siblings'Length + 7);
+   begin
+      Items (1 .. 7) :=
+        [Argument ("src"), Argument ("share"), Argument ("pdf_viewer.gpr"), Argument ("alire.toml"),
+         Argument ("tests/src"), Argument ("tests/fixtures"), Argument ("tests/alire.toml")];
+      for Number in Siblings'Range loop
+         Items (7 + Number - Siblings'First + 1) := "../" & Siblings (Number) & "/src";
+      end loop;
+      return Project_Tools.Lanes.Fingerprint (Items);
+   end Test_Print;
+
+   --  Runs a step unless --only leaves it out, or, with a Stamp, while its inputs (of fingerprint Print) are
+   --  those it last passed with. A failing step raises, as Run does.
+   procedure Step
+     (Label   : String;
+      Dir     : String;
+      Program : String;
+      Args    : Argument_Vectors.Vector;
+      Stamp   : String := "";
+      Print   : String := "") is
+   begin
+      if not Project_Tools.Lanes.Selected (Label)
+        or else Project_Tools.Lanes.Unchanged (Label, (if Stamp = "" then "" else Stamps & Stamp), Print)
+      then
+         return;
+      end if;
+      Project_Tools.Lanes.Remember ((if Stamp = "" then "" else Stamps & Stamp), Print, Passed => False);
+      Run (Label, Dir, Program, Args);
+      Project_Tools.Lanes.Remember ((if Stamp = "" then "" else Stamps & Stamp), Print, Passed => True);
+   end Step;
+
+   function Wanted (Label : String) return Boolean renames Project_Tools.Lanes.Selected;
+
    procedure Smoke (Switch : String) is
    begin
-      Run (Switch, ".", App, Arguments ([Argument (Switch)]));
+      Step (Switch, ".", App, Arguments ([Argument (Switch)]));
    end Smoke;
 begin
-   Run ("compiler", ".", Alr, Arguments ([Argument ("exec"), Argument ("--"), Argument ("gnatls"),
+   Step ("compiler", ".", Alr, Arguments ([Argument ("exec"), Argument ("--"), Argument ("gnatls"),
                                          Argument ("--version")]));
-   Run ("build", ".", Alr, Arguments ([Argument ("-n"), Argument ("build")]));
-   Run ("test", ".", Alr, Arguments ([Argument ("-n"), Argument ("test")]));
-   Run ("tools", "tools", Alr, Arguments ([Argument ("-n"), Argument ("build")]));
+   Step ("build", ".", Alr, Arguments ([Argument ("-n"), Argument ("build")]));
+   Step ("test", ".", Alr, Arguments ([Argument ("-n"), Argument ("test")]), "tests", Test_Print);
+   Step ("tools", "tools", Alr, Arguments ([Argument ("-n"), Argument ("build")]));
    Smoke ("--version");
    Smoke ("--help");
    Smoke ("--headless-smoke");
    Smoke ("--headless-gui");
-   Run ("fixture drift", ".", "./tools/bin/make_fixture", Arguments ([Argument ("--check")]));
-   Run ("reader", ".", App, Arguments ([Argument ("--headless-gui"), Argument ("tests/fixtures/basic.pdf")]));
+   Step ("fixture drift", ".", "./tools/bin/make_fixture", Arguments ([Argument ("--check")]));
+   Step ("reader", ".", App, Arguments ([Argument ("--headless-gui"), Argument ("tests/fixtures/basic.pdf")]));
    declare
       Damaged : constant String := "../pdflib/tests/fixtures/structure/damaged_encrypted.pdf";
       Plain : constant String := "../pdflib/tests/fixtures/encryption/office-calc-plain.pdf";
    begin
-      Run ("strict open", ".", App, Arguments ([Argument ("--check"), Argument (Plain)]));
-      Run ("repair open", ".", App, Arguments ([Argument ("--check-repair"), Argument (Damaged)]));
-      if Run_Status ("reject damaged in strict mode", ".", App,
+      Step ("strict open", ".", App, Arguments ([Argument ("--check"), Argument (Plain)]));
+      Step ("repair open", ".", App, Arguments ([Argument ("--check-repair"), Argument (Damaged)]));
+      if Wanted ("reject damaged in strict mode") and then Run_Status ("reject damaged in strict mode", ".", App,
                      Arguments ([Argument ("--check"), Argument (Damaged), Argument (Plain)])) /= 1
       then
          raise Program_Error with "mixed structural check";
       end if;
    end;
-   if Run_Status ("reject unknown", ".", App, Arguments ([Argument ("--unknown")])) /= 1 then
+   if Wanted ("reject unknown")
+     and then Run_Status ("reject unknown", ".", App, Arguments ([Argument ("--unknown")])) /= 1
+   then
       raise Program_Error with "CLI rejection";
    end if;
    if not Foreign (To_Unbounded_String ("NEEDED [libz.so.1]"))
@@ -136,20 +189,26 @@ begin
    then
       raise Program_Error with "audit negative control";
    end if;
-   Audit (App, True);
-   Audit ("./tests/bin/pdf_viewer_tests", True);
-   Audit (Probe, True);
-   Run ("bounded worker stress", ".", "./tools/bin/soak", Arguments ([Argument ("3")]));
-   Run ("public PDF and presentation probes", ".", Probe, No_Arguments);
-   Audit ("./tools/bin/probe_vulkan", False);
-   case Run_Status ("Vulkan headless swapchain", ".", "./tools/bin/probe_vulkan", No_Arguments) is
-      when 0 => null;
-      when 77 => Ada.Text_IO.Put_Line ("SKIP VK_EXT_headless_surface unavailable");
-      when others => raise Program_Error with "Vulkan swapchain probe";
-   end case;
-   case Run_Status ("live frame", ".", App, Arguments ([Argument ("--live-smoke")])) is
-      when 0 => Ada.Text_IO.Put_Line ("PASS live frame");
-      when 77 => Ada.Text_IO.Put_Line ("SKIP live frame, unverified");
-      when others => raise Program_Error with "live frame";
-   end case;
+   if Wanted ("link audit") then
+      Audit (App, True);
+      Audit ("./tests/bin/pdf_viewer_tests", True);
+      Audit (Probe, True);
+      Audit ("./tools/bin/probe_vulkan", False);
+   end if;
+   Step ("bounded worker stress", ".", "./tools/bin/soak", Arguments ([Argument ("3")]));
+   Step ("public PDF and presentation probes", ".", Probe, No_Arguments);
+   if Wanted ("Vulkan headless swapchain") then
+      case Run_Status ("Vulkan headless swapchain", ".", "./tools/bin/probe_vulkan", No_Arguments) is
+         when 0 => null;
+         when 77 => Ada.Text_IO.Put_Line ("SKIP VK_EXT_headless_surface unavailable");
+         when others => raise Program_Error with "Vulkan swapchain probe";
+      end case;
+   end if;
+   if Wanted ("live frame") then
+      case Run_Status ("live frame", ".", App, Arguments ([Argument ("--live-smoke")])) is
+         when 0 => Ada.Text_IO.Put_Line ("PASS live frame");
+         when 77 => Ada.Text_IO.Put_Line ("SKIP live frame, unverified");
+         when others => raise Program_Error with "live frame";
+      end case;
+   end if;
 end Check_All;
