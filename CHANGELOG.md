@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Compare with another version: the open document's words are diffed with another PDF's on the writer task,
+  and the sidebar's Changes section lists what was added, removed or changed, tinted on the pages.
 * Print layout: paper size, orientation, actual size or fit, 2 to 16 pages per sheet and booklets, with a
   preview of each sheet side in the Print dialog. CUPS gets lp options; booklets, and every layout on Windows,
   are put together by the viewer as sheet pictures. PNGs are encoded in a task with a large stack, because

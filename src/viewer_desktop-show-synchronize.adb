@@ -57,6 +57,33 @@ procedure Synchronize is
       Message := Null_Unbounded_String;
       Dialog := Print_Setup;
    end Printers_Found;
+   --  A comparison is done: its changes go to every tab of that document, and the sidebar shows them.
+   procedure Compared (Item : Transfer) is
+      Count : constant String := Natural'Image (Natural (Item.Changes.Length));
+   begin
+      if Item.Result = Local.Ready then
+         for S of Shells loop
+            if S.Live then
+               for V of S.Pages.all loop
+                  if V.Id /= 0 and then V.Slot = Item.Slot and then V.Source = Item.Source then
+                     V.Changes := Item.Changes;
+                     V.Compared := Item.Other;
+                     V.Row := 1;
+                  end if;
+               end loop;
+            end if;
+         end loop;
+         if Tabs (Current).Slot = Item.Slot then
+            Set_Section (Changes);
+         end if;
+      end if;
+      Message := To_Unbounded_String
+        (if Item.Result = Local.Refused then Text ("compare_refused")
+         elsif Item.Result /= Local.Ready then Text ("compare_failed")
+         elsif Item.Changes.Is_Empty and then Item.Complete then Text ("compare_same")
+         elsif Item.Complete then Text ("compare_done") & Count
+         else Text ("compare_done") & Count & "  " & Text ("compare_partial"));
+   end Compared;
    --  A user's write: done, or waiting for an overwrite approval or the document's password.
    procedure Written (Item : Transfer) is
    begin
@@ -129,6 +156,7 @@ procedure Synchronize is
             | Write_In_Place | Print_Job =>
             Written (Item);
          when List_Printers => Printers_Found (Item);
+         when Compare_Job => Compared (Item);
          when Erase =>
             if Item.Result = Local.Ready then
                States (Item.Slot).Removed := True;

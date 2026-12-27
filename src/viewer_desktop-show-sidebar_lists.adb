@@ -14,6 +14,7 @@ package body Sidebar_Lists is
    begin
       case Panel_Mode is
          when Results => return T.Reader.Hits.Last_Index;
+         when Changes => return T.Changes.Last_Index;
          when Marks => return (if Has_State then States (T.Slot).Data.Entries.Last_Index else 0);
          when Thumbnails => return Inspect (App, T.Id).Pages;
          when others =>
@@ -67,6 +68,7 @@ package body Sidebar_Lists is
                T.Pinned := True;
             end;
          when Thumbnails => Jump (Shown (T, Number, Inspect (App, T.Id).Pages));
+         when Changes => Jump (T.Changes (Number).Page);
          when others =>
             declare
                Item : Viewer_Details.Row renames T.Panel.Entries (Source_Row (Number));

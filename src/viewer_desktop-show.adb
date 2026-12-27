@@ -75,7 +75,7 @@ is
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Add_Trust, Remove_Trust,
-                         Clear_Trust, List_Printers, Print_Job);
+                         Clear_Trust, List_Printers, Print_Job, Compare_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -99,6 +99,9 @@ is
       --  The printers found, the default in Other; and what to print.
       Printers : Hostkit.String_Vectors.Vector;
       Job : Viewer_Printing.Options;
+      --  A comparison's changes, and whether it read everything.
+      Changes : Viewer_Compare.Change_Vectors.Vector;
+      Complete : Boolean := True;
    end record;
    --  Write a user-selected file on the writer task.
    --  @param Store Private directory to protect.
@@ -125,7 +128,7 @@ is
       entry Start_Work (Item : Transfer);
       entry Finish (Item : out Transfer);
    end Writer;
-   --  On the writer task: find the printers, or print, for Request.
+   --  On the writer task: find the printers, print, or compare with another version, for Request.
    procedure Print_Work (Request : in out Transfer) is separate;
    task body Writer is separate;
    type Record_State is record
@@ -203,7 +206,8 @@ is
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
       elsif Dialog = Pick_Input then
-        (if Intent = Arrange_Pages then "pages_hint" elsif Length (Pending_Other) > 0 then "merge_pages_hint"
+        (if Intent = Arrange_Pages then "pages_hint" elsif Intent = Compare_Documents then "compare_hint"
+         elsif Length (Pending_Other) > 0 then "merge_pages_hint"
          else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
@@ -306,7 +310,8 @@ is
    function Section_Key return String is
      (case Panel_Mode is
          when Thumbnails => "thumbnails", when Details => "details", when Contents => "outline",
-         when Annotations => "show_annotations", when Marks => "browse_marks", when Results => "show_results");
+         when Annotations => "show_annotations", when Marks => "browse_marks", when Results => "show_results",
+         when Changes => "compare_changes");
    function Paired (Page : Positive) return Boolean is (Page > 1 or else not Settings.Separate_Cover);
    function Spread_Start (Page : Positive) return Positive is
      (if not Paired (Page) then 1 elsif Settings.Separate_Cover then Page - Page mod 2
@@ -637,6 +642,8 @@ is
       Tab.Fills.Clear;
       Tab.Signatures.Clear;
       Tab.Files.Clear;
+      Tab.Changes.Clear;
+      Tab.Compared := Null_Unbounded_String;
       Tab.Signed_Document := 0;
       Tab.Past.Count := 0;
       Tab.Future.Count := 0;

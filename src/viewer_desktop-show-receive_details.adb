@@ -9,7 +9,7 @@ begin
          end if;
          T.Panel.Entries.Prepend_Vector (T.Files);
          T.Panel.Entries.Prepend_Vector (T.Signatures);
-         if Panel_Mode not in Results | Marks then
+         if Panel_Mode not in Results | Marks | Changes then
             T.Row := 1;
          end if;
          Win.Dirty := True;

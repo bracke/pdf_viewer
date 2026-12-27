@@ -271,6 +271,17 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Manage_Mark;
 
+      --  Compare the document with the PDF whose path was typed, on the writer task.
+      procedure Queue_Compare is
+      begin
+         Pending_Write := (Kind => Compare_Job, Slot => T.Slot, Source => T.Source,
+                           Other => To_Unbounded_String (Input_Value), Data => V,
+                           Permitted => Allowed (App, T.Id, Search_Page), others => <>);
+         Queued := True;
+         Finish;
+         Message := To_Unbounded_String (Text ("comparing"));
+      end Queue_Compare;
+
       --  The page list, or the other document of a merge and then its page list; then the path of the new PDF.
       procedure Pick_Key is
          Count : constant Natural := Inspect (App, T.Id).Pages;
@@ -289,6 +300,10 @@ procedure Handle_Dialog (E : Event) is
       begin
          if Key /= K.Enter then
             Edit (Field, E, 4096);
+         elsif Intent = Compare_Documents then
+            if Wide.Length (Field) > 0 then
+               Queue_Compare;
+            end if;
          elsif List_Invalid then
             Message := To_Unbounded_String (Text ("page_list_invalid"));
          elsif Intent = Merge_PDF and then not Merge_List and then Wide.Length (Field) > 0 and then Count > 0 then

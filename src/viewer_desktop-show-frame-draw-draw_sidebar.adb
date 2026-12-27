@@ -1,11 +1,23 @@
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Sidebar is
    Y : Natural := 114;
+   --  A change as one row: what it does, its page, and the words.
+   function Change_Row (C : Viewer_Compare.Change) return String is
+      use type Viewer_Compare.Change_Kind;
+   begin
+      return Text ("change_" & Ada.Characters.Handling.To_Lower (C.Kind'Image)) & "  " & Text ("page")
+        & C.Page'Image & "  "
+        & (case C.Kind is
+              when Viewer_Compare.Added => To_String (C.After),
+              when Viewer_Compare.Removed => To_String (C.Before),
+              when Viewer_Compare.Changed => To_String (C.Before) & "  ->  " & To_String (C.After));
+   end Change_Row;
    procedure User_Rows is
    begin
       if Row_Count = 0 then
          Label (10, Y, Side - 14, Text (if Panel_Mode = Results and then Reader.Scanning then "searching"
-                                      else "empty_list"));
+                                      elsif Panel_Mode /= Changes then "empty_list"
+                                      elsif Length (Tab.Compared) = 0 then "compare_none" else "compare_same"));
       end if;
       Tab.Row := Integer'Max (1, Integer'Min (Tab.Row, Row_Count));
       for I in Integer'Max (1, Tab.Row - 4) .. Row_Count loop
@@ -21,6 +33,8 @@ procedure Draw_Sidebar is
                       & "  " & Color_Name (M.Color)
                       & M.Page'Image & "  " & To_String (M.Body_Text) & "  " & To_String (M.Quote));
             end;
+         elsif Panel_Mode = Changes then
+            Label (10, Y, Side - 14, Change_Row (Tab.Changes (I)));
          else
             Label (10, Y, Side - 14, Text ("page") & Reader.Hits (I).Span.Page'Image & "  "
                    & To_String (Reader.Hits (I).Snippet));
@@ -116,7 +130,7 @@ begin
    Label (10, 82, Side - 14, Text (Section_Key) & "   F4");
    if Info.Pages = 0 then
       return;
-   elsif Panel_Mode in Marks | Results then
+   elsif Panel_Mode in Marks | Results | Changes then
       User_Rows;
    elsif Panel_Mode /= Thumbnails then
       Document_Rows;

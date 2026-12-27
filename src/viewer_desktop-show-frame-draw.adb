@@ -731,10 +731,28 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    --  Show the current page's crop box as a frame, and the first corner of one being marked.
    procedure Crop_Marks is separate;
 
+   --  Tint the words of the last comparison's changes near the current page: green where words were added,
+   --  blue where they changed, and a red bar where words were removed.
+   procedure Change_Marks is
+      Most : constant := 2_000;
+   begin
+      for C of Tab.Changes loop
+         for R of C.Boxes loop
+            if abs (R.Page - Tab.Page) <= 3 and then Local_Boxes.Last_Index < Most then
+               Local_Boxes.Append (R);
+               Tints (Local_Boxes.Last_Index) :=
+                 (case C.Kind is when Viewer_Compare.Added => 1, when Viewer_Compare.Changed => 2,
+                                 when Viewer_Compare.Removed => 4);
+            end if;
+         end loop;
+      end loop;
+   end Change_Marks;
+
    procedure Page_Content is
    begin
       Measure_Marks;
       Crop_Marks;
+      Change_Marks;
       if Has_State then
          for M of States (Tab.Slot).Data.Entries loop
             Tints (Local_Boxes.Last_Index + 1 .. Local_Boxes.Last_Index + M.Boxes.Last_Index) := [others => M.Color];

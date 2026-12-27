@@ -115,6 +115,7 @@ package Viewer_Settings is
    --  @enum Check_Online Fetch revocation data for the document's trusted signers.
    --  @enum Toggle_Auto_Revocation Toggle fetching revocation data whenever a signed document is checked.
    --  @enum Print_Document Print the document, choosing the printer, pages and copies.
+   --  @enum Compare_Documents Compare the document's words with another version of it.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -134,7 +135,7 @@ package Viewer_Settings is
                    Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Crop_Pages, Remove_Crops,
                    Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
-                   Toggle_Auto_Revocation, Print_Document);
+                   Toggle_Auto_Revocation, Print_Document, Compare_Documents);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

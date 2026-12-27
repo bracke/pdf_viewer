@@ -1,5 +1,10 @@
 separate (Viewer_Desktop.Show)
 function Enabled (Op : Command) return Boolean is
+   --  Printing needs the document's permission; comparing needs its text and a file opened without a password.
+   function Output_Enabled (Op : Command) return Boolean is
+     (Has_State and then
+        (if Op = Print_Document then Allowed (App, Tabs (Current).Id, Print_Pages)
+         else not States (Tabs (Current).Slot).Data.Encrypted and then Allowed (App, Tabs (Current).Id, Search_Page)));
    --  Revocation can be checked online for a readable document with signatures.
    function Online_Enabled return Boolean is
      (Allowed (App, Tabs (Current).Id, Read_Page) and then not Tabs (Current).Failed
@@ -25,7 +30,7 @@ function Enabled (Op : Command) return Boolean is
          when Go_Back => Tabs (Current).Past.Count > 0,
          when Go_Forward => Tabs (Current).Future.Count > 0,
          when Reload => Allowed (App, Tabs (Current).Id, Reopen),
-         when Print_Document => Has_State and then Allowed (App, Tabs (Current).Id, Print_Pages),
+         when Print_Document | Compare_Documents => Output_Enabled (Op),
          when others => Allowed (App, Tabs (Current).Id, Read_Page));
    --  Whether a command that writes a file or the trusted certificates can run.
    function Saving_Enabled (Op : Command) return Boolean is

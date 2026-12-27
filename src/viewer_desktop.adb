@@ -52,6 +52,7 @@ with Viewer_Copies;
 with Pdflib.Annotation_Copies;
 with Pdflib.Page_Copies;
 with Viewer_Outline_Edits;
+with Viewer_Compare;
 with Pdflib.Forms;
 with Viewer_Page_Files;
 with Viewer_Page_Copies;
@@ -210,13 +211,13 @@ package body Viewer_Desktop is
       New_Window, Move_To_Window, Close_Window, Move_Tab_Left, Move_Tab_Right,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Toggle_System_Trust, Check_Online,
-      Toggle_Auto_Revocation, Print_Document,
+      Toggle_Auto_Revocation, Print_Document, Compare_Documents,
       Present, Measure, Magnify, Read_Aloud, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
       Draw_Polygon, Add_Stamp, Adjust_Drawings,
       Pen_Color, Pen_Width,
       Undo_Mark, Redo_Mark, Quit);
-   type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results);
+   type Section is (Thumbnails, Details, Contents, Annotations, Marks, Results, Changes);
    type Location is record
       Page : Positive := 1;
       Factor : Zoom := 1.0;
@@ -252,6 +253,9 @@ package body Viewer_Desktop is
       --  The outline as edited for new PDFs, once Outline_Edited.
       Outline_Edit : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;
+      --  The changes from the last comparison with another version, and that version's path.
+      Changes : Viewer_Compare.Change_Vectors.Vector;
+      Compared : Unbounded_String;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
       Reader : Reading;

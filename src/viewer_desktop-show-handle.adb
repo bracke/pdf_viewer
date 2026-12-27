@@ -66,6 +66,7 @@ procedure Handle (E : Event) is
          Config.Check_Online => Check_Online,
          Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
          Config.Print_Document => Print_Document,
+         Config.Compare_Documents => Compare_Documents,
          Config.Present => Present,
          Config.Measure => Measure,
          Config.Magnify => Magnify,

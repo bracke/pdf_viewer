@@ -731,6 +731,7 @@ procedure Desktop_Checks is
    procedure Session_Check is separate;
    procedure Annotation_Frame_Check is separate;
    procedure Page_Copy_Check is separate;
+   procedure Compare_Check is separate;
    procedure Crop_Outline_Check is separate;
    procedure In_Place_Check is separate;
    procedure Print_Check is separate;
@@ -965,6 +966,7 @@ begin
    Session_Check;
    Annotation_Frame_Check;
    Page_Copy_Check;
+   Compare_Check;
    Crop_Outline_Check;
    In_Place_Check;
    Print_Check;

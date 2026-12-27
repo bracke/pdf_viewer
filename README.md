@@ -225,6 +225,17 @@ together by the viewer and printed as a picture of up to 300 dpi, with the
 paper, orientation and sides asked of the printer's driver. A document whose
 permissions do not allow printing cannot be printed.
 
+"Compare with another version" from the commands asks for the path of
+another PDF, such as an earlier version of the open one, and compares their
+words on a background task; neither file is written. The changes appear in
+the sidebar's Changes section (F4 cycles to it), each with its page and the
+words before and after. Choosing one goes to its page, where added words are
+tinted green, changed words blue, and a red bar marks where words were
+removed. Only the text is compared, not images, layout or annotations, and a
+file that needs a password, or has more than 500,000 words, is not compared.
+At most 4,000 changes are listed. The changes last until the document is
+reopened.
+
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar
 says when a document has any. Enter or a click on one, a click on a file's
