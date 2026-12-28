@@ -155,8 +155,7 @@ begin
       Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Observe_Tree => Capture'Access)
               and then Stage = 13, "overview" & Stage'Image);
    exception
-      --  AQ: audited exception boundary. The generated document goes whether the check passes or fails.
-      when others =>
+      when others =>  --  AQ: audited exception boundary. Remove the generated document and propagate.
          Ada.Directories.Delete_File (Path);
          raise;
    end;
