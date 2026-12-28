@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=fit-width
+grid=64
+rect=10,16,5,32,base
+rect=49,16,5,32,base
+rect=25,29,14,6,base
+tri=18,32,26,24,26,40,base
+tri=46,32,38,24,38,40,base

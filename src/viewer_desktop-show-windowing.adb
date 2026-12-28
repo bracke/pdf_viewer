@@ -352,6 +352,7 @@ package body Windowing is
          W.Enable_Callback (Native, W.Callbacks.Key);
          W.Enable_Callback (Native, W.Callbacks.Char);
          W.Enable_Callback (Native, W.Callbacks.Mouse_Position);
+         W.Enable_Callback (Native, W.Callbacks.Mouse_Enter);
          W.Enable_Callback (Native, W.Callbacks.Mouse_Button);
          W.Enable_Callback (Native, W.Callbacks.Mouse_Scroll);
          Paths.Watch (Native, Win.Drops'Access, 33);

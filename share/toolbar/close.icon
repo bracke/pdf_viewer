@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=close
+grid=64
+tri=15,19,45,49,49,45,base
+tri=15,19,49,45,19,15,base
+tri=45,15,15,45,19,49,base
+tri=45,15,19,49,49,19,base
+rect=30,30,4,4,base

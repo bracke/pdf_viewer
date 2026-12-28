@@ -171,25 +171,14 @@ is
    --  Every language's default stamp text, named Approved in copies; then the locale Code again.
    procedure Name_Stamps (Code : String) is separate;
    procedure Language is
-      Code : constant String :=
-        (case Settings.Locale is
-            when Config.Automatic => "",
-            when Config.English => "en",
-            when Config.Danish => "da",
-            when Config.German => "de",
-            when Config.French => "fr",
-            when Config.Spanish => "es",
-            when Config.Swedish => "sv",
-            when Config.Norwegian => "nb",
-            when Config.Dutch => "nl",
-            when Config.Italian => "it",
-            when Config.Portuguese => "pt",
-            when Config.Finnish => "fi",
-            when Config.Hebrew => "he",
-            when Config.Persian => "fa",
-            when Config.Urdu => "ur",
-            when Config.Yiddish => "yi",
-            when Config.Arabic => "ar");
+      --  Each language's catalogue code; Automatic has none and follows the host.
+      Codes : constant array (Config.Language) of String (1 .. 2) :=
+        [Config.Automatic => "  ", Config.English => "en", Config.Danish => "da", Config.German => "de",
+         Config.French => "fr", Config.Spanish => "es", Config.Swedish => "sv", Config.Norwegian => "nb",
+         Config.Dutch => "nl", Config.Italian => "it", Config.Portuguese => "pt", Config.Finnish => "fi",
+         Config.Hebrew => "he", Config.Persian => "fa", Config.Urdu => "ur", Config.Yiddish => "yi",
+         Config.Arabic => "ar"];
+      Code : constant String := (if Settings.Locale = Config.Automatic then "" else Codes (Settings.Locale));
       Locale : constant String :=
         (if Code = "" then Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale) else Code);
    begin
@@ -941,6 +930,13 @@ is
       end if;
       if not Shells (I).Doomed then
          Tick;
+      end if;
+      --  The pointer has rested on the toolbar long enough for a tooltip: draw it once.
+      if not Shells (I).Doomed and then Win.Inside and then not Win.Tipped and then Win.Y < Toolbar_Band
+        and then Clock - Win.Rest >= Tip_Delay
+      then
+         Win.Tipped := True;
+         Win.Dirty := True;
       end if;
    end Tick_Window;
 

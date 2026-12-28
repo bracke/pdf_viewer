@@ -6,6 +6,11 @@ translates in full: English, German, Danish, French, Spanish, Swedish, Norwegian
 Dutch, Italian, Portuguese, Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish.
 Use F1 for commands. This build has no platform release qualification.
 
+The toolbar looks like Files': icon buttons in groups (open and commands; history and pages; zoom and fit;
+turning and layout; find, details and sidebar; focus, full screen, repair mode and closing the tab), each
+showing a box only while the pointer is over it, while it is pressed, or while what it switches is on. Resting
+the pointer on a button for half a second shows its name. The icons are in `share/toolbar`.
+
 ## Build and check on Linux
 
 Use Alire with the sibling projects listed in [the dependency record](docs/DEPENDENCIES.md).

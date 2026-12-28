@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Toolbar: drawn as Files draws its toolbar. Icon buttons in six groups with thin dividers replace the text and
+  letter buttons; a button shows a box only while hovered or pressed, or while its setting is on (the sidebar,
+  repair mode), which screen readers now hear as pressed. Half a second's rest on a button shows its name. The
+  zoom is a field. The icons are shape files in `share/toolbar`, in Files' icon format, read through guikit.
 * Languages: the interface now speaks the sixteen languages Files translates in full, adding Dutch, Italian,
   Portuguese, Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish. Arabic, formerly a right-to-left layout with
   English text, has its own texts. The windows load the system's fallback faces after DejaVu Sans, so letters it

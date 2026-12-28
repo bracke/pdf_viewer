@@ -25,10 +25,6 @@ procedure Publish is
          Focus := Tree.Last_Index;
       end if;
    end Add_Node;
-   function Caption (Op : Command) return String is
-     (Text (case Op is
-               when Menu => "commands", when Quit => "quit_app",
-               when others => Ada.Characters.Handling.To_Lower (Op'Image)));
    Offset : Natural := 0;
    procedure Add_Toolbar is
    begin
@@ -41,7 +37,10 @@ procedure Publish is
                       (if B.Op = Zoom_Percent then
                          Caption (B.Op) & Integer'Image (Integer (Tab.Factor * 100.0)) & "%"
                        else Caption (B.Op)), B.X, B.Y, B.Width, B.Height,
-                      (Invoke, Command'Pos (B.Op)), Available => Enabled (B.Op));
+                      (Invoke, Command'Pos (B.Op)), Available => Enabled (B.Op),
+                      --  A button whose setting is on is pressed, as its box shows.
+                      Active => (B.Op = Toggle_Sidebar and then Sidebar)
+                                  or else (B.Op = Reload and then Info.Repair_Mode));
          end;
       end loop;
       Add_Node (Role_Tab_List, Text ("tabs"), 0, 40, Width, 32);

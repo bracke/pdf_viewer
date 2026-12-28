@@ -1,0 +1,6 @@
+pdf_viewer-icon-v1
+name=menu
+grid=64
+rect=12,16,40,6,base
+rect=12,29,40,6,base
+rect=12,42,40,6,base

@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=sidebar
+grid=64
+rect=10,14,44,5,base
+rect=10,45,44,5,base
+rect=10,14,5,36,base
+rect=49,14,5,36,base
+rect=24,14,5,36,base

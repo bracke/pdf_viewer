@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=forward
+grid=64
+rect=10,29,40,6,base
+tri=54,32,38,16,34,20,base
+tri=54,32,34,20,50,36,base
+tri=54,32,38,48,34,44,base
+tri=54,32,34,44,50,28,base

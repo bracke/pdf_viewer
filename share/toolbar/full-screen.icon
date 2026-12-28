@@ -1,0 +1,11 @@
+pdf_viewer-icon-v1
+name=full-screen
+grid=64
+rect=12,12,14,5,base
+rect=12,12,5,14,base
+rect=38,12,14,5,base
+rect=47,12,5,14,base
+rect=12,47,14,5,base
+rect=12,38,5,14,base
+rect=38,47,14,5,base
+rect=47,38,5,14,base

@@ -1,0 +1,10 @@
+pdf_viewer-icon-v1
+name=open
+grid=64
+rect=10,14,16,5,base
+tri=26,14,34,22,29,22,base
+tri=26,14,29,22,26,19,base
+rect=10,22,44,5,base
+rect=10,14,5,38,base
+rect=49,22,5,30,base
+rect=10,47,44,5,base

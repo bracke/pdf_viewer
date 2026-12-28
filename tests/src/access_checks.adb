@@ -1,4 +1,5 @@
 with Viewer_Settings;
+with Viewer_Icons;
 with Ada.Directories;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
@@ -70,6 +71,31 @@ procedure Access_Checks is
          end loop;
       end loop;
    end Check_Catalog;
+   --  Every icon the toolbar draws is shipped and well formed, and an icon is fitted to the square it is drawn in.
+   procedure Check_Icons is
+      type Name is access constant String;
+      type Name_List is array (Positive range <>) of Name;
+      Names : constant Name_List :=
+        [new String'("menu"), new String'("open"), new String'("back"), new String'("forward"),
+         new String'("previous-page"), new String'("next-page"), new String'("go-to"), new String'("zoom-out"),
+         new String'("zoom-in"), new String'("fit-page"), new String'("fit-width"), new String'("rotate-left"),
+         new String'("rotate-right"), new String'("single"), new String'("spread"), new String'("continuous"),
+         new String'("continuous-spread"), new String'("search"), new String'("info"), new String'("sidebar"),
+         new String'("focus"), new String'("full-screen"), new String'("repair"), new String'("close")];
+      Shapes : Triangle_Command_Vectors.Vector;
+   begin
+      for Icon of Names loop
+         Assert (Viewer_Icons.Shape (Icon.all).Valid, "toolbar icon " & Icon.all);
+      end loop;
+      --  The minus is one bar, 12 .. 52 across and 29 .. 35 down a 64-unit grid: drawn at 100, 10 in 32 pixels
+      --  it spans 106 .. 126 and 24.5 .. 27.5.
+      Viewer_Icons.Draw (Shapes, Viewer_Icons.Shape ("zoom-out"), 100, 10, 32, Text_Color);
+      Assert (Natural (Shapes.Length) = 2 and then Shapes (1).X1 = 106.0 and then Shapes (1).Y1 = 24.5
+              and then Shapes (1).X3 = 126.0 and then Shapes (1).Y3 = 27.5, "icon fitted to its square");
+      Assert (not Viewer_Icons.Shape ("absent").Valid, "missing icon");
+      Viewer_Icons.Draw (Shapes, Viewer_Icons.Shape ("absent"), 0, 0, 32, Text_Color);
+      Assert (Natural (Shapes.Length) = 2, "missing icon draws nothing");
+   end Check_Icons;
    procedure Capture (Nodes : Accessibility_Node_Vectors.Vector) is
    begin
       Tree := Nodes;
@@ -92,6 +118,7 @@ procedure Access_Checks is
          case Step is
             when 1 =>
                Assert (Tree (Node (Role_Tab, "basic.pdf")).Selected, "active tab in overflow strip");
+               Assert (not Tree (Node (Role_Button, Text ("toggle_sidebar"))).Selected, "sidebar button released");
                Assert (Index (Tree (Node (Role_Document)).Description, "Reader") /= 0, "reading text");
                Send.Select_Node := Node (Role_Document);
             when 2 =>
@@ -151,7 +178,9 @@ procedure Access_Checks is
                Assert (Tree (Node (Role_Menu_Item)).Focused, "menu focus request");
                Send.Key := K.Escape;
             when 23 => Send.Key := K.B;
-            when 24 => Send.Activate := Node (Role_List_Item);
+            when 24 =>
+               Assert (Tree (Node (Role_Button, Text ("toggle_sidebar"))).Selected, "sidebar button pressed");
+               Send.Activate := Node (Role_List_Item);
             when 25 => Send.Key := K.F4;
             when 26 => Send.Select_Node := Node (Role_List_Item);
             when 27 => Send.Key := K.F9;
@@ -204,6 +233,7 @@ procedure Access_Checks is
 begin
    Messages.Runtime.Initialize (Catalog, Path);
    Check_Catalog;
+   Check_Icons;
    for I in 1 .. 8 loop
       Files.Append (Root & "tests/fixtures/absent-" & I'Image & ".pdf");
    end loop;

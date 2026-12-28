@@ -31,6 +31,9 @@ with Glfw.Windows.Full_Screen;
 with Guikit.Draw; use Guikit.Draw;
 with Guikit.Text;
 with Guikit.Fonts;
+with Guikit.Utf8;
+with Guikit.Widgets;
+with Viewer_Icons;
 with Guikit.Vulkan;
 with Hostkit.Host;
 with Hostkit.Resources;
@@ -120,6 +123,9 @@ package body Viewer_Desktop is
       Char : Wide_Wide_Character := Wide_Wide_Character'Val (0);
    end record;
    type Events is array (1 .. 128) of Event;
+   --  The toolbar's height in pixels, and how long the pointer rests on a toolbar button before its tooltip shows.
+   Toolbar_Band : constant := 40;
+   Tip_Delay : constant Time_Span := Milliseconds (500);
    type Window is new W.Window with record
       Drops : aliased Inbox;
       Saved : W.Full_Screen.Windowed_Place;
@@ -132,12 +138,18 @@ package body Viewer_Desktop is
       Pen : Boolean := False;
       --  A tab is held on the tab bar, so letting go of the button is reported.
       Hold : Boolean := False;
+      --  The pointer is over the window, so a toolbar button under it shows it.
+      Inside : Boolean := False;
+      --  When the pointer last moved, and whether the tooltip for where it rests has been asked for.
+      Rest : Time := Time_First;
+      Tipped : Boolean := False;
    end record;
    overriding procedure Refresh (Object : not null access Window);
    overriding procedure Key_Changed
      (Object : not null access Window; Key : K.Key; Scancode : K.Scancode; Action : K.Action; Mods : K.Modifiers);
    overriding procedure Character_Entered (Object : not null access Window; Char : Wide_Wide_Character);
    overriding procedure Mouse_Position_Changed (Object : not null access Window; X, Y : Mouse.Coordinate);
+   overriding procedure Mouse_Entered (Object : not null access Window; Action : Mouse.Enter_Action);
    overriding procedure Mouse_Button_Changed
      (Object : not null access Window; Button : Mouse.Button; State : Glfw.Input.Button_State; Mods : K.Modifiers);
    overriding procedure Mouse_Scrolled (Object : not null access Window; X, Y : Mouse.Scroll_Offset);
@@ -177,12 +189,23 @@ package body Viewer_Desktop is
                            DX => Integer (X) - Object.X,
                            DY => Integer (Y) - Object.Y, others => <>));
       end if;
-      Object.X := Integer (X);
-      Object.Y := Integer (Y);
-      if Object.Track then
+      --  The toolbar is at most Toolbar_Band points high whatever the pixel density, so a move in or out of it
+      --  redraws its hover and drops a tooltip shown.
+      if Object.Track or else Object.Tipped or else Object.Y < Toolbar_Band or else Integer (Y) < Toolbar_Band then
          Object.Dirty := True;
       end if;
+      Object.X := Integer (X);
+      Object.Y := Integer (Y);
+      Object.Inside := True;
+      Object.Rest := Clock;
+      Object.Tipped := False;
    end Mouse_Position_Changed;
+   overriding procedure Mouse_Entered (Object : not null access Window; Action : Mouse.Enter_Action) is
+      use type Mouse.Enter_Action;
+   begin
+      Object.Inside := Action = Mouse.Entering;
+      Object.Dirty := True;
+   end Mouse_Entered;
    overriding procedure Mouse_Button_Changed
      (Object : not null access Window; Button : Mouse.Button; State : Glfw.Input.Button_State; Mods : K.Modifiers)
    is

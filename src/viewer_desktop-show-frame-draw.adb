@@ -33,17 +33,16 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    end Label;
    Cursor : Natural := 6;
    Zoom_Label : Natural := 0;
-   procedure Add_Button (Op : Command; Caption : String; DX : Positive) is
+   --  The pointer in frame pixels, mirrored as a click is, so it meets the controls where they were laid out.
+   function Under_Pointer (X, Y, DX, DY : Natural) return Boolean is
+      Pointer_X : constant Integer := Integer (Long_Float (Win.X) * Scale);
+      Hover_X : constant Integer := (if RTL then Width - Pointer_X - 1 else Pointer_X);
+      Hover_Y : constant Integer := Integer (Long_Float (Win.Y) * Scale);
    begin
-      if Cursor + DX > Width then
-         return;
-      end if;
-      Count := Count + 1;
-      Controls (Count) := (Cursor, 4, DX, 32, Op);
-      Rect (Cursor, 4, DX, 32, Input_Color);
-      Label (Cursor + 6, 9, DX - 8, Caption, (if Enabled (Op) then Text_Color else Disabled_Text_Color));
-      Cursor := Cursor + DX + 4;
-   end Add_Button;
+      return Win.Inside and then Hover_X in X .. X + DX - 1 and then Hover_Y in Y .. Y + DY - 1;
+   end Under_Pointer;
+   --  The toolbar, drawn as Files draws its own: icon buttons in groups.
+   procedure Toolbar is separate;
 
    function Describe_Page (Number : Positive; Page : out Pages.Page_Descriptor) return Boolean is
    begin
@@ -377,6 +376,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       Draw_Overlays;
    end Draw_Page;
 
+   --  A command's name, as its accessible name and its tooltip.
+   function Caption (Op : Command) return String is
+     (Text (case Op is
+               when Menu => "commands", when Quit => "quit_app",
+               when others => Ada.Characters.Handling.To_Lower (Op'Image)));
    procedure Publish is separate;
    procedure Draw_Sidebar is separate;
    procedure Draw_Info is separate;
@@ -545,37 +549,6 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
       Lay_Out;
    end Canvas;
-   procedure Toolbar is
-   begin
-      Rect (0, 0, Width, 40, Toolbar_Color);
-      Add_Button (Menu, "F1", 36);
-      Add_Button (Choose, Text ("open"), 76);
-      Add_Button (Go_Back, "<<", 36);
-      Add_Button (Go_Forward, ">>", 36);
-      Add_Button (Go_To, "G", 28);
-      Add_Button (Show_Info, "i", 24);
-      Add_Button (Previous_Page, "<", 28);
-      Add_Button (Next_Page, ">", 28);
-      Add_Button (Smaller, "-", 28);
-      Add_Button (Larger, "+", 28);
-      Add_Button (Zoom_Percent, Integer'Image (Integer (Tab.Factor * 100.0)) & "%", 68);
-      if Count > 0 and then Controls (Count).Op = Zoom_Percent and then not Labels.Is_Empty then
-         Zoom_Label := Labels.Last_Index;
-      end if;
-      Add_Button (Find_Text, Text ("search"), 84);
-      Add_Button (Fit_Page, Text ("fit"), 80);
-      Add_Button (Fit_Width, Text ("width"), 80);
-      Add_Button (Rotate_Left, "-90", 46);
-      Add_Button (Rotate_Right, "+90", 46);
-      Add_Button (Switch_Mode, Text (case Tab.Layout is
-                    when Single => "single", when Spread => "spread", when Continuous => "continuous",
-                    when Continuous_Spread => "continuous_spread"), 114);
-      Add_Button (Toggle_Sidebar, Text ("sidebar"), 85);
-      Add_Button (Focus, "F6", 42);
-      Add_Button (Full_Screen, "F11", 48);
-      Add_Button (Reload, Text (if Info.Repair_Mode then "strict" else "repair"), 80);
-      Add_Button (Close_Tab, "X", 28);
-   end Toolbar;
 
    procedure Tab_Strip is
    begin
@@ -841,6 +814,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
               elsif Length (Reader.Notice) > 0 then To_String (Reader.Notice)
               else Page_Status));
    end Status_Bar;
+   --  The name of the toolbar button under the pointer, in a box below it, once the pointer has rested there.
+   procedure Tooltip is separate;
    procedure Finish_Frame is
    begin
       if Zoom_Label > 0 then
@@ -852,8 +827,10 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       if Attached or else Observe_Tree /= null then
          Publish;
       end if;
+      Tooltip;
       if RTL then
          Guikit.Mirroring.Mirror (Background, Width);
+         Guikit.Mirroring.Mirror (Shapes, Width);
          Guikit.Mirroring.Mirror (Labels, Width);
       end if;
    end Finish_Frame;

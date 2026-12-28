@@ -1,0 +1,5 @@
+pdf_viewer-icon-v1
+name=zoom-in
+grid=64
+rect=29,12,6,40,base
+rect=12,29,40,6,base

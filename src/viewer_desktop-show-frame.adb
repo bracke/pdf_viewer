@@ -3,6 +3,8 @@ function Frame return GPU.Submission_Batch is
    Background : Rectangle_Command_Vectors.Vector;
    Images : Image_Quad_Vectors.Vector;
    Labels : Text_Command_Vectors.Vector;
+   --  The toolbar's icons.
+   Shapes : Triangle_Command_Vectors.Vector;
    --  @enum Main The focused tab: controls, its page and dialogs.
    --  @enum Other The other pane of a split view: only its pages.
    --  @enum Finish What covers both panes, then accessibility and mirroring.
@@ -24,7 +26,7 @@ begin
    end if;
    Draw (Current, Finish, Split and then Current = Right_Tab);
    return GPU.Build_Submission
-     (Background, Triangle_Command_Vectors.Empty_Vector, Icon_Command_Vectors.Empty_Vector,
+     (Background, Shapes, Icon_Command_Vectors.Empty_Vector,
       Rectangle_Command_Vectors.Empty_Vector, (Width => Width, Height => Height, Main_Width => Width,
                                               Main_Height => Height, others => <>),
       Settings.Theme, Guikit.Text.Build_Glyphs (Font, Labels, Text_Command_Vectors.Empty_Vector), Images);

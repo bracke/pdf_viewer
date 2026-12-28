@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=next-page
+grid=64
+tri=32,46,12,26,12,17,base
+tri=32,46,12,17,32,37,base
+tri=32,46,52,26,52,17,base
+tri=32,46,52,17,32,37,base
+rect=30,39,4,4,base

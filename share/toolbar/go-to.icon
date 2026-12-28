@@ -1,0 +1,7 @@
+pdf_viewer-icon-v1
+name=go-to
+grid=64
+rect=22,12,5,40,base
+rect=37,12,5,40,base
+rect=12,23,40,5,base
+rect=12,36,40,5,base

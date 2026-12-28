@@ -1,0 +1,10 @@
+pdf_viewer-icon-v1
+name=fit-page
+grid=64
+rect=17,10,30,5,base
+rect=17,49,30,5,base
+rect=17,10,5,44,base
+rect=42,10,5,44,base
+rect=29,24,6,16,base
+tri=32,17,24,25,40,25,base
+tri=32,47,24,39,40,39,base

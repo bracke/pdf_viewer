@@ -1,0 +1,8 @@
+pdf_viewer-icon-v1
+name=previous-page
+grid=64
+tri=32,18,12,38,12,47,base
+tri=32,18,12,47,32,27,base
+tri=32,18,52,38,52,47,base
+tri=32,18,52,47,32,27,base
+rect=30,21,4,4,base
