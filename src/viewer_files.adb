@@ -93,10 +93,14 @@ package body Viewer_Files is
       FD := OS.Invalid_FD;
       return Value;
    exception
-      when others =>  --  AQ: audited exception boundary. Close the input before propagating a failed read.
+      when others =>  --  AQ: audited exception boundary. Close the input and wipe what was read before propagating.
          if FD /= OS.Invalid_FD then
             OS.Close (FD);
          end if;
+         Buffer := [others => ASCII.NUL];
+         for I in 1 .. Length (Value) loop
+            Replace_Element (Value, I, ASCII.NUL);
+         end loop;
          raise;
    end Read;
 

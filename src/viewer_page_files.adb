@@ -128,7 +128,7 @@ package body Viewer_Page_Files is
             Usable := Ok;
          end Produce;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Produce'Access) then

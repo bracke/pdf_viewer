@@ -5,7 +5,8 @@ with Viewer_Sound;
 separate (Desktop_Checks)
 --  A video embedded through a Screen annotation: listed when the document opens, played from the button on
 --  its place on the page, its frames drawn there, paused and resumed from the same button, and its sound
---  handed to a fake sound program (tests/bin/fake_sound), so nothing is heard.
+--  handed to a fake sound program (tests/bin/fake_sound), so nothing is heard. Closing the tab of the ended
+--  clip, which still holds the player, stops it: the same file dropped in again offers to play its clip.
 procedure Media_Check is
    Folder : constant String := Ada.Directories.Full_Name (".") & "/media-" & Viewer_Files.Random_ID;
    Source : constant String := Folder & "/movie.pdf";
@@ -76,8 +77,20 @@ procedure Media_Check is
             end if;
          when 3 =>
             if Described (Pause, Text ("media_ended")) then
+               Send.Key := Glfw.Input.Keys.W;
+               Send.Primary := True;
+               Stage := 6;
+            end if;
+         when 6 =>
+            if Button (Play) = 0 and then Button (Pause) = 0 then
+               Send.Drop_Path := Ada.Strings.Unbounded.To_Unbounded_String (Source);
+               Stage := 7;
+            end if;
+         when 7 =>
+            Assert (Button (Pause) = 0, "a closed tab's clip still plays in the reopened document");
+            if Button (Play) > 0 then
                Send.Stop := True;
-               Stage := 4;
+               Stage := 8;
             end if;
          when others => null;
       end case;
@@ -121,7 +134,7 @@ begin
    end;
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 4,
+                                Observe_Tree => Capture'Access) and then Stage = 8,
            "video played, paused and resumed on its page" & Stage'Image);
    --  The sound program writes its line once it runs, which may be a moment after the window closed.
    for Step in 1 .. 300 loop

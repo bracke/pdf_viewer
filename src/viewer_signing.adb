@@ -1,3 +1,4 @@
+with Ada.Directories;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
 with Pdflib.Contexts;
@@ -14,6 +15,7 @@ package body Viewer_Signing is
    use type Pdflib.Status;
    use type Local.Outcome;
    use type Hostkit.Fs.Entry_Kind;
+   use type Ada.Directories.File_Size;
 
    --  Overwrites Item's characters before it is let go.
    procedure Scrub (Item : in out Unbounded_String) is
@@ -23,6 +25,19 @@ package body Viewer_Signing is
       end loop;
       Item := Null_Unbounded_String;
    end Scrub;
+
+   --  The key file's bytes, or "" when it is too large or cannot be read; a larger file is never read at all.
+   function Key_Bytes (Key_File : String) return Unbounded_String is
+   begin
+      if Hostkit.Fs.Size_Of (Key_File) > Largest_Key_File then
+         return Null_Unbounded_String;
+      end if;
+      return Viewer_Files.Read (Key_File, Largest_Key_File);
+   exception
+      --  AQ: audited exception boundary. An unreadable key file is refused, as any unusable one is.
+      when Viewer_Files.File_Error | Ada.Directories.Name_Error | Ada.Directories.Use_Error =>
+         return Null_Unbounded_String;
+   end Key_Bytes;
 
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Key_File, Path : String;
@@ -51,7 +66,7 @@ package body Viewer_Signing is
          Library : Pdflib.Contexts.Context;
          Doc     : Pdflib.Documents.Document;
          Written : Pdflib.Status := Pdflib.Success;
-         Bundle  : Unbounded_String := Viewer_Files.Read (Key_File, Largest_Key_File);
+         Bundle  : Unbounded_String := Key_Bytes (Key_File);
          Wrote   : Boolean := False;
 
          --  The signed copy, while the password is lent.
@@ -77,6 +92,11 @@ package body Viewer_Signing is
             Wrote := Viewer_Files.Write_Parts (Path, not Hostkit.Fs.Entry_Is_Absent (Path), Fill'Access);
             Scrub (Request.Password);
             Scrub (Request.Bundle);
+         exception
+            when others =>  --  AQ: audited exception boundary. Wipe the password and key before the error goes on.
+               Scrub (Request.Password);
+               Scrub (Request.Bundle);
+               raise;
          end Sign;
       begin
          if Length (Bundle) = 0 then
@@ -96,6 +116,11 @@ package body Viewer_Signing is
          end if;
          return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument then Local.Refused
                  else Local.Failed);
+      exception
+         when others =>  --  AQ: audited exception boundary. Wipe the password and key before the error goes on.
+            Viewer_Sessions.Clear (Password);
+            Scrub (Bundle);
+            raise;
       end;
    end Save;
 

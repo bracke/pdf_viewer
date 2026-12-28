@@ -50,7 +50,7 @@ package body Viewer_Compactions is
             Ok := Written = Pdflib.Success;
          end Fill;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
          if Check /= Local.Ready then
             return Check;
          end if;

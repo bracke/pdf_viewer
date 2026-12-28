@@ -344,7 +344,7 @@ package body Viewer_Page_Copies is
             end if;
          end Choose_Listed;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
          if Check = Local.Ready and then Other /= "" then
             Open_Other;
             if Check = Local.Ready then

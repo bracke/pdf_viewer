@@ -240,6 +240,8 @@ procedure State_Checks is
    procedure Check_Print_Layout is separate;
    procedure Check_Compare is separate;
    procedure Check_Media is separate;
+   procedure Check_Repaired_Copies is separate;
+   procedure Check_Key_Files is separate;
 
    --  The copy carries the marks as annotations; the source stays as it was.
    procedure Check_PDF_Copy is
@@ -742,6 +744,8 @@ begin
    Check_Compare;
    Check_Media;
    Check_Page_Files;
+   Check_Repaired_Copies;
+   Check_Key_Files;
    Check_Attachment_Files;
    Check_Trusted;
 

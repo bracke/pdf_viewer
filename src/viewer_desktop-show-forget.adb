@@ -6,6 +6,11 @@ begin
          T := (others => <>);
       end if;
    end loop;
+   --  Before the slot is cleared, or the check below could never match and the tab's media would play on.
+   if Tab.Slot /= 0 and then Tab.Slot = Play_Slot then
+      Viewer_Players.Stop (Player);
+      Play_Slot := 0;
+   end if;
    Tab.Slot := 0;
    Tab.Restored := False;
    Tab.Spoken := Null_Unbounded_String;
@@ -18,10 +23,6 @@ begin
    Tab.Changes.Clear;
    Tab.Compared := Null_Unbounded_String;
    Tab.Media.Clear;
-   if Tab.Slot /= 0 and then Tab.Slot = Play_Slot then
-      Viewer_Players.Stop (Player);
-      Play_Slot := 0;
-   end if;
    Tab.Signed_Document := 0;
    Tab.Past.Count := 0;
    Tab.Future.Count := 0;
