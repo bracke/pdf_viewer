@@ -58,7 +58,7 @@ state are not a catalogue. There is no folder scanning, network synchronization,
 
 User decision 2026-12-25: one exception to the following list. "Save a copy with marks as PDF annotations"
 writes a new, user-chosen file holding the source's bytes unchanged plus one incremental update with the
-local highlights and notes (pdflib SPECIFICATION D41). The source PDF is never written; a later decision
+local highlights and notes (pdflib SPECIFICATION D41). A later decision
 (2026-12-26, below) admits encrypted and repaired documents. A second user decision the same day extends it to form filling: values entered in text,
 choice, check box and radio fields are held in the tab, drawn over their fields and written into that copy
 (pdflib SPECIFICATION D42). Read-only, password, signature and push-button fields are never filled, nothing is
@@ -81,11 +81,10 @@ into the annotated copy as /Ink, /Square, /Circle, /FreeText and /Line annotatio
 User decision 2026-12-26: annotations already in a document can be changed in the annotated copy only. From the
 Details or annotations list, one can be given new text, left out, or restored; the changes are kept in the local
 state with the marks, never for encrypted sources, and pdflib writes them in the same appended update (pdflib
-SPECIFICATION D45). Widgets, pop-ups, locked annotations and locked text cannot be changed; the source is never
-written. User decision 2026-12-26: such annotations can also be moved, resized and recoloured in the copy, through
+SPECIFICATION D45). Widgets, pop-ups, locked annotations and locked text cannot be changed. User decision 2026-12-26: such annotations can also be moved, resized and recoloured in the copy, through
 the adjusting tool and the pen colour (pdflib SPECIFICATION D46); locked annotations cannot be.
 User decision 2026-12-26: pages can be reordered, left out and merged with another PDF's pages into a new PDF,
-from a typed page list or by appending a second file (pdflib SPECIFICATION D47); the sources are never written.
+from a typed page list or by appending a second file (pdflib SPECIFICATION D47).
 User decision 2026-12-26: such new PDFs can turn pages and insert chosen pages of the second file anywhere, keep
 page labels, the outline entries of kept pages and named destinations (pdflib SPECIFICATION D48), and the page
 list can be proposed by dragging thumbnails.
@@ -132,14 +131,14 @@ User decision 2026-12-28: the user can mark areas of pages for redaction ("Mark 
 area, drawn in red) and save a redacted copy ("Save redacted copy as"), a new PDF of every page from which what
 lies under the areas is removed rather than covered, each area painted black (pdflib SPECIFICATION D55): glyphs,
 the pixels of images the page draws, images in forms, inline images, hidden objects, alternate text and the
-annotations over an area. The source is never changed; the areas are held in the tab only, never in the private
+annotations over an area. The areas are held in the tab only, never in the private
 state. The copy is written on the writer task with the standard fonts, through the same path checks as other
 exports. Encrypted and repaired documents, and pages whose content cannot be read in full, are refused.
 
 User decision 2026-12-28: the user can save a smaller copy of a document ("Save smaller copy as", and "Save
 smaller copy, keeping pictures, as"), a new PDF of every page without what nothing uses, its streams compressed
 again and, unless pictures are to be kept, pictures drawn finer than 150 pixels per inch scaled down to it, as
-JPEG at quality 75 or losslessly (pdflib SPECIFICATION D56). The source is never changed. The copy is written on
+JPEG at quality 75 or losslessly (pdflib SPECIFICATION D56). The copy is written on
 the writer task with the standard fonts, through the same path checks as other exports; encrypted and repaired
 documents are refused.
 
@@ -148,8 +147,8 @@ marks, values and annotation changes, signed in the same incremental update with
 through pdflib's signed copies (SPECIFICATION D57), as an invisible signature field on page 1. The key file's
 path and the new PDF's path are asked for, then the key file's password in the masked entry the document
 password uses; the password is held only until the write takes it, used for that one signature and wiped, and
-neither the key nor its password is ever written to the private state or anywhere else. The source is never
-changed. Encrypted documents are refused.
+neither the key nor its password is ever written to the private state or anywhere else. Encrypted documents are
+refused.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,
@@ -613,8 +612,7 @@ canonical point or oriented quads, optional text-order extraction profile/caret 
 quote/note, color. Quote/context used only for unambiguous recovery within identical digest if
 extraction algorithm changes; if unresolved, preserve mark visibly and do not silently relocate.
 Store geometry in canonical physical points, never view/device coords; cross-page marks contain
-bounded per-page segments. No mark writes into the source PDF; a copy with the marks as annotations is the
-exception in §1.2. Existing document annotations are read-only and
+bounded per-page segments. Existing document annotations are read-only and
 kept distinct from local marks.
 
 Single nonblocking writer lock; second instance read-only state mode if lock unavailable. Frozen save
