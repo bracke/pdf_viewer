@@ -738,6 +738,8 @@ procedure Desktop_Checks is
    procedure Media_Check is separate;
    --  An area marked on the page and a redacted copy saved: the letters under it are gone from the copy.
    procedure Redact_Check is separate;
+   --  Saves a smaller copy and checks its picture was scaled down and its text kept.
+   procedure Smaller_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -975,4 +977,5 @@ begin
    Print_Check;
    Media_Check;
    Redact_Check;
+   Smaller_Check;
 end Desktop_Checks;

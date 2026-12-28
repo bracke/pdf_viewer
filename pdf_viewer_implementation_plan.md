@@ -135,6 +135,13 @@ annotations over an area. The source is never changed; the areas are held in the
 state. The copy is written on the writer task with the standard fonts, through the same path checks as other
 exports. Encrypted and repaired documents, and pages whose content cannot be read in full, are refused.
 
+User decision 2026-12-28: the user can save a smaller copy of a document ("Save smaller copy as", and "Save
+smaller copy, keeping pictures, as"), a new PDF of every page without what nothing uses, its streams compressed
+again and, unless pictures are to be kept, pictures drawn finer than 150 pixels per inch scaled down to it, as
+JPEG at quality 75 or losslessly (pdflib SPECIFICATION D56). The source is never changed. The copy is written on
+the writer task with the standard fonts, through the same path checks as other exports; encrypted and repaired
+documents are refused.
+
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,
 colour approximations and other unsupported features remain governed by the *actual* pdflib

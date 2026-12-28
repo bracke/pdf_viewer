@@ -75,7 +75,7 @@ is
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Redacted,
-                         Add_Trust, Remove_Trust,
+                         Write_Smaller, Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -89,6 +89,8 @@ is
       Crops, Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
       --  The areas of a redacted copy.
       Areas : Pdflib.Page_Copies.Redactions.Area_Vectors.Vector;
+      --  Whether a smaller copy keeps every pixel of its pictures.
+      Keep_Images : Boolean := False;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
@@ -225,6 +227,7 @@ is
          else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
+      elsif Intent in Save_Smaller | Save_Smaller_Lossless then "smaller_hint"
       else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;

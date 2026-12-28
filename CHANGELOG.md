@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Smaller copies: "Save smaller copy as" writes a new PDF without what the document does not use, its data
+  compressed again and pictures shown finer than 150 pixels per inch scaled down (pdflib D56); "Save smaller copy,
+  keeping pictures, as" keeps every pixel. The source is never changed.
 * Redaction: "Mark areas to redact" marks areas of a page with two clicks, drawn in red, and "Save redacted copy
   as" writes a new PDF from which what lies under them is removed, not only covered, each area painted black
   (pdflib D55). The source is never changed, and the areas are kept in the tab only.

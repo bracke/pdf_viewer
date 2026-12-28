@@ -72,7 +72,7 @@ begin
       when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
       when Crop_Pages .. Remove_Redactions => Page_Edit (Op);
-      when Save_Redacted => Dialog := Export_Path;
+      when Save_Redacted .. Save_Smaller_Lossless => Dialog := Export_Path;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

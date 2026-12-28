@@ -236,6 +236,13 @@ forgets them. Encrypted and repaired documents, and pages that cannot be read
 in full, are refused. Check the copy before sharing it: vector drawings under
 an area are covered, not removed.
 
+"Save smaller copy as" from the commands writes a new PDF of every page that
+takes less space: what the document does not use is left out, its data is
+compressed again, and pictures shown finer than 150 pixels per inch are scaled
+down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
+every pixel of the pictures. The open document is not changed. Encrypted and
+repaired documents are refused.
+
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
 words on a background task; neither file is written. The changes appear in
