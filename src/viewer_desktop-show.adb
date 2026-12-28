@@ -191,11 +191,16 @@ is
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
                         Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password,
-                        Print_Setup);
+                        Print_Setup, Settings_Pane);
    --  The print dialog: the printers found, what is chosen, and the row the keys change.
    Printer_Names : Hostkit.String_Vectors.Vector;
    Print_Choice : Viewer_Printing.Options;
    Print_Row : Positive := 1;
+   --  The settings panel, as Files has it, and what screen readers are told of it.
+   Settings_Form : Guikit.Settings_Panel.Panel;
+   --  Where the last frame drew the settings panel, in frame pixels, which clicks are tested against.
+   Settings_X, Settings_Y, Settings_Width, Settings_Height : Natural := 0;
+   Settings_Nodes : Accessibility_Node_Vectors.Vector;
    --  The sheet side the print dialog's preview shows.
    Print_Sheet : Positive := 1;
    --  The widget whose field the fill dialog changes.
@@ -837,7 +842,11 @@ is
       Message := Null_Unbounded_String;
       Move_View (App, T.Id);
    end Set_Zoom;
+   --  The settings panel's fields again, after a change from it or from a command.
+   procedure Refresh_Settings is separate;
    procedure Execute (Op : Command) is separate;
+   --  A key, character, click or wheel turn in the settings panel; each change is in force and saved at once.
+   procedure Settings_Key (E : Event) is separate;
    package Sidebar_Lists is
       function Row_Count return Natural;
       function Source_Row (Number : Positive) return Positive;

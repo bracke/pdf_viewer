@@ -225,6 +225,55 @@ procedure Execute (Op : Command) is
       Move_View (App, Tab.Id);
    end Change_View;
 
+   --  The settings panel opens on its first section, as Files' settings pane does.
+   procedure Open_Settings is
+   begin
+      Guikit.Settings_Panel.Reset (Settings_Form);
+      Refresh_Settings;
+      Guikit.Settings_Panel.Set_Active_Section (Settings_Form, 1);
+      Palette := False;
+      Message := Null_Unbounded_String;
+      Dialog := Settings_Pane;
+   end Open_Settings;
+
+   --  Every setting the panel shows goes back to its default; a switch goes as its command turns it, so what
+   --  depends on it follows.
+   procedure Reset_Preferences is
+      Default : constant Config.Config := (others => <>);
+   begin
+      if Settings.Separate_Cover /= Default.Separate_Cover then
+         Change_Cover;
+      end if;
+      if Settings.Auto_Reload /= Default.Auto_Reload then
+         Change_Reload;
+      end if;
+      if Settings.Dark_Pages /= Default.Dark_Pages then
+         Change_Dark;
+      end if;
+      if Settings.System_Trust /= Default.System_Trust then
+         Change_System_Trust;
+      end if;
+      if Settings.Auto_Revocation /= Default.Auto_Revocation then
+         Change_Auto_Revocation;
+      end if;
+      Settings.Theme := Default.Theme;
+      Settings.Locale := Default.Locale;
+      Language;
+      Settings.Mode := Default.Mode;
+      Settings.Restore_Session := Default.Restore_Session;
+      Settings.Advance_Seconds := Default.Advance_Seconds;
+      Settings.Source_Editor := Default.Source_Editor;
+      Settings.Pen_Color := Default.Pen_Color;
+      Settings.Pen_Width := Default.Pen_Width;
+      Pen.Color := Settings.Pen_Color;
+      Pen.Width := Settings.Pen_Width;
+      Settings_Dirty := Can_Write and then Settings.Writable;
+      Message := To_Unbounded_String (Text ("settings_reset_done"));
+      if Dialog = Settings_Pane then
+         Refresh_Settings;
+      end if;
+   end Reset_Preferences;
+
    procedure Preferences is
    begin
       case Op is
@@ -243,6 +292,10 @@ procedure Execute (Op : Command) is
             Mark_Index := 1;
             Edit_Keys := Settings.Bindings;
             Dialog := Bind_Keys;
+         when Show_Settings =>
+            Open_Settings;
+         when Reset_Settings =>
+            Reset_Preferences;
          when others => raise Program_Error;
       end case;
    end Preferences;
@@ -489,7 +542,7 @@ begin
    end if;
    case Op is
       when Menu => Palette := not Palette;
-      when Change_Theme | Change_Language | Shortcuts => Preferences;
+      when Change_Theme | Change_Language | Shortcuts | Show_Settings | Reset_Settings => Preferences;
       when Find_Text .. Copy_Selection => Text_Command;
       when Show_Info => Information := not Information;
       when Go_Back | Go_Forward => History_Move;

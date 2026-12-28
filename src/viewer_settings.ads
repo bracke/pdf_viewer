@@ -136,6 +136,8 @@ package Viewer_Settings is
    --  @enum Save_Smaller_Lossless Save a smaller copy whose pictures keep every pixel.
    --  @enum Sign_Copy Save a copy signed with the key of a PKCS#12 file.
    --  @enum Switch_Pane Work in the other pane of a split view.
+   --  @enum Show_Settings Show the settings panel.
+   --  @enum Reset_Settings Put every setting the settings panel shows back to its default.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -157,7 +159,7 @@ package Viewer_Settings is
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
-                   Sign_Copy, Switch_Pane);
+                   Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

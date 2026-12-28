@@ -289,8 +289,25 @@ begin
    Published_Tab := Tab.Id;
    Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
    Add_Widgets;
-   for L of Labels loop
-      Add_Label (L);
-   end loop;
+   if Dialog = Settings_Pane then
+      --  The panel's own nodes, as guikit gives them to Files, in place of its labels; the focused field has the
+      --  focus.
+      for N of Settings_Nodes loop
+         Add_Node (N.Role, To_String (N.Name), N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
+                   Active => N.Selected, Available => N.Enabled);
+         if N.Focused then
+            Focus := Tree.Last_Index;
+         end if;
+      end loop;
+      for L of Labels loop
+         if L.Y < Settings_Y or else L.X not in Settings_X .. Settings_X + Settings_Width then
+            Add_Label (L);
+         end if;
+      end loop;
+   else
+      for L of Labels loop
+         Add_Label (L);
+      end loop;
+   end if;
    Deliver;
 end Publish;

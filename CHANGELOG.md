@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Settings panel, as in Files: Ctrl+Comma, or "Settings" in the commands, shows every setting in four sections
+  (Appearance, Reading, Drawing, Signatures) with guikit's settings panel, the one Files' settings pane uses. Seconds
+  per page, the source editor and reopening the last session no longer need the settings file edited by hand. A
+  change is in force and saved at once; "Reset settings" puts them back to their defaults.
 * Keys as in Files: F6 moves between the panes of a split view ("Switch pane" in the commands), as it does in
   Files, and focus mode moves to Shift+F6.
 * Toolbar: drawn as Files draws its toolbar. Icon buttons in six groups with thin dividers replace the text and

@@ -72,7 +72,12 @@ Ctrl+Shift+0 sets 100% (96 logical pixels per inch). Click the percentage
 or press Ctrl+Z to enter 10 through 800. Up and Down step through presets.
 Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar.
 Shift+F6 toggles focus mode, F6 moves between the panes of a split view (as in Files), and F11
-toggles fullscreen. Esc dismisses the active prompt, exits a focused or fullscreen
+toggles fullscreen. Ctrl+Comma opens the settings panel, as in Files: theme, language, layout, dark pages and the
+separate first page; reloading, reopening the last session, seconds per page in presentations and
+the source editor; the pen's colour and width; and the two signature options. Up and Down move
+between settings, Left, Right and Space change one, Ctrl+Tab moves between the four sections, and
+Escape closes the panel. A change is in force and saved at once. "Reset settings" in the commands
+puts them all back to their defaults. Esc dismisses the active prompt, exits a focused or fullscreen
 view, or quits. Use Ctrl+Q to quit immediately.
 
 A tab whose file changes on disk reopens at the same page after a short
@@ -81,7 +86,7 @@ inverts page lightness for night reading while keeping colours apart.
 
 F5 starts a presentation: one fitted page at a time, full screen and
 without controls. Click, Space, Right or Page Down turn the page, Left or
-Page Up go back, and A turns pages every advance_seconds (10 by default).
+Page Up go back, and A turns pages every few seconds (10 by default; set in the settings panel).
 Esc or F5 ends it and restores the previous layout.
 
 Ctrl+M measures: click two points on a page and the status bar shows the
@@ -108,8 +113,8 @@ with Ctrl+Shift+Page Up and Ctrl+Shift+Page Down.
 
 Started without files, the viewer reopens the windows and tabs that were
 open when it last quit, skipping files that no longer exist. The window that
-had the keyboard comes back first. Set `restore_session = false` in the
-preferences to start empty instead.
+had the keyboard comes back first. Turn off "Reopen the last session at start" in
+the settings panel to start empty instead.
 
 "Save a copy with marks as PDF annotations" (command menu, or a bound key)
 writes a new PDF holding the original bytes unchanged followed by one
@@ -330,7 +335,7 @@ permissions forbid text extraction for accessibility are not read.
 
 SyncTeX: when a PDF has a .synctex.gz or .synctex file beside it, Ctrl+click
 (Cmd+click on macOS) on the page shows the source line that produced it. Set
-source_editor in the settings to open that line instead, for example
+the source editor in the settings panel to open that line instead, for example
 `code --goto %f:%l` or `emacsclient +%l %f`; %f is the file and %l the line,
 and arguments are split at spaces. For the other direction, an editor can run
 `pdf_viewer --forward LINE:FILE document.pdf` to open the document at that line.

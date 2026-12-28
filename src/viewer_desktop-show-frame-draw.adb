@@ -385,6 +385,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    procedure Draw_Sidebar is separate;
    procedure Draw_Info is separate;
    procedure Draw_Dialog is separate;
+   --  The settings panel, as guikit draws it for Files.
+   procedure Settings_Rows is separate;
    procedure Canvas is
       Facing : constant Boolean := Tab.Layout in Spread | Continuous_Spread;
       Scrolling : constant Boolean := Tab.Layout in Continuous | Continuous_Spread;
@@ -769,7 +771,9 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
 
    procedure Content is
    begin
-      if Dialog /= Reading_Page then
+      if Dialog = Settings_Pane then
+         Settings_Rows;
+      elsif Dialog /= Reading_Page then
          Draw_Dialog;
       elsif Length (Address) > 0 then
          Link_Confirmation;

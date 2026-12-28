@@ -680,6 +680,8 @@ procedure State_Checks is
       Assert (Delete (Store, Marked) = Ready, "forget history marks");
    end Check_History;
 
+   --  The settings panel's fields show the preferences, and a change outside a field's values is refused.
+   procedure Check_Settings_Form is separate;
    procedure Check_Recovery is
    begin
       declare
@@ -750,6 +752,7 @@ begin
    Check_Trusted;
 
    Check_Recovery;
+   Check_Settings_Form;
    Config.Recent.Append (Original);
    Assert (not Settings.Save (Store, Config), "duplicate recent paths");
    Config.Recent.Clear;

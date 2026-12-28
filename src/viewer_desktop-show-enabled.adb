@@ -91,6 +91,7 @@ begin
    return (case Op is
       when Edit_Annotation .. Recolour_Annotation => Annotation_Enabled (Op),
       when Choose | Menu | Quit | Full_Screen | Toggle_Sidebar | Focus | Change_Theme | Change_Language | Shortcuts
+         | Show_Settings | Reset_Settings
          | Toggle_Reload | Toggle_Dark | Toggle_System_Trust | Toggle_Auto_Revocation => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Recent_Files => not Settings.Recent.Is_Empty,

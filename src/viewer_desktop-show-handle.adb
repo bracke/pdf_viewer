@@ -58,6 +58,7 @@ procedure Handle (E : Event) is
          Config.Select_Page => Select_Page,
          Config.Change_Theme => Change_Theme,
          Config.Change_Language => Change_Language,
+         Config.Show_Settings => Show_Settings, Config.Reset_Settings => Reset_Settings,
          Config.Recent_Files => Recent_Files,
          Config.Reload => Reload,
          Config.Toggle_Reload => Toggle_Reload,
@@ -678,7 +679,7 @@ procedure Handle (E : Event) is
       (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
       (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark),
-      (K.P, Print_Document)];
+      (K.P, Print_Document), (K.Comma, Show_Settings)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
@@ -889,7 +890,9 @@ procedure Handle (E : Event) is
       end if;
    end Page_Input;
 begin
-   if Dialog /= Reading_Page then
+   if Dialog = Settings_Pane then
+      Settings_Key (E);
+   elsif Dialog /= Reading_Page then
       Handle_Dialog (E);
    elsif Closing or else Exiting or else Queued or else Writing_Action then
       return;

@@ -1,0 +1,142 @@
+separate (Desktop_Checks)
+procedure Settings_Check is
+   use type Guikit.Draw.Theme_Kind, Viewer_Settings.Action;
+   use type Ada.Strings.Unbounded.Unbounded_String;
+   Folder : constant String := Ada.Directories.Full_Name (".") & "/settings-" & Viewer_Files.Random_ID;
+   Inputs : Viewer_Chooser.Paths.Vector;
+   Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
+   Index, Stage : Natural := 0;
+   procedure Capture (Nodes : Guikit.Draw.Accessibility_Node_Vectors.Vector) is
+   begin
+      Tree := Nodes;
+   end Capture;
+   function Shows (Name : String) return Boolean is
+     (for some N of Tree => N.Name = Ada.Strings.Unbounded.To_Unbounded_String (Name));
+   function Key (Code : K.Key; Primary : Boolean := False) return Viewer_Desktop.Input is
+     (Key => Code, Primary => Primary, others => <>);
+   --  Ctrl+Comma opens the panel; Right turns the theme to light; Down to dark pages, Space turns them on.
+   procedure Appearance_Steps (Active : Snapshot; Send : in out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 0 =>
+            if Active.Pages > 0 then
+               Stage := 1;
+               Send := Key (K.Comma, True);
+            end if;
+         when 1 =>
+            Assert (Shows (Text ("show_settings")) and then Shows (Text ("settings_theme")), "settings panel shown");
+            Stage := 2;
+            Send := Key (K.Right);
+         when 2 .. 4 =>
+            Stage := Stage + 1;
+            Send := Key (K.Down);
+         when 5 =>
+            Stage := 6;
+            Send := Key (K.Space);
+         when others =>
+            Stage := 7;
+            Send := (Key => K.Tab, Primary => True, others => <>);
+      end case;
+   end Appearance_Steps;
+   --  Ctrl+Tab went to Reading: Down twice to the seconds per page, Right adds one; Down to the source editor,
+   --  typed text goes in; Escape closes the panel.
+   procedure Reading_Steps (Send : in out Viewer_Desktop.Input) is
+      Typed : constant Wide_Wide_String := "ed %l";
+   begin
+      case Stage is
+         when 7 =>
+            Assert (Shows (Text ("toggle_reload")), "the Reading section");
+            Stage := 8;
+            Send := Key (K.Down);
+         when 8 | 10 =>
+            Stage := Stage + 1;
+            Send := Key (K.Down);
+         when 9 =>
+            Stage := 10;
+            Send := Key (K.Right);
+         when 11 .. 15 =>
+            Send.Character_Input := Typed (Typed'First + Stage - 11);
+            Stage := Stage + 1;
+         when 16 =>
+            Stage := 17;
+            Send := Key (K.Escape);
+         when others =>
+            Assert (not Shows (Text ("settings_theme")), "settings panel closed");
+            Stage := 18;
+            Send.Stop := True;
+      end case;
+   end Reading_Steps;
+   procedure Inspect_Change
+     (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+   is
+      pragma Unreferenced (Page, Quads, Ink);
+   begin
+      Index := Index + 1;
+      Assert (Index < 2_000, "bounded settings" & Stage'Image);
+      if Stage < 7 then
+         Appearance_Steps (Active, Send);
+      elsif Stage < 18 then
+         Reading_Steps (Send);
+      end if;
+   end Inspect_Change;
+   --  Ctrl+1, bound to Reset settings, puts them back.
+   procedure Inspect_Reset
+     (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
+   is
+      pragma Unreferenced (Page, Quads, Ink);
+   begin
+      Index := Index + 1;
+      Assert (Index < 2_000, "bounded reset" & Stage'Image);
+      if Stage = 18 and then Active.Pages > 0 then
+         Stage := 19;
+         Send := Key (K.Key_1, True);
+      elsif Stage = 19 then
+         Stage := 20;
+         Send.Stop := True;
+      end if;
+   end Inspect_Reset;
+   function Loaded return Viewer_Settings.Config is
+      Store : Viewer_Files.Owner;
+      Result : Viewer_Settings.Config;
+   begin
+      Assert (Viewer_Files.Acquire (Store, Folder & "/state") and then Viewer_Settings.Load (Store, Result),
+              "settings load");
+      return Result;
+   end Loaded;
+begin
+   Ada.Directories.Create_Directory (Folder);
+   Inputs.Append (Root & "tests/fixtures/basic.pdf");
+   Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Change'Access, Folder & "/state",
+                                Observe_Tree => Capture'Access) and then Stage = 18,
+           "settings changed" & Stage'Image);
+   declare
+      Changed : Viewer_Settings.Config := Loaded;
+      Store : Viewer_Files.Owner;
+   begin
+      Assert (Changed.Theme = Guikit.Draw.Theme_Light, "theme saved");
+      Assert (Changed.Dark_Pages, "dark pages saved");
+      Assert (Changed.Advance_Seconds = 11, "seconds per page saved" & Changed.Advance_Seconds'Image);
+      Assert (Ada.Strings.Unbounded.To_String (Changed.Source_Editor) = "ed %l",
+              "source editor saved: " & Ada.Strings.Unbounded.To_String (Changed.Source_Editor));
+      Changed.Bindings (1) := Viewer_Settings.Reset_Settings;
+      Assert (Viewer_Files.Acquire (Store, Folder & "/state") and then Viewer_Settings.Save (Store, Changed),
+              "reset key bound");
+   end;
+   Index := 0;
+   Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Reset'Access, Folder & "/state")
+           and then Stage = 20, "settings reset" & Stage'Image);
+   declare
+      Reset : constant Viewer_Settings.Config := Loaded;
+   begin
+      Assert (Reset.Theme = Guikit.Draw.Theme_Dark and then not Reset.Dark_Pages and then Reset.Advance_Seconds = 10
+              and then Ada.Strings.Unbounded.Length (Reset.Source_Editor) = 0, "defaults back");
+      Assert (Reset.Bindings (1) = Viewer_Settings.Reset_Settings, "shortcuts kept");
+   end;
+   Ada.Directories.Delete_Tree (Folder);
+exception
+   when others =>  --  AQ: audited exception boundary. Remove the temporary folder and propagate.
+      if Ada.Directories.Exists (Folder) then
+         Ada.Directories.Delete_Tree (Folder);
+      end if;
+      raise;
+end Settings_Check;

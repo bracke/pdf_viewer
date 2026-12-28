@@ -754,6 +754,8 @@ procedure Desktop_Checks is
    procedure Smaller_Check is separate;
    --  Sign a copy with a key file and its password, which no kept file holds.
    procedure Sign_Check is separate;
+   --  Ctrl+Comma opens the settings panel; its changes are saved at once, and Reset settings puts them back.
+   procedure Settings_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -993,4 +995,5 @@ begin
    Redact_Check;
    Smaller_Check;
    Sign_Check;
+   Settings_Check;
 end Desktop_Checks;

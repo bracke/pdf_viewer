@@ -1,5 +1,8 @@
 with Ada.Containers.Ordered_Maps;
 with Guikit.Mirroring;
+with Guikit.Settings_Panel;
+with Glfw.Input.Keys.Codes;
+with Viewer_Settings_Form;
 with Glfw.Windows.Native;
 with Guikit.Accessibility.Session;
 with A11y.Hosts;
@@ -236,7 +239,7 @@ package body Viewer_Desktop is
       Recolour_Annotation, Save_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry,
       Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Redact_Areas,
       Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless, Sign_Copy, Change_Theme, Change_Language,
-      Shortcuts,
+      Shortcuts, Show_Settings, Reset_Settings,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Switch_Pane, Next_Tab, Previous_Tab, Close_Tab, Reload,
