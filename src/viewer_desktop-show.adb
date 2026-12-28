@@ -365,7 +365,9 @@ is
    type Thumb_Array is array (1 .. 12) of Thumb;
    Thumbs : Thumb_Array;
    Side_Width : Integer range 150 .. 480 := 200;
-   Resize_Side : Boolean := False;
+   --  The bottom bar's zoom slider, where the last frame drew it, and whether a press on it is being dragged.
+   Slider_X, Slider_Width : Natural := 0;
+   Resize_Side, Slider_Held : Boolean := False;
    Folder : Viewer_Chooser.Listing;
    --  Exports need state and the document's permission; a page image also an unprotected document.
    function Export_Enabled (Op : Command) return Boolean is
@@ -389,7 +391,6 @@ is
    --  The window whose listing the chooser task makes, the one reading aloud,
    --  the one copying a region and the one closing a tab, or 0.
    Browser_Window, Speech_Window, Copy_Window, Closing_Window : Natural := 0;
-
    --  Opening, switching between and closing windows.
    package Windowing is
       --  Make window This's state the one the code works on.
@@ -455,7 +456,6 @@ is
    Limit : constant Time := Clock + Seconds (30);
    Status : Pdflib.Status;
    Has_Page, Waiting : Boolean := False;
-
    task Browser is
       entry Start (Path : String);
       entry Collect (Value : out Viewer_Chooser.Listing);

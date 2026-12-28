@@ -43,6 +43,11 @@ procedure Publish is
                                   or else (B.Op = Reload and then Info.Repair_Mode));
          end;
       end loop;
+      if Slider_Width > 0 then
+         --  The bottom bar's zoom slider, as Files has its own: a button that names the zoom.
+         Add_Node (Role_Button, Caption (Zoom_Percent) & Integer'Image (Integer (Tab.Factor * 100.0)) & "%",
+                   Slider_X, Height - 30, Slider_Width, 30, (Invoke, Command'Pos (Zoom_Percent)));
+      end if;
       Add_Node (Role_Tab_List, Text ("tabs"), 0, 40, Width, 32);
       for I in First_Tab .. Tabs.all'Last loop
          if Tabs (I).Id /= 0 then

@@ -624,10 +624,27 @@ procedure Handle (E : Event) is
    --  The first click of a copy marks one corner, the second the other.
    --  @return True when the click was a corner.
    function Snap_Click return Boolean;
+   --  A press on the bottom bar's zoom slider sets the zoom there, and a drag from it follows the pointer.
+   function Slider_Click return Boolean;
 
    --  Whether a page tool took the click: copying a region, measuring, cropping or a SyncTeX lookup.
    function Page_Tool_Click return Boolean is
-     (Snap_Click or else Measure_Click or else Crop_Click or else Source_Click);
+     (Slider_Click or else Snap_Click or else Measure_Click or else Crop_Click or else Source_Click);
+
+   --  The zoom where the pointer is along the bottom bar's slider, as the frame drew it.
+   procedure Slide (Column : Integer) is
+   begin
+      Set_Zoom (Viewer_Layout.Slider_Zoom (Column - (Slider_X + 12), Slider_Width - 24));
+   end Slide;
+   function Slider_Click return Boolean is
+   begin
+      Slider_Held := Slider_Width > 24 and then not Focused and then Y >= Height - 30
+        and then X in Slider_X .. Slider_X + Slider_Width - 1;
+      if Slider_Held then
+         Slide (X);
+      end if;
+      return Slider_Held;
+   end Slider_Click;
 
    function Snap_Click return Boolean is
    begin
@@ -744,7 +761,13 @@ procedure Handle (E : Event) is
    end Presentation_Input;
 
    procedure Pan is
+      Pointer_X : constant Integer := Integer (Long_Float (Win.X) * Scale);
    begin
+      if Slider_Held and then Win.Pressed then
+         --  A drag along the zoom slider, with the pointer where it is now.
+         Slide (if RTL then Width - Pointer_X - 1 else Pointer_X);
+         return;
+      end if;
       if Resize_Side and then Win.Pressed then
          Side_Width := Integer'Min (480, Integer'Max (150, Side_Width + Integer
                                     (Long_Float (if RTL then -E.DX else E.DX) * Scale)));

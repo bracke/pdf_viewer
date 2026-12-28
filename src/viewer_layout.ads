@@ -94,6 +94,17 @@ package Viewer_Layout is
    --  @return Top left in framebuffer pixels.
    function Origin
      (Index : Page_Index; Page, Width : Positive; Scroll : Long_Long_Integer) return Pdflib.Geometry.Point;
+   --  Where Factor sits along a zoom slider Span pixels long, on a logarithmic scale from the least zoom to the
+   --  most, as Files' zoom slider has its zoom.
+   --  @param Factor The zoom.
+   --  @param Span The slider's track, in pixels.
+   --  @return Pixels from the track's start, 0 .. Span.
+   function Slider_Offset (Factor : Zoom; Span : Natural) return Natural;
+   --  The zoom at Offset along a slider Span pixels long, to a whole percent; an offset off the track is its end.
+   --  @param Offset Pixels from the track's start.
+   --  @param Span The slider's track, in pixels.
+   --  @return The zoom there.
+   function Slider_Zoom (Offset : Integer; Span : Positive) return Zoom;
 private
    type Extent is record
       Top, Past : Long_Long_Integer;

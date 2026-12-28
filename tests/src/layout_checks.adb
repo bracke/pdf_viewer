@@ -139,6 +139,20 @@ procedure Layout_Checks is
    end Check_Transforms;
 
    --  Distances, their text and the bar drawn between two measured points.
+   --  The bottom bar's zoom slider spans the zooms on a logarithmic scale: its ends are the least and the most,
+   --  its middle their geometric mean, and a zoom put on it comes back from where it sits.
+   procedure Check_Slider is
+      Track : constant := 136;
+   begin
+      Assert (Slider_Offset (Zoom'First, Track) = 0 and then Slider_Offset (Zoom'Last, Track) = Track,
+              "slider ends");
+      Assert (Slider_Zoom (-5, Track) = Zoom'First and then Slider_Zoom (Track + 9, Track) = Zoom'Last,
+              "slider off its track");
+      Assert (abs (Slider_Zoom (Track / 2, Track) - 0.89) < 0.005,
+              "slider middle" & Slider_Zoom (Track / 2, Track)'Image);
+      Assert (abs (Slider_Zoom (Slider_Offset (1.0, Track), Track) - 1.0) < 0.05, "slider round trip");
+      Assert (Slider_Offset (2.0, Track) > Slider_Offset (1.0, Track), "slider order");
+   end Check_Slider;
    procedure Check_Measure is
       function Near (A, B : Point) return Boolean is (abs (A.X - B.X) < 1.0E-6 and then abs (A.Y - B.Y) < 1.0E-6);
    begin
@@ -550,4 +564,5 @@ begin
    Check_Rendering;
 
    Check_Cache;
+   Check_Slider;
 end Layout_Checks;

@@ -563,7 +563,6 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             Cursor := Cursor + Tab_Span;
          end if;
       end loop;
-      Rect (0, Integer'Max (0, Height - 30), Width, 30, Bottom_Bar_Color);
    end Tab_Strip;
 
    procedure Sidebar_Pane is
@@ -792,10 +791,10 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
    end Content;
 
+   --  What the bottom bar's fields do not show: the page's label, and what is unusual about the page or the
+   --  document.
    function Page_Status return String is
-     (Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image
-       & (if Tab.Panel.Page = Tab.Page then "  " & To_String (Tab.Panel.Label) else "")
-       & "   " & Integer'Image (Integer (Tab.Factor * 100.0)) & "%   "
+     ((if Tab.Panel.Page = Tab.Page then To_String (Tab.Panel.Label) & "   " else "")
        & (if Incomplete then Text ("incomplete") elsif Waiting then Text ("loading") else "")
        & (if Info.Inconsistent then "   " & Text ("restricted") else "")
        & (if Tab.Warnings (Diagnostics.Font_Substituted) then "   " & Text ("substitute") else "")
@@ -803,10 +802,9 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
        & (if Info.Security.Encrypted and then not Allowed (App, Tab.Id, Copy_Text)
           then "   " & Text ("no_copy") else ""));
 
-   procedure Status_Bar is
-   begin
-      Label (12, Integer'Max (0, Height - 26), Width,
-             (if Length (Message) > 0 then To_String (Message)
+   --  The bottom bar's status text: a message, the search, or the page's status.
+   function Status_Text return String is
+     ((if Length (Message) > 0 then To_String (Message)
               elsif Info.Pages = 0 then Text ("quit")
               elsif Has_State and then Dirty (States (Tab.Slot)) and then not Writer_Busy then
                 Text ("page") & Tab.Page'Image & "   " & Text ("unsaved")
@@ -817,7 +815,9 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                 & To_String (Reader.Hits (Reader.Chosen).Snippet)
               elsif Length (Reader.Notice) > 0 then To_String (Reader.Notice)
               else Page_Status));
-   end Status_Bar;
+   --  The bottom bar as Files draws its own: the status text, then fields for the page, the document's size in
+   --  kilobytes and pages, and the zoom, as a percentage and a slider.
+   procedure Bottom_Bar is separate;
    --  The name of the toolbar button under the pointer, in a box below it, once the pointer has rested there.
    procedure Tooltip is separate;
    procedure Finish_Frame is
@@ -949,7 +949,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
       Content;
       if not Focused then
-         Status_Bar;
+         Bottom_Bar;
       end if;
    end Main_Pane;
 begin

@@ -1,3 +1,4 @@
+with Ada.Numerics.Long_Elementary_Functions;
 package body Viewer_Layout is
    use Pdflib;
    use Geometry;
@@ -125,4 +126,19 @@ package body Viewer_Layout is
    begin
       return (Long_Float (Integer'Max (0, Width - Row.Width) / 2), Long_Float (Row.Top) - Long_Float (Scroll));
    end Origin;
+   --  The logarithm of the most zoom over the least, which a slider's track spans.
+   function Zoom_Span return Long_Float is
+     (Ada.Numerics.Long_Elementary_Functions.Log (Zoom'Last / Zoom'First));
+
+   function Slider_Offset (Factor : Zoom; Span : Natural) return Natural is
+     (Natural (Long_Float'Rounding
+        (Long_Float (Span) * Ada.Numerics.Long_Elementary_Functions.Log (Factor / Zoom'First) / Zoom_Span)));
+
+   function Slider_Zoom (Offset : Integer; Span : Positive) return Zoom is
+      Along : constant Long_Float :=
+        Long_Float'Max (0.0, Long_Float'Min (1.0, Long_Float (Offset) / Long_Float (Span)));
+      Exact : constant Long_Float := Zoom'First * Ada.Numerics.Long_Elementary_Functions.Exp (Along * Zoom_Span);
+   begin
+      return Long_Float'Max (Zoom'First, Long_Float'Min (Zoom'Last, Long_Float'Rounding (Exact * 100.0) / 100.0));
+   end Slider_Zoom;
 end Viewer_Layout;

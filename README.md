@@ -11,6 +11,10 @@ turning and layout; find, details and sidebar; focus, full screen, repair mode a
 showing a box only while the pointer is over it, while it is pressed, or while what it switches is on. Resting
 the pointer on a button for half a second shows its name. The icons are in `share/toolbar`.
 
+The bottom bar looks like Files' too: the status text on the left, then fields for the page (a click goes to a
+page), the document's size in kilobytes and in pages, the zoom as a percentage (a click edits it), and a zoom
+slider from 10% to 800%, on which a press or a drag sets the zoom.
+
 ## Build and check on Linux
 
 Use Alire with the sibling projects listed in [the dependency record](docs/DEPENDENCIES.md).

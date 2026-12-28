@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Bottom bar, as in Files: the status text, then fields for the page, the document's size in kilobytes and in
+  pages, and the zoom as a percentage, with dividers between them, and Files' zoom slider (a thin track filled up
+  to the zoom, and a knob), on which a press or a drag sets the zoom on a logarithmic scale from 10% to 800%.
 * Settings panel, as in Files: Ctrl+Comma, or "Settings" in the commands, shows every setting in four sections
   (Appearance, Reading, Drawing, Signatures) with guikit's settings panel, the one Files' settings pane uses. Seconds
   per page, the source editor and reopening the last session no longer need the settings file edited by hand. A
