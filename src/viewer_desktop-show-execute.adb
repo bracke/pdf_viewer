@@ -496,7 +496,7 @@ begin
          Browse (if Length (Folder.Folder) > 0 then To_String (Folder.Folder) else ".");
       when Quit =>
          Request_Quit;
-      when Bookmark_Page .. Save_Smaller_Lossless => Mark_Action (Op);
+      when Bookmark_Page .. Sign_Copy => Mark_Action (Op);
       when Full_Screen .. Move_Tab_Right | Toggle_Sidebar => Window_Command;
       when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;

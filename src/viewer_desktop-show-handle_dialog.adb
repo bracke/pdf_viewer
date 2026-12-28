@@ -328,6 +328,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
                                     when Arrange_Pages | Merge_PDF => Write_Pages, when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
+                                    when Sign_Copy => Write_Signed,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            Fills => Fill_List (T), Source => T.Source,
@@ -387,6 +388,12 @@ procedure Handle_Dialog (E : Event) is
                      Message := To_Unbounded_String (Text ("limit"));
                   end if;
                end;
+            elsif Dialog = Export_Path and then Intent = Sign_Copy and then Length (Pending_Other) = 0 then
+               --  The key file is chosen; now the new PDF.
+               Pending_Other := To_Unbounded_String (Input_Value);
+               Field := Wide.Null_Unbounded_Wide_Wide_String;
+               Caret := 0;
+               Origin := 0;
             elsif Dialog = Export_Path then
                Queue_Export;
             end if;
@@ -441,7 +448,7 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller
+              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller | Write_Signed
                         or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;

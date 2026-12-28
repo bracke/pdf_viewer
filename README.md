@@ -243,6 +243,15 @@ down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
 every pixel of the pictures. The open document is not changed. Encrypted and
 repaired documents are refused.
 
+"Sign a copy as" from the commands signs a new PDF with your key: it asks for
+the path of your key file (PKCS#12, .p12 or .pfx), the path of the new PDF and
+the key file's password. The copy gets your marks and an invisible signature
+on page 1 over the whole file; readers such as Acrobat or pdfsig can check it.
+The password is used for that one signature and never kept. RSA, ECDSA and
+Ed25519 keys are accepted; Ed25519 signatures follow ISO/TS 32002, which many
+readers cannot check yet. The open document is not changed. Encrypted documents
+are refused.
+
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
 words on a background task; neither file is written. The changes appear in

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Signing: "Sign a copy as" writes a new PDF with the tab's marks, signed with the key of a PKCS#12 file as an
+  invisible signature over the whole copy (pdflib D57). The key file's password is asked for each time, used once
+  and never kept. The source is never changed.
 * Smaller copies: "Save smaller copy as" writes a new PDF without what the document does not use, its data
   compressed again and pictures shown finer than 150 pixels per inch scaled down (pdflib D56); "Save smaller copy,
   keeping pictures, as" keeps every pixel. The source is never changed.

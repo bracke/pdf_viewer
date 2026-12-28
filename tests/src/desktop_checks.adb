@@ -740,6 +740,8 @@ procedure Desktop_Checks is
    procedure Redact_Check is separate;
    --  Saves a smaller copy and checks its picture was scaled down and its text kept.
    procedure Smaller_Check is separate;
+   --  Sign a copy with a key file and its password, which no kept file holds.
+   procedure Sign_Check is separate;
 
    --  F12 reads the shown page aloud and follows the reader to the next one.
    procedure Speech_Check is
@@ -978,4 +980,5 @@ begin
    Media_Check;
    Redact_Check;
    Smaller_Check;
+   Sign_Check;
 end Desktop_Checks;

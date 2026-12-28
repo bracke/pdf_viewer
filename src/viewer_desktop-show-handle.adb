@@ -91,7 +91,7 @@ procedure Handle (E : Event) is
          Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
          Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
          Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
-         Config.Save_Smaller_Lossless => Save_Smaller_Lossless];
+         Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then

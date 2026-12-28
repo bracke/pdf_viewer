@@ -154,9 +154,10 @@ procedure Draw_Dialog is
          Label (X, 92, CW, Text ("overwrite"));
          Label (X, 136, CW, To_String (Pending_Write.Target));
       elsif Dialog = Save_Password then
-         Label (X, 92, CW, Text ("save_password"));
+         Label (X, 92, CW, Text (if Pending_Write.Kind = Write_Signed then "sign_password" else "save_password"));
          Label (X, 136, CW, Mask (Entry_Text) & "|");
-         Label (X, 172, CW, Text ("save_password_hint"));
+         Label (X, 172, CW, Text (if Pending_Write.Kind = Write_Signed then "sign_password_hint"
+                                  else "save_password_hint"));
       else
          Label (X, 92, CW, Text ("save_failed"), Error_Text_Color);
          Label (X, 136, CW, Text ("save_hint"));

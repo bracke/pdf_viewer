@@ -22,6 +22,10 @@ package Viewer_Copies is
    --  @param Value Local state.
    --  @return Annotations in mark order.
    function Markups (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Markup_Vectors.Vector;
+   --  The tab's changes to annotations already in the document, as a copy with marks writes them.
+   --  @param Value Local state.
+   --  @return The changes.
+   function Edits (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Edit_Vectors.Vector;
    --  The password a save into an encrypted document opens it with, held from the moment the user
    --  enters it until that save takes it, and never anywhere else. It is wiped when taken or dropped.
    protected Save_Key is

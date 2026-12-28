@@ -73,6 +73,11 @@ begin
       when Save_In_Place => Save_Or_Ask;
       when Crop_Pages .. Remove_Redactions => Page_Edit (Op);
       when Save_Redacted .. Save_Smaller_Lossless => Dialog := Export_Path;
+      when Sign_Copy =>
+         --  The key file first, then the new PDF; a password held from before is not the key file's.
+         Pending_Other := Null_Unbounded_String;
+         Viewer_Copies.Save_Key.Drop;
+         Dialog := Export_Path;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

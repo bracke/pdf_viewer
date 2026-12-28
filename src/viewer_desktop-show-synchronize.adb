@@ -111,6 +111,10 @@ procedure Synchronize is
          Dialog := (if Item.Result = Local.Exists then Confirm_Overwrite else Save_Password);
       elsif Item.Kind = Write_In_Place then
          Saved_In_Source (Item);
+      elsif Item.Kind = Write_Signed then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "signed"
+                  elsif Item.Result = Local.Refused then "sign_refused" else "export_failed"));
       elsif Item.Kind = Print_Job then
          Message := To_Unbounded_String
            (Text (if Item.Result = Local.Ready then "print_sent"
@@ -170,7 +174,7 @@ procedure Synchronize is
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
-            | Write_Redacted | Write_Smaller | Write_In_Place | Print_Job =>
+            | Write_Redacted | Write_Smaller | Write_Signed | Write_In_Place | Print_Job =>
             Written (Item);
          when List_Printers => Printers_Found (Item);
          when Compare_Job => Compared (Item);

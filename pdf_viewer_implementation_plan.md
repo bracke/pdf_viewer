@@ -115,7 +115,8 @@ repaired document is reopened with its repair policy, and its update lists every
 repair rebuilt the page tree from loose pages, the update writes a new tree (pdflib SPECIFICATION D53).
 
 No PDF authoring, editing, flattening, redaction beyond the exception below, embedded annotation creation beyond
-the exceptions above, signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia
+the exceptions above, signing beyond the exception below, form submission, password retention, decrypted copies,
+opening or launching attachments, multimedia
 beyond the exception below, 3D, external PDF references, plugins, document scripting or general-purpose
 action execution.
 
@@ -141,6 +142,14 @@ again and, unless pictures are to be kept, pictures drawn finer than 150 pixels 
 JPEG at quality 75 or losslessly (pdflib SPECIFICATION D56). The source is never changed. The copy is written on
 the writer task with the standard fonts, through the same path checks as other exports; encrypted and repaired
 documents are refused.
+
+User decision 2026-12-28: the user can sign a copy of a document ("Sign a copy as"): a new PDF with the tab's
+marks, values and annotation changes, signed in the same incremental update with the key of a PKCS#12 file
+through pdflib's signed copies (SPECIFICATION D57), as an invisible signature field on page 1. The key file's
+path and the new PDF's path are asked for, then the key file's password in the masked entry the document
+password uses; the password is held only until the write takes it, used for that one signature and wiped, and
+neither the key nor its password is ever written to the private state or anywhere else. The source is never
+changed. Encrypted documents are refused.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,

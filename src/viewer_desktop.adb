@@ -62,6 +62,7 @@ with Viewer_Page_Files;
 with Viewer_Page_Copies;
 with Viewer_Redactions;
 with Viewer_Compactions;
+with Viewer_Signing;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
@@ -210,7 +211,8 @@ package body Viewer_Desktop is
       Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
       Recolour_Annotation, Save_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry,
       Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Redact_Areas,
-      Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless, Change_Theme, Change_Language, Shortcuts,
+      Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless, Sign_Copy, Change_Theme, Change_Language,
+      Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
