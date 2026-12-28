@@ -10,7 +10,6 @@ Run the commands in README.md after changing manifests or pins. Use `alr build -
 in each root for validation and restore development builds before running tools/bin/check_all.
 Report BLOCK and SKIP results separately from passing checks.
 
-Keep document processing off the GUI thread. Never modify a source PDF, except through the user's
-own "Save marks into this PDF" command (user decision 2026-12-26), and never persist credentials.
+Keep document processing off the GUI thread and never persist credentials.
 Use share/catalogs/pdf_viewer.catalog for interface text. Keep diagnostic probes in tools/
 and synthetic documents in tests/fixtures/. Do not ship test assets or development tools.
