@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Keys as in Files: F6 moves between the panes of a split view ("Switch pane" in the commands), as it does in
+  Files, and focus mode moves to Shift+F6.
 * Toolbar: drawn as Files draws its toolbar. Icon buttons in six groups with thin dividers replace the text and
   letter buttons; a button shows a box only while hovered or pressed, or while its setting is on (the sidebar,
   repair mode), which screen readers now hear as pressed. Half a second's rest on a button shows its name. The

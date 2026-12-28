@@ -91,7 +91,8 @@ procedure Handle (E : Event) is
          Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
          Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
          Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
-         Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy];
+         Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy,
+         Config.Switch_Pane => Switch_Pane];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -681,7 +682,7 @@ procedure Handle (E : Event) is
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
-      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F6, Focus), (K.F5, Present), (K.F2, Magnify),
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F5, Present), (K.F2, Magnify),
       (K.F12, Read_Aloud), (K.F10, Split_View)];
 
    procedure Apply_Key (Map : Key_Map) is
@@ -796,6 +797,8 @@ procedure Handle (E : Event) is
             when K.Home | K.Key_End =>
                Jump (if Key = K.Home then 1 else Info.Pages);
             when K.Escape => Leave;
+            --  As in Files, F6 moves between the panes of a split view; Shift+F6 is focus mode.
+            when K.F6 => Execute (if E.Shift then Focus else Switch_Pane);
             when others => Apply_Key (Reader_Keys);
          end case;
       end if;

@@ -70,8 +70,9 @@ the page, Ctrl+R rotates, and M cycles single, spread, continuous and
 continuous facing modes.
 Ctrl+Shift+0 sets 100% (96 logical pixels per inch). Click the percentage
 or press Ctrl+Z to enter 10 through 800. Up and Down step through presets.
-Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar. F6 toggles focus mode and F11 toggles
-fullscreen. Esc dismisses the active prompt, exits a focused or fullscreen
+Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar.
+Shift+F6 toggles focus mode, F6 moves between the panes of a split view (as in Files), and F11
+toggles fullscreen. Esc dismisses the active prompt, exits a focused or fullscreen
 view, or quits. Use Ctrl+Q to quit immediately.
 
 A tab whose file changes on disk reopens at the same page after a short

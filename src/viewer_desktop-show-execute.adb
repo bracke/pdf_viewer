@@ -470,6 +470,7 @@ procedure Execute (Op : Command) is
                end if;
             end if;
          when Focus => Focused := not Focused;
+         when Switch_Pane => Select_Tab (if Current = Left_Tab then Right_Tab else Left_Tab);
          when Toggle_Sidebar => Sidebar := not Sidebar;
          when Next_Tab => Cycle (1);
          when Previous_Tab => Cycle (-1);

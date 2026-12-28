@@ -302,7 +302,10 @@ procedure Desktop_Checks is
             when 22 =>
                Assert (Quads > 0, "continuous frame");
                Press (K.B);
-            when 23 => Press (K.F6);
+            when 23 =>
+               --  Shift+F6 is focus mode; F6 alone moves between the panes of a split view, as in Files.
+               Press (K.F6);
+               Send.Shift := True;
             when 24 =>
                Assert (Quads > 0, "focus frame");
                Press (K.Escape);
@@ -578,17 +581,26 @@ procedure Desktop_Checks is
                Stage := 4;
                Send := (Pointer => Viewer_Desktop.Up, X => 900, Y => 300, others => <>);
             when 4 =>
+               --  F6 moves to the other pane, as in Files: the left one, still on page 2, then back.
                Stage := 5;
+               Send.Key := K.F6;
+            when 5 =>
+               Assert (Page = 2, "F6 goes to the left pane" & Page'Image);
+               Stage := 6;
+               Send.Key := K.F6;
+            when 6 =>
+               Assert (Page = 1, "F6 goes back to the right pane" & Page'Image);
+               Stage := 7;
                Send.Key := K.F10;
             when others =>
                Assert (Page = 1 and then Quads <= Plain, "one pane again" & Quads'Image);
-               Stage := 6;
+               Stage := 8;
                Send.Stop := True;
          end case;
       end Inspect_Split;
    begin
       Inputs.Append (Root & "tests/fixtures/mixed.pdf");
-      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Split'Access) and then Stage = 6,
+      Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect_Split'Access) and then Stage = 8,
               "split view" & Stage'Image);
    end Split_Check;
 

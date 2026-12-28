@@ -94,6 +94,7 @@ begin
          | Toggle_Reload | Toggle_Dark | Toggle_System_Trust | Toggle_Auto_Revocation => True,
       when Close_Tab | Next_Tab | Previous_Tab | New_Window .. Move_Tab_Right => Window_Enabled (Op),
       when Recent_Files => not Settings.Recent.Is_Empty,
+      when Switch_Pane => Split,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
