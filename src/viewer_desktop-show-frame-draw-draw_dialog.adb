@@ -102,6 +102,15 @@ procedure Draw_Dialog is
    use type Hostkit.Printing.Paper_Orientation;
 
    procedure Print_Preview is separate;
+   --  What confirming the action does: a page rewrite warns that a signed document's signatures go.
+   function Confirm_Hint return String is
+     (case Intent is
+         when Forget_Trust => "forget_trust_hint",
+         when Save_In_Place => "save_in_place_hint",
+         when Save_Pages_In_Place =>
+           (if Tabs (Current).Signatures.Is_Empty then "save_pages_in_place_hint"
+            else "save_pages_in_place_signed_hint"),
+         when others => "delete_hint");
 
    procedure Print_Rows is
       function State (On : Boolean) return String is (Text (if On then "on_state" else "off_state"));
@@ -179,8 +188,7 @@ begin
          Label (X, 136, CW, Display_Field (Field, CW));
       when Confirm_Action =>
          Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));
-         Label (X, 136, CW, Text (if Intent = Forget_Trust then "forget_trust_hint"
-                                  elsif Intent = Save_In_Place then "save_in_place_hint" else "delete_hint"));
+         Label (X, 136, CW, Text (Confirm_Hint));
          if Intent = Recent_Files then
             Label (X, 172, CW, To_String (Pending_Recent));
          end if;

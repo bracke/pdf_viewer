@@ -113,6 +113,7 @@ package Viewer_Settings is
    --  @enum Arrange_Pages Save chosen pages, in the order given, as a new PDF.
    --  @enum Merge_PDF Save the document with another PDF appended as a new PDF.
    --  @enum Save_In_Place Write the marks, fields and annotation changes into the PDF itself.
+   --  @enum Save_Pages_In_Place Rewrite the PDF itself with its pages in their new order, left-out pages gone.
    --  @enum Crop_Pages Mark a crop box on pages for new PDFs.
    --  @enum Remove_Crops Forget every crop box.
    --  @enum Add_Outline_Entry Add an outline entry for the current page for new PDFs.
@@ -155,8 +156,8 @@ package Viewer_Settings is
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
                    Close_Window, Move_Tab_Left, Move_Tab_Right,
-                   Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Crop_Pages, Remove_Crops,
-                   Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
+                   Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Save_Pages_In_Place, Crop_Pages,
+                   Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,

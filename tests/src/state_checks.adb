@@ -22,6 +22,7 @@ with Pdflib.Forms;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Viewer_Page_Files;
 with Viewer_Page_Copies;
+with Viewer_Outline_Edits;
 with Pdflib.Page_Copies;
 with Viewer_Trust;
 with Viewer_Signatures;
@@ -241,6 +242,7 @@ procedure State_Checks is
    procedure Check_Compare is separate;
    procedure Check_Media is separate;
    procedure Check_Repaired_Copies is separate;
+   procedure Check_Pages_In_Place is separate;
    procedure Check_Key_Files is separate;
 
    --  The copy carries the marks as annotations; the source stays as it was.
@@ -747,6 +749,7 @@ begin
    Check_Media;
    Check_Page_Files;
    Check_Repaired_Copies;
+   Check_Pages_In_Place;
    Check_Key_Files;
    Check_Attachment_Files;
    Check_Trusted;

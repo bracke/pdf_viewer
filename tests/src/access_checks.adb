@@ -76,7 +76,7 @@ procedure Access_Checks is
       type Name is access constant String;
       type Name_List is array (Positive range <>) of Name;
       Names : constant Name_List :=
-        [new String'("menu"), new String'("open"), new String'("back"), new String'("forward"),
+        [new String'("menu"), new String'("open"), new String'("save"), new String'("back"), new String'("forward"),
          new String'("previous-page"), new String'("next-page"), new String'("go-to"), new String'("zoom-out"),
          new String'("zoom-in"), new String'("fit-page"), new String'("fit-width"), new String'("rotate-left"),
          new String'("rotate-right"), new String'("single"), new String'("spread"), new String'("continuous"),

@@ -1,7 +1,12 @@
 separate (Viewer_Desktop.Show.Enabled)
 function Page_Edit_Enabled (Op : Command) return Boolean is
+   --  Whether the current tab's pages were arranged: dragged, turned, left out, cropped or given a new outline.
+   function Pages_Changed return Boolean is
+     (not Tabs (Current).Order.Is_Empty or else not Tabs (Current).Left_Out.Is_Empty
+      or else not Tabs (Current).Crops.Is_Empty or else Tabs (Current).Outline_Edited);
 begin
    return (case Op is
+      when Save_Pages_In_Place => Export_Enabled (Save_Copy) and then Pages_Changed,
       when Crop_Pages | Leave_Out_Page | Turn_Page_In_Copies | Redact_Areas =>
         Inspect (App, Tabs (Current).Id).Pages > 0,
       when Remove_Crops => not Tabs (Current).Crops.Is_Empty,

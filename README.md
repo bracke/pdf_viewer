@@ -183,13 +183,26 @@ the PDF.
 
 "Save marks into this PDF" writes the marks, filled-in fields and
 annotation changes into the open file itself, as the annotated copy would
-hold them. It is the only command that changes a document. The first time
+hold them. The first time
 for each document it asks for confirmation; no backup is kept. The new
 file is written beside the original, keeps its permissions and then
 replaces it, so a failed save leaves the original as it was. The marks then
 live in the file, so they are removed from the viewer's private state and
 the document reopens. Encrypted and repaired documents are saved into as
 the annotated copy describes, with its form values and annotation changes.
+
+"Save page changes into this PDF", or the Save button in the toolbar, writes
+the pages as you arranged them into the open file itself: in the order the
+thumbnails were dragged into, turned and cropped, with the edited outline,
+and without the pages left out, which are then gone from the file. It asks
+for confirmation every time, and on a signed document warns that the
+signatures will no longer be valid. As with marks, the new file is written
+beside the original, keeps its permissions and replaces it only if the
+original has not changed; no backup is kept. The document then reopens at
+its first page. Because the pages are numbered again, save or remove the
+tab's marks, filled-in fields and annotation changes first. Encrypted
+documents are refused; the button is dimmed until a page has been dragged,
+turned, left out or cropped, or the outline edited.
 
 Digital signatures are checked when a signed document opens, offline and
 without running anything from the document. The status line says the

@@ -2,6 +2,11 @@ separate (Viewer_Desktop.Show)
 function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is
    Source : constant String := To_String (Item.Source);
    Target : constant String := To_String (Item.Target);
+   --  The marks, or the pages as arranged, written into the source itself.
+   function In_Place return Local.Outcome is
+     (if Item.Kind = Write_In_Place then Viewer_Copies.Save_In_Place (Item.Data, Source, Item.Permitted, Item.Fills)
+      else Viewer_Page_Copies.Save_In_Place
+        (Item.Data, Source, Item.Choices, Item.Crops, Item.Outline, Item.Outline_Edited));
 begin
    case Item.Kind is
       when Write_JSON | Write_MD =>
@@ -13,11 +18,10 @@ begin
            (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
       when Write_Copy =>
          return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
-      when Write_In_Place =>
-         --  The marks are in the file then, so its old state goes; the new file has a new fingerprint, so a state
-         --  left behind would never be used for it.
-         return Result : constant Local.Outcome := Viewer_Copies.Save_In_Place
-           (Item.Data, Source, Item.Permitted, Item.Fills)
+      when Write_In_Place | Write_Pages_In_Place =>
+         --  The marks or pages are in the file then, so its old state goes; the new file has a new fingerprint, so
+         --  a state left behind would never be used for it.
+         return Result : constant Local.Outcome := In_Place
          do
             if Result = Local.Ready and then Local.Delete (Store, Item.Data) /= Local.Ready then
                null;

@@ -74,8 +74,8 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Redacted,
-                         Write_Smaller, Write_Signed, Add_Trust, Remove_Trust,
+                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Pages_In_Place,
+                         Write_Redacted, Write_Smaller, Write_Signed, Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -707,7 +707,7 @@ is
       return Result;
    end Fill_List;
    --  Queue writing the current tab's marks, fields and annotation changes into its PDF, which the user has
-   --  agreed to.
+   --  agreed to, or for Save_Pages_In_Place its pages as arranged.
    procedure Save_Into_Source is separate;
 
    function Here (T : View) return Location is (T.Page, T.Factor, T.Sizing, T.Layout, T.Turn, T.X, T.Y);

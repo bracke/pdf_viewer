@@ -71,7 +71,7 @@ begin
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
-      when Crop_Pages .. Remove_Redactions => Page_Edit (Op);
+      when Save_Pages_In_Place .. Remove_Redactions => Page_Edit (Op);
       when Save_Redacted .. Save_Smaller_Lossless => Dialog := Export_Path;
       when Sign_Copy =>
          --  The key file first, then the new PDF; a password held from before is not the key file's.

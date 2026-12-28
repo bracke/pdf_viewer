@@ -60,6 +60,7 @@ begin
    Rect (0, 39, Width, 1, Border_Color);
    Add_Button (Menu, "menu");
    Add_Button (Choose, "open");
+   Add_Button (Save_Pages_In_Place, "save");
    Divider;
    Add_Button (Go_Back, "back");
    Add_Button (Go_Forward, "forward");

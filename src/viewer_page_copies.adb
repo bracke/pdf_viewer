@@ -2,6 +2,7 @@ with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Ada.Strings.Maps;
 with Hostkit.Fs;
+with Hostkit.Metadata;
 with Pdflib.Contexts;
 with Pdflib.Documents;
 with Pdflib.Geometry;
@@ -18,6 +19,7 @@ package body Viewer_Page_Copies is
    use type Local.Outcome;
    use type Copies.Source_Number;
    use type Copies.Quarter_Turns;
+   use type Hostkit.Fs.Entry_Kind;
 
    --  A number of up to six digits, or 0.
    function Number (Part : String) return Natural is
@@ -267,6 +269,91 @@ package body Viewer_Page_Copies is
       end loop;
    end Apply_Crops;
 
+   --  Writes the pages of Source, and of Other when given, to Path, created with Mode.
+   function Write_Copy
+     (Value : Viewer_State.Snapshot; Source, Other, Path : String;
+      Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String;
+      Crops : Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
+      Edited : Boolean; Other_Crops : Copies.Choice_Vectors.Vector; Mode : Natural)
+      return Viewer_State.Outcome
+   is
+      Check : Local.Outcome;
+      Input, Extra : aliased Viewer_Sources.File;
+      Library, Extra_Library : Pdflib.Contexts.Context;
+      Doc, Appended : Pdflib.Documents.Document;
+      Written : Pdflib.Status := Pdflib.Success;
+      Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
+      Chosen : Copies.Choice_Vectors.Vector := (if Other = "" then Pages else Copies.Choice_Vectors.Empty_Vector);
+
+      --  The document to append, from its real path, repaired when the open document was.
+      procedure Open_Other is
+         Canonical : constant String :=
+           (if Hostkit.Fs.Is_Link (Other) then "" else Hostkit.Fs.Canonical_Path (Other));
+         Result : Pdflib.Status := Pdflib.IO_Error;
+      begin
+         if Canonical /= "" then
+            Extra.Acquire (Canonical, Result);
+         end if;
+         if Result = Pdflib.Success then
+            Extra_Library.Create (Result => Result);
+         end if;
+         if Result = Pdflib.Success then
+            Appended.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => Value.Repair);
+         end if;
+         Check :=
+           (if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
+               | Pdflib.Password_Required then Local.Refused
+            elsif Result /= Pdflib.Success then Local.Failed
+            else Local.Ready);
+      end Open_Other;
+
+      procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
+         procedure Emit (Data : Pdflib.Byte_Array) is
+            Text : String (1 .. Data'Length);
+         begin
+            for I in Text'Range loop
+               Text (I) := Character'Val (Data (Data'First + I - 1));
+            end loop;
+            Put (Text);
+         end Emit;
+      begin
+         Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written,
+                       Outline => (if Edited then Viewer_Outline_Edits.For_Copy (Outline, Chosen)
+                                   else Copies.Outline_Vectors.Empty_Vector),
+                       Replace_Outline => Edited);
+         Ok := Written = Pdflib.Success;
+      end Fill;
+      --  The pages List names of the source and the other document, or every page of both without a list.
+      procedure Choose_Listed is
+         Entries : Entry_Vectors.Vector;
+         Count : constant Natural := Pdflib.Pages.Count (Doc);
+      begin
+         if Count = 0 or else not Read ((if List = "" then All_Pages (Count) & ", 2:1-" else List), Count, True,
+                                        Entries)
+           or else not Expand (Entries, Count, Pdflib.Pages.Count (Appended), Chosen)
+         then
+            Check := Local.Refused;
+         end if;
+      end Choose_Listed;
+   begin
+      Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+      if Check = Local.Ready and then Other /= "" then
+         Open_Other;
+         if Check = Local.Ready then
+            Choose_Listed;
+         end if;
+      end if;
+      Apply_Crops (Chosen, Crops, 1);
+      Apply_Crops (Chosen, Other_Crops, 2);
+      if Check /= Local.Ready then
+         return Check;
+      elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access, Mode => Mode) then
+         return Local.Ready;
+      end if;
+      return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument | Pdflib.Resource_Limit_Exceeded
+              then Local.Refused else Local.Failed);
+   end Write_Copy;
+
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Other, Path : String;
       Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
@@ -285,82 +372,28 @@ package body Viewer_Page_Copies is
       if Check /= Local.Ready then
          return Check;
       end if;
-      declare
-         Input, Extra : aliased Viewer_Sources.File;
-         Library, Extra_Library : Pdflib.Contexts.Context;
-         Doc, Appended : Pdflib.Documents.Document;
-         Written : Pdflib.Status := Pdflib.Success;
-         Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
-         Chosen : Copies.Choice_Vectors.Vector := (if Other = "" then Pages else Copies.Choice_Vectors.Empty_Vector);
-
-         --  The document to append, from its real path, repaired when the open document was.
-         procedure Open_Other is
-            Canonical : constant String :=
-              (if Hostkit.Fs.Is_Link (Other) then "" else Hostkit.Fs.Canonical_Path (Other));
-            Result : Pdflib.Status := Pdflib.IO_Error;
-         begin
-            if Canonical /= "" then
-               Extra.Acquire (Canonical, Result);
-            end if;
-            if Result = Pdflib.Success then
-               Extra_Library.Create (Result => Result);
-            end if;
-            if Result = Pdflib.Success then
-               Appended.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => Value.Repair);
-            end if;
-            Check :=
-              (if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
-                  | Pdflib.Password_Required then Local.Refused
-               elsif Result /= Pdflib.Success then Local.Failed
-               else Local.Ready);
-         end Open_Other;
-
-         procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
-            procedure Emit (Data : Pdflib.Byte_Array) is
-               Text : String (1 .. Data'Length);
-            begin
-               for I in Text'Range loop
-                  Text (I) := Character'Val (Data (Data'First + I - 1));
-               end loop;
-               Put (Text);
-            end Emit;
-         begin
-            Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written,
-                          Outline => (if Edited then Viewer_Outline_Edits.For_Copy (Outline, Chosen)
-                                      else Copies.Outline_Vectors.Empty_Vector),
-                          Replace_Outline => Edited);
-            Ok := Written = Pdflib.Success;
-         end Fill;
-         --  The pages List names of the source and the other document, or every page of both without a list.
-         procedure Choose_Listed is
-            Entries : Entry_Vectors.Vector;
-            Count : constant Natural := Pdflib.Pages.Count (Doc);
-         begin
-            if Count = 0 or else not Read ((if List = "" then All_Pages (Count) & ", 2:1-" else List), Count, True,
-                                           Entries)
-              or else not Expand (Entries, Count, Pdflib.Pages.Count (Appended), Chosen)
-            then
-               Check := Local.Refused;
-            end if;
-         end Choose_Listed;
-      begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
-         if Check = Local.Ready and then Other /= "" then
-            Open_Other;
-            if Check = Local.Ready then
-               Choose_Listed;
-            end if;
-         end if;
-         Apply_Crops (Chosen, Crops, 1);
-         Apply_Crops (Chosen, Other_Crops, 2);
-         if Check /= Local.Ready then
-            return Check;
-         elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then
-            return Local.Ready;
-         end if;
-         return (if Written in Pdflib.Unsupported_Feature | Pdflib.Invalid_Argument | Pdflib.Resource_Limit_Exceeded
-                 then Local.Refused else Local.Failed);
-      end;
+      return Write_Copy (Value, Source, Other, Path, Pages, Replace, List, Crops, Outline, Edited, Other_Crops,
+                         8#600#);
    end Save;
+
+   function Save_In_Place
+     (Value : Viewer_State.Snapshot; Source : String; Pages, Crops : Copies.Choice_Vectors.Vector;
+      Outline : Viewer_Outline_Edits.Item_Vectors.Vector; Edited : Boolean) return Viewer_State.Outcome
+   is
+      Known : Boolean := False;
+      Mode : Natural := 0;
+   begin
+      if Value.Encrypted or else Pages.Is_Empty or else Hostkit.Fs.Is_Link (Source)
+        or else Hostkit.Fs.Kind_Of (Source) /= Hostkit.Fs.Ordinary_File_Entry
+      then
+         return Local.Refused;
+      end if;
+      Mode := Hostkit.Metadata.File_Permission_Bits (Source, Known);
+      if not Known then
+         return Local.Refused;
+      end if;
+      return Write_Copy (Value, Source, "", Source, Pages, True, "", Crops, Outline, Edited,
+                         Copies.Choice_Vectors.Empty_Vector, Mode);
+   end Save_In_Place;
 
 end Viewer_Page_Copies;

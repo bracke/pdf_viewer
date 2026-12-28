@@ -151,6 +151,15 @@ password uses; the password is held only until the write takes it, used for that
 neither the key nor its password is ever written to the private state or anywhere else. Encrypted documents are
 refused.
 
+User decision 2026-12-28: "Save page changes into this PDF", from the commands or the toolbar's Save button,
+rewrites the open file itself with its pages as arranged in the tab: the dragged order, turns, crops and the
+edited outline, without the pages left out, through pdflib's page copies (SPECIFICATION D47, D48, D49 and D58),
+so the pages left out are gone from the file. It asks for confirmation every time and warns that a signed
+document's signatures will no longer be valid. As for "Save marks into this PDF", the new file is written beside
+the original, keeps its permission bits and replaces it only when the original still has the fingerprint the
+tab opened; no backup is kept. The page numbers change, so it is refused while the tab holds marks, values or
+annotation changes not yet in the file. Encrypted documents are refused.
+
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,
 colour approximations and other unsupported features remain governed by the *actual* pdflib
@@ -759,8 +768,8 @@ Upstream fixes go to the owning repository and are tested there before viewer ac
 - Acceptance: A09-01 page/tile pixel golden and semantic extraction/copy/navigation fixtures;
   A09-02 malformed/hostile and limit tests no hang/unbounded allocation or crashes;
   A09-03 multi-hour open/close/zoom/search stress, after warmup resource usage bounded and no
-  stale document/texture/worker entries; A09-04 source hashes unchanged, no document-controlled
-  actions/IO, no persisted passwords or decrypted content; A09-05 >=90% measured line coverage, applicable proof and GNATdoc checks.
+  stale document/texture/worker entries; A09-04 source hashes unchanged except by the user's own save into the
+  PDF, no document-controlled actions/IO, no persisted passwords or decrypted content; A09-05 >=90% measured line coverage, applicable proof and GNATdoc checks.
 
 ### M10 — Distribution and quality-system integration
 - Adapt Books tools/package_release, prefix installer, icon/localization assets, MIME application/pdf

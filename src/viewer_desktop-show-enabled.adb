@@ -101,6 +101,6 @@ begin
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
       when Export_JSON .. Forget_Trust | Save_In_Place | Save_Redacted .. Sign_Copy => Saving_Enabled (Op),
-      when Crop_Pages .. Remove_Redactions => Page_Edit_Enabled (Op),
+      when Save_Pages_In_Place .. Remove_Redactions => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

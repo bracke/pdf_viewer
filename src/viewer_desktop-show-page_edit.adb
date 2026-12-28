@@ -47,6 +47,9 @@ begin
          Outline_Edit;
       when Turn_Page_In_Copies =>
          Turn_Page;
+      when Save_Pages_In_Place =>
+         --  Asked for every time: the pages left out are gone from the file.
+         Dialog := Confirm_Action;
       when Leave_Out_Page =>
          if T.Left_Out.Contains (T.Page) then
             T.Left_Out.Delete (T.Page);

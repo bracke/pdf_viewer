@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Save page changes into this PDF, from the commands or a new Save button in the toolbar: the open file is
+  rewritten with its pages in the order the thumbnails were dragged into, turned and cropped, with the edited
+  outline and without the pages left out. It asks every time, warns on signed documents, keeps the file's
+  permissions and no backup, and is refused while marks not yet in the file would lose their pages.
 * Repaired documents: redacted copies, smaller copies and new PDFs of pages are written for documents that opened
   only with repair, and open without it (pdflib D58); a PDF appended to one is repaired too.
 * Page overview: Ctrl+E, a toolbar button or "Page overview" shows a grid of every page's thumbnail in place of

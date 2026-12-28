@@ -36,10 +36,25 @@ procedure Synchronize is
    end Forget_Saved;
    procedure Saved_In_Source (Item : Transfer) is
    begin
+      if Item.Result = Local.Ready and then Item.Kind = Write_Pages_In_Place then
+         --  The file's pages are as arranged now: the arrangement starts again from them.
+         for V of Tabs.all loop
+            if V.Id /= 0 and then V.Slot = Item.Slot then
+               V.Order.Clear;
+               V.Left_Out.Clear;
+               V.Crops.Clear;
+               V.Outline_Edit.Clear;
+               V.Outline_Edited := False;
+               V.Page := 1;
+            end if;
+         end loop;
+      end if;
       if Item.Result = Local.Ready then
          Forget_Saved (Item.Slot);
       end if;
-      Message := To_Unbounded_String (Text (if Item.Result = Local.Ready then "saved_in_place" else "export_failed"));
+      Message := To_Unbounded_String
+        (Text (if Item.Result /= Local.Ready then "export_failed"
+               elsif Item.Kind = Write_Pages_In_Place then "pages_saved_in_place" else "saved_in_place"));
    end Saved_In_Source;
    --  The printers are known: the print dialog opens with the default printer chosen, every page,
    --  one copy, the first sheet in the preview, and the earlier choices of sides, marks and layout.
@@ -109,7 +124,7 @@ procedure Synchronize is
          Pending_Write := Item;
          Clear (Entry_Text);
          Dialog := (if Item.Result = Local.Exists then Confirm_Overwrite else Save_Password);
-      elsif Item.Kind = Write_In_Place then
+      elsif Item.Kind in Write_In_Place | Write_Pages_In_Place then
          Saved_In_Source (Item);
       elsif Item.Kind = Write_Signed then
          Message := To_Unbounded_String
@@ -174,7 +189,7 @@ procedure Synchronize is
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
-            | Write_Redacted | Write_Smaller | Write_Signed | Write_In_Place | Print_Job =>
+            | Write_Redacted | Write_Smaller | Write_Signed | Write_In_Place | Write_Pages_In_Place | Print_Job =>
             Written (Item);
          when List_Printers => Printers_Found (Item);
          when Compare_Job => Compared (Item);

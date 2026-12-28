@@ -1,0 +1,12 @@
+pdf_viewer-icon-v1
+name=save
+grid=64
+rect=10,10,34,5,base
+tri=44,10,54,20,49,20,base
+tri=44,10,49,20,44,15,base
+rect=49,20,5,34,base
+rect=10,49,44,5,base
+rect=10,10,5,44,base
+rect=21,15,20,11,base
+rect=21,34,22,4,base
+rect=21,41,22,4,base
