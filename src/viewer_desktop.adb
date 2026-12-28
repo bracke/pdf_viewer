@@ -51,6 +51,7 @@ with Viewer_Snapshots;
 with Viewer_Copies;
 with Pdflib.Annotation_Copies;
 with Pdflib.Page_Copies;
+with Pdflib.Page_Copies.Redactions;
 with Viewer_Outline_Edits;
 with Viewer_Compare;
 with Viewer_Media;
@@ -59,6 +60,7 @@ with Viewer_Players;
 with Pdflib.Forms;
 with Viewer_Page_Files;
 with Viewer_Page_Copies;
+with Viewer_Redactions;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
 
@@ -206,8 +208,8 @@ package body Viewer_Desktop is
       Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
       Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
       Recolour_Annotation, Save_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry,
-      Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
-      Change_Theme, Change_Language, Shortcuts,
+      Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Redact_Areas,
+      Remove_Redactions, Save_Redacted, Change_Theme, Change_Language, Shortcuts,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Next_Tab, Previous_Tab, Close_Tab, Reload,
@@ -253,6 +255,8 @@ package body Viewer_Desktop is
       Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
       --  The pages new PDFs leave out.
       Left_Out : Viewer_Page_Copies.Page_Sets.Set;
+      --  The areas marked for a redacted copy, in canonical page space; kept in the tab only.
+      Redactions : Pdflib.Page_Copies.Redactions.Area_Vectors.Vector;
       --  The outline as edited for new PDFs, once Outline_Edited.
       Outline_Edit : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;

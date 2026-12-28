@@ -88,7 +88,9 @@ procedure Handle (E : Event) is
          Config.Save_In_Place => Save_In_Place, Config.Crop_Pages => Crop_Pages, Config.Remove_Crops => Remove_Crops,
          Config.Add_Outline_Entry => Add_Outline_Entry, Config.Rename_Outline_Entry => Rename_Outline_Entry,
          Config.Remove_Outline_Entry => Remove_Outline_Entry, Config.Leave_Out_Page => Leave_Out_Page,
-         Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies];
+         Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
+         Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
+         Config.Save_Redacted => Save_Redacted];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
@@ -833,7 +835,8 @@ procedure Handle (E : Event) is
          Message := (if R.Scanning then To_Unbounded_String (Text ("search_cancelled")) else Null_Unbounded_String);
          R := (others => <>);
          Drag_Text := False;
-      elsif E.Click and then E.Shift and then not Cropping and then Tab.Mapping.Width > 0 and then Info.Pages > 0
+      elsif E.Click and then E.Shift and then not Cropping and then not Redacting and then Tab.Mapping.Width > 0
+        and then Info.Pages > 0
         and then On_Canvas
       then
          Drag_Start := Hit;

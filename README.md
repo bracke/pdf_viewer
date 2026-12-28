@@ -225,6 +225,17 @@ together by the viewer and printed as a picture of up to 300 dpi, with the
 paper, orientation and sides asked of the printer's driver. A document whose
 permissions do not allow printing cannot be printed.
 
+"Mark areas to redact" from the commands marks areas of a page to redact: click
+two opposite corners of each, and it is drawn in red. "Save redacted copy as"
+then writes a new PDF of every page from which what lies under the areas is
+removed, not only covered, and each area is painted black: the words (the
+text around them stays in place), the pixels of pictures on the page, hidden
+objects, alternate text and the notes over an area. The open document is not
+changed. The areas last until the tab is closed, and "Remove areas to redact"
+forgets them. Encrypted and repaired documents, and pages that cannot be read
+in full, are refused. Check the copy before sharing it: vector drawings under
+an area are covered, not removed.
+
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
 words on a background task; neither file is written. The changes appear in

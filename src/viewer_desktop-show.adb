@@ -74,7 +74,8 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Add_Trust, Remove_Trust,
+                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Redacted,
+                         Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -86,6 +87,8 @@ is
       Other, List : Unbounded_String;
       --  The tab's crop boxes and edited outline for a new PDF of pages.
       Crops, Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      --  The areas of a redacted copy.
+      Areas : Pdflib.Page_Copies.Redactions.Area_Vectors.Vector;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
@@ -221,7 +224,8 @@ is
          elsif Length (Pending_Other) > 0 then "merge_pages_hint"
          else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
-      elsif Intent = Save_Attachment then "attachment_hint" else "export_hint");
+      elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
+      else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;
    function Color_Name (Index : Viewer_Highlights.Ink) return String is
@@ -270,7 +274,8 @@ is
    Measure_Points, Measure_Page : Natural := 0;
    Measure_From, Measure_To : Geometry.Point := (0.0, 0.0);
    --  Cropping takes two clicks too: Crop_Points of them so far, the first at Crop_From on Crop_Page.
-   Cropping : Boolean := False;
+   --  Marking areas for redaction takes the same two clicks.
+   Cropping, Redacting : Boolean := False;
    Crop_Points, Crop_Page : Natural := 0;
    Crop_From : Geometry.Point := (0.0, 0.0);
    --  A forward search still to show in the first tab: its source file and

@@ -1,17 +1,33 @@
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Crop_Marks is
-   procedure Bar (From, To : Geometry.Point) is
+   procedure Bar (From, To : Geometry.Point; Tint : Viewer_Highlights.Ink := 3) is
    begin
       Local_Boxes.Append
         (VT.Region'(Page => Tab.Page, Box => Viewer_Measure.Bar (Tab.Mapping, From, To, 2.0 * Scale)));
-      Tints (Local_Boxes.Last_Index) := 3;
+      Tints (Local_Boxes.Last_Index) := Tint;
    end Bar;
 begin
    if Tab.Mapping.Width = 0 then
       return;
-   elsif Cropping and then Crop_Points = 1 and then Crop_Page = Tab.Page then
-      Bar (Crop_From, Crop_From);
+   elsif (Cropping or else Redacting) and then Crop_Points = 1 and then Crop_Page = Tab.Page then
+      Bar (Crop_From, Crop_From, (if Redacting then 4 else 3));
    end if;
+   --  Areas marked for redaction, in red; their corners are canonical already.
+   for A of Tab.Redactions loop
+      if A.Page = Tab.Page then
+         declare
+            L : constant Long_Float := A.Box.Lower_Left.X;
+            B : constant Long_Float := A.Box.Lower_Left.Y;
+            R : constant Long_Float := A.Box.Upper_Right.X;
+            T : constant Long_Float := A.Box.Upper_Right.Y;
+         begin
+            Bar ((L, B), (R, B), 4);
+            Bar ((R, B), (R, T), 4);
+            Bar ((R, T), (L, T), 4);
+            Bar ((L, T), (L, B), 4);
+         end;
+      end if;
+   end loop;
    for C of Tab.Crops loop
       if C.Page = Tab.Page then
          for D of Known loop

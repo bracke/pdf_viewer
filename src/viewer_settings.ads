@@ -119,6 +119,9 @@ package Viewer_Settings is
    --  @enum Play_Media Play the chosen sound or video, or the first on the page.
    --  @enum Pause_Media Pause or resume the sound or video playing.
    --  @enum Stop_Media Stop the sound or video playing.
+   --  @enum Redact_Areas Mark areas of pages whose content a redacted copy removes.
+   --  @enum Remove_Redactions Forget every area marked for redaction.
+   --  @enum Save_Redacted Save a copy with what lies under the marked areas removed.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
                    Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
                    Trusted_List, Forget_Trust, Information,
@@ -138,7 +141,8 @@ package Viewer_Settings is
                    Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Crop_Pages, Remove_Crops,
                    Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
-                   Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media);
+                   Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
+                   Redact_Areas, Remove_Redactions, Save_Redacted);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

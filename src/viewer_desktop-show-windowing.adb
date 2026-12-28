@@ -46,7 +46,7 @@ package body Windowing is
       Measure_Points : Natural := 0;
       Measure_Page : Natural := 0;
       Measure_From : Geometry.Point := (0.0, 0.0);
-      Cropping : Boolean := False;
+      Cropping, Redacting : Boolean := False;
       Crop_Points, Crop_Page : Natural := 0;
       Crop_From : Geometry.Point := (0.0, 0.0);
       Measure_To : Geometry.Point := (0.0, 0.0);
@@ -132,6 +132,7 @@ package body Windowing is
          R.Measure_Page := Measure_Page;
          R.Measure_From := Measure_From;
          R.Cropping := Cropping;
+         R.Redacting := Redacting;
          R.Crop_Points := Crop_Points;
          R.Crop_Page := Crop_Page;
          R.Crop_From := Crop_From;
@@ -218,6 +219,7 @@ package body Windowing is
          Measure_Page := R.Measure_Page;
          Measure_From := R.Measure_From;
          Cropping := R.Cropping;
+         Redacting := R.Redacting;
          Crop_Points := R.Crop_Points;
          Crop_Page := R.Crop_Page;
          Crop_From := R.Crop_From;

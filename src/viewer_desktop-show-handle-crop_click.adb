@@ -46,8 +46,24 @@ function Crop_Click return Boolean is
          end if;
       end loop;
    end Find_Page;
+   --  The area with canonical corners A and B marked for redaction on this page.
+   procedure Mark_Area (A, B : Geometry.Point) is
+      Box : constant Geometry.Rectangle :=
+        ((Long_Float'Min (A.X, B.X), Long_Float'Min (A.Y, B.Y)),
+         (Long_Float'Max (A.X, B.X), Long_Float'Max (A.Y, B.Y)));
+   begin
+      Crop_Points := 0;
+      if Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
+         Message := To_Unbounded_String (Text ("redact_too_small"));
+      elsif Natural (Tab.Redactions.Length) >= Pdflib.Page_Copies.Redactions.Max_Areas then
+         Message := To_Unbounded_String (Text ("limit"));
+      else
+         Tab.Redactions.Append (Pdflib.Page_Copies.Redactions.Area'(Page => Tab.Page, Box => Box));
+         Message := To_Unbounded_String (Text ("area_marked"));
+      end if;
+   end Mark_Area;
 begin
-   if not Cropping or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
+   if not (Cropping or else Redacting) or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
       return False;
    end if;
    Find_Page;
@@ -56,6 +72,8 @@ begin
    begin
       if not Found then
          Message := To_Unbounded_String (Text ("loading"));
+      elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Redacting then
+         Mark_Area (Crop_From, P);
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page then
          Finish (Geometry.Apply (Page.From_Canonical, Crop_From), Geometry.Apply (Page.From_Canonical, P));
       else

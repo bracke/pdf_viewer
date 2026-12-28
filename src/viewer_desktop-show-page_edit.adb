@@ -26,9 +26,19 @@ begin
    case Op is
       when Crop_Pages =>
          Cropping := not Cropping;
+         Redacting := False;
          Crop_Points := 0;
          Measuring := False;
          Message := To_Unbounded_String (Text (if Cropping then "crop_hint" else "crop_off"));
+      when Redact_Areas =>
+         Redacting := not Redacting;
+         Cropping := False;
+         Crop_Points := 0;
+         Measuring := False;
+         Message := To_Unbounded_String (Text (if Redacting then "redact_hint" else "redact_off"));
+      when Remove_Redactions =>
+         T.Redactions.Clear;
+         Message := To_Unbounded_String (Text ("redactions_removed"));
       when Remove_Crops =>
          T.Crops.Clear;
          Keep_Crops;

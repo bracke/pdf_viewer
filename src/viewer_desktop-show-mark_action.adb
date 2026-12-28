@@ -71,7 +71,8 @@ begin
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
-      when Crop_Pages .. Leave_Out_Page => Page_Edit (Op);
+      when Crop_Pages .. Remove_Redactions => Page_Edit (Op);
+      when Save_Redacted => Dialog := Export_Path;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

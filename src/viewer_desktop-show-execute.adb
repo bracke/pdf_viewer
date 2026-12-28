@@ -322,6 +322,7 @@ procedure Execute (Op : Command) is
       elsif Op = Measure then
          Measuring := not Measuring;
          Cropping := False;
+         Redacting := False;
          Measure_Points := 0;
          Message := To_Unbounded_String (Text (if Measuring then "measure_hint" else "measure_off"));
       elsif Presenting then
@@ -495,7 +496,7 @@ begin
          Browse (if Length (Folder.Folder) > 0 then To_String (Folder.Folder) else ".");
       when Quit =>
          Request_Quit;
-      when Bookmark_Page .. Leave_Out_Page => Mark_Action (Op);
+      when Bookmark_Page .. Save_Redacted => Mark_Action (Op);
       when Full_Screen .. Move_Tab_Right | Toggle_Sidebar => Window_Command;
       when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;

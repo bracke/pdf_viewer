@@ -170,7 +170,7 @@ procedure Synchronize is
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
-            | Write_In_Place | Print_Job =>
+            | Write_Redacted | Write_In_Place | Print_Job =>
             Written (Item);
          when List_Printers => Printers_Found (Item);
          when Compare_Job => Compared (Item);

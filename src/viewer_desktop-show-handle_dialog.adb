@@ -326,7 +326,7 @@ procedure Handle_Dialog (E : Event) is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
-                                    when Arrange_Pages | Merge_PDF => Write_Pages,
+                                    when Arrange_Pages | Merge_PDF => Write_Pages, when Save_Redacted => Write_Redacted,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            Fills => Fill_List (T), Source => T.Source,
@@ -338,7 +338,8 @@ procedure Handle_Dialog (E : Event) is
                                        else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
                            Other_Crops => Crops_Of (To_String (Pending_Other)),
-                           Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, others => <>);
+                           Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, Areas => T.Redactions,
+                           others => <>);
          Queued := True;
          Finish;
       end Queue_Export;
@@ -439,7 +440,8 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then (Pending_Write.Kind in Write_Copy | Write_Pages or else Allowed (App, T.Id, Export_Text))
+              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted
+                        or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;
                Queued := True;

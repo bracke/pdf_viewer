@@ -114,8 +114,8 @@ save takes it, wipes it then, and wipes it when the dialog is cancelled. It is n
 repaired document is reopened with its repair policy, and its update lists every object without /Prev; when
 repair rebuilt the page tree from loose pages, the update writes a new tree (pdflib SPECIFICATION D53).
 
-No PDF authoring, editing, flattening, redaction, embedded annotation creation beyond the exceptions above,
-signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia
+No PDF authoring, editing, flattening, redaction beyond the exception below, embedded annotation creation beyond
+the exceptions above, signing, form submission, password retention, decrypted copies, opening or launching attachments, multimedia
 beyond the exception below, 3D, external PDF references, plugins, document scripting or general-purpose
 action execution.
 
@@ -126,6 +126,14 @@ videolib's and audiolib's players (Videolib.Players, Audiolib.Playback) play the
 output, the video following the frames heard; only where there is no such output does it go to the platform's sound program (pw-play, paplay or
 aplay; afplay; PlaySound on Windows) through a temporary WAV file deleted when playback stops. Rendition actions, scripts and media players' own controls
 are not run. No script engine or fallback external PDF renderer may be linked or invoked.
+
+User decision 2026-12-28: the user can mark areas of pages for redaction ("Mark areas to redact", two clicks per
+area, drawn in red) and save a redacted copy ("Save redacted copy as"), a new PDF of every page from which what
+lies under the areas is removed rather than covered, each area painted black (pdflib SPECIFICATION D55): glyphs,
+the pixels of images the page draws, images in forms, inline images, hidden objects, alternate text and the
+annotations over an area. The source is never changed; the areas are held in the tab only, never in the private
+state. The copy is written on the writer task with the standard fonts, through the same path checks as other
+exports. Encrypted and repaired documents, and pages whose content cannot be read in full, are refused.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,

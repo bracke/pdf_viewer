@@ -27,6 +27,10 @@ begin
          return Viewer_Page_Copies.Save
            (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Choices, Item.Replace,
             To_String (Item.List), Item.Crops, Item.Outline, Item.Outline_Edited, Item.Other_Crops);
+      when Write_Redacted =>
+         return Viewer_Redactions.Save
+           (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
+            Item.Areas, Item.Replace);
       when Write_Attachment =>
          return Viewer_Page_Files.Save_Attachment
            (Store, Item.Data, Source, Target, Item.Page, To_String (Item.Extension), Item.Replace,

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Redaction: "Mark areas to redact" marks areas of a page with two clicks, drawn in red, and "Save redacted copy
+  as" writes a new PDF from which what lies under them is removed, not only covered, each area painted black
+  (pdflib D55). The source is never changed, and the areas are kept in the tab only.
 * Sound and picture in step: media now play through videolib's and audiolib's own players (Videolib.Players,
   Audiolib.Playback), which send the sound to the system's sound output and time the video by the frames
   actually heard, so a pause stops both and nothing drifts. The sound programs remain as a fallback where there
