@@ -31,7 +31,7 @@ state are not a catalogue. There is no folder scanning, network synchronization,
 - Open standard-security-handler encrypted PDFs with the appropriate password, including empty-user-
   password documents. Show security/permissions and provide a masked asynchronous password prompt.
   Repair damaged documents in memory using pdflib's bounded repair mode, visibly identify repairs,
-  and offer strict structural opening without repair. Never write a repaired or decrypted document.
+  and offer strict structural opening without repair.
 - Fixed-layout single page, facing pages (cover separate option), and smooth vertically continuous
   scrolling; horizontal pan for oversized pages, fullscreen and focus mode.
 - Exact physical page count and 1-based page number. Show PDF page labels when available, distinctly
@@ -415,7 +415,7 @@ Structural repair (D28) is distinct from rendering best effort. Ordinary opening
 `Repair => True`, the current library default; strict-validation mode uses `Repair => False`.
 Display `Was_Repaired` and structured `pdf.repair.*` warnings, including later lazy stream repairs in
 build/render/extraction results. Distinguish repaired-but-fully-rendered output from incomplete
-rendering. Do not clear the warning when changing pages. Opening never writes repaired bytes.
+rendering. Do not clear the warning when changing pages.
 For rebuilt page trees, show page ordering as recovered, not necessarily original. The repair
 implementation is entirely pdflib's bounded structural recovery; do not add fallback parsing,
 unbounded scanning, repeated retries on limits or auto-repair for unsupported/security failures.
