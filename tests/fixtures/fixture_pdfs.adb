@@ -117,6 +117,19 @@ package body Fixture_PDFs is
       return Build (Items);
    end Mixed;
 
+   function Blank_Pages (Count : Positive) return Pdflib.Byte_Array is
+      Items : Objects (1 .. Count + 2);
+      Kids : Unbounded_String;
+   begin
+      for I in 1 .. Count loop
+         Append (Kids, Number (I + 2) & " 0 R ");
+         Items (I + 2) := U ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 160] >>");
+      end loop;
+      Items (1) := Root;
+      Items (2) := U ("<< /Type /Pages /Kids [" & To_String (Kids) & "] /Count " & Number (Count) & " >>");
+      return Build (Items);
+   end Blank_Pages;
+
    function Masked (Data : String) return Pdflib.Byte_Array is
      (Build ([Root, Pages, U (Page & "60 42] /Resources << /XObject << /Im 5 0 R >> >> /Contents 4 0 R >>"),
               Stream ("", "q 60 0 0 42 0 0 cm /Im Do Q"),

@@ -81,6 +81,7 @@ procedure Access_Checks is
          new String'("zoom-in"), new String'("fit-page"), new String'("fit-width"), new String'("rotate-left"),
          new String'("rotate-right"), new String'("single"), new String'("spread"), new String'("continuous"),
          new String'("continuous-spread"), new String'("search"), new String'("info"), new String'("sidebar"),
+         new String'("overview"),
          new String'("focus"), new String'("full-screen"), new String'("repair"), new String'("close")];
       Shapes : Triangle_Command_Vectors.Vector;
    begin

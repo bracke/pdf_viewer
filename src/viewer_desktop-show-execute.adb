@@ -418,6 +418,30 @@ procedure Execute (Op : Command) is
       end if;
    end Signature_Option;
 
+   --  The page overview opens with the current page chosen and its row near the top, or closes when open.
+   procedure Toggle_Overview is
+      T : View renames Tabs (Current);
+   begin
+      if Dialog = Page_Grid then
+         Dialog := Reading_Page;
+         return;
+      end if;
+      T.Grid_Pick := Place_Of (T, T.Page, Inspect (App, T.Id).Pages);
+      T.Grid_Top := Natural'Max (0, (T.Grid_Pick - 1) / Grid_Columns - 1);
+      Palette := False;
+      Dialog := Page_Grid;
+   end Toggle_Overview;
+
+   --  The command menu or the page overview opens, or closes when open.
+   procedure Toggle_View is
+   begin
+      if Op = Menu then
+         Palette := not Palette;
+      else
+         Toggle_Overview;
+      end if;
+   end Toggle_View;
+
    procedure View_Options is
    begin
       case Op is
@@ -541,7 +565,7 @@ begin
       return;
    end if;
    case Op is
-      when Menu => Palette := not Palette;
+      when Menu | Show_Overview => Toggle_View;
       when Change_Theme | Change_Language | Shortcuts | Show_Settings | Reset_Settings => Preferences;
       when Find_Text .. Copy_Selection => Text_Command;
       when Show_Info => Information := not Information;

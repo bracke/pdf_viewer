@@ -83,6 +83,7 @@ begin
    Add_Button (Find_Text, "search");
    Add_Button (Show_Info, "info");
    Add_Button (Toggle_Sidebar, "sidebar", On => Sidebar);
+   Add_Button (Show_Overview, "overview", On => Dialog = Page_Grid);
    Divider;
    Add_Button (Focus, "focus");
    Add_Button (Full_Screen, "full-screen");

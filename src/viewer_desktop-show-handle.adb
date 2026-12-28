@@ -59,6 +59,7 @@ procedure Handle (E : Event) is
          Config.Change_Theme => Change_Theme,
          Config.Change_Language => Change_Language,
          Config.Show_Settings => Show_Settings, Config.Reset_Settings => Reset_Settings,
+         Config.Show_Overview => Show_Overview,
          Config.Recent_Files => Recent_Files,
          Config.Reload => Reload,
          Config.Toggle_Reload => Toggle_Reload,
@@ -342,10 +343,16 @@ procedure Handle (E : Event) is
      (R.Scanning or else R.Selecting or else not R.Hits.Is_Empty
       or else R.Selection.Kind = VT.Select_Range or else Length (R.Notice) > 0);
 
+   --  With the arrows, the thumbnail column goes to the page before or after in its order, a screenful with Page
+   --  Up and Page Down, or its ends; Enter or Esc gives the arrows back to the page.
+   procedure Thumb_Key is separate;
+
    procedure Move_Row is
    begin
       if Key = K.Delete then
          Execute (Leave_Out_Page);
+      elsif Panel_Mode = Thumbnails then
+         Thumb_Key;
       elsif Key = K.Up then
          Tab.Row := Integer'Max (1, Tab.Row - 1);
       elsif Key = K.Down then
@@ -361,8 +368,10 @@ procedure Handle (E : Event) is
          Set_Section (if Panel_Mode = Section'Last then Thumbnails else Section'Succ (Panel_Mode));
       elsif Panel_Mode /= Thumbnails then
          Pick_Row (Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28, True);
-      elsif Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2) + (Y - 114) / 122 <= Info.Pages then
-         Thumb_Held := Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2) + (Y - 114) / 122;
+      elsif Integer'Max (1, Tab.Thumb_Start) + (Y - 114) / Thumb_Row <= Info.Pages then
+         --  A press on a thumbnail also gives the column the arrows, as a click on a list does.
+         Thumb_Held := Integer'Max (1, Tab.Thumb_Start) + (Y - 114) / Thumb_Row;
+         Tab.Thumb_Keys := True;
          Win.Hold := True;
       end if;
    end Click_Sidebar;
@@ -669,6 +678,9 @@ procedure Handle (E : Event) is
    procedure Click is
    begin
       Drag_Text := False;
+      if On_Canvas then
+         Tab.Thumb_Keys := False;
+      end if;
       if Page_Tool_Click then
          return;
       end if;
@@ -696,7 +708,7 @@ procedure Handle (E : Event) is
       (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
       (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
       (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark),
-      (K.P, Print_Document), (K.Comma, Show_Settings)];
+      (K.P, Print_Document), (K.Comma, Show_Settings), (K.E, Show_Overview)];
    Reader_Keys : constant Key_Map :=
      [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
       (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
@@ -760,12 +772,24 @@ procedure Handle (E : Event) is
       Next_Advance := Clock + Seconds (Settings.Advance_Seconds);
    end Presentation_Input;
 
-   procedure Pan is
+   --  The wheel over the thumbnails scrolls them a thumbnail a step, and the page stays; a wheel turn carries no
+   --  position, so the pointer's last one counts.
+   function Scroll_Thumbs return Boolean is separate;
+
+   --  A drag along the zoom slider, with the pointer where it is now, or the wheel over the thumbnails.
+   function Slide_Or_Scroll return Boolean is
       Pointer_X : constant Integer := Integer (Long_Float (Win.X) * Scale);
    begin
       if Slider_Held and then Win.Pressed then
-         --  A drag along the zoom slider, with the pointer where it is now.
          Slide (if RTL then Width - Pointer_X - 1 else Pointer_X);
+         return True;
+      end if;
+      return Scroll_Thumbs;
+   end Slide_Or_Scroll;
+
+   procedure Pan is
+   begin
+      if Slide_Or_Scroll then
          return;
       end if;
       if Resize_Side and then Win.Pressed then
@@ -831,7 +855,10 @@ procedure Handle (E : Event) is
    function In_List return Boolean is
      (Sidebar and then not Focused
       and then ((Panel_Mode /= Thumbnails and then Key in K.Up | K.Down | K.Enter)
-                or else (Panel_Mode = Thumbnails and then Key = K.Delete)));
+                or else (Panel_Mode = Thumbnails and then Key = K.Delete)
+                or else (Panel_Mode = Thumbnails and then Tab.Thumb_Keys
+                         and then Key in K.Up | K.Down | K.Page_Up | K.Page_Down | K.Home | K.Key_End | K.Enter
+                                       | K.Escape)));
 
    procedure Navigate is
    begin
@@ -912,9 +939,28 @@ procedure Handle (E : Event) is
          Text_Input;
       end if;
    end Page_Input;
+
+   --  The toolbar, the tabs and the bottom bar work as ever over the page overview, whose own button closes it;
+   --  the rest of the input goes to the overview or the settings panel.
+   procedure Pane_Input is
+   begin
+      if Dialog = Settings_Pane then
+         Settings_Key (E);
+      elsif not E.Click or else Y in 76 .. Height - 31 then
+         Overview_Key (E);
+      else
+         Dialog := Reading_Page;
+         if not (for some I in 1 .. Count => Controls (I).Op = Show_Overview
+                   and then X in Controls (I).X .. Controls (I).X + Controls (I).Width - 1
+                   and then Y in Controls (I).Y .. Controls (I).Y + Controls (I).Height - 1)
+         then
+            Page_Input;
+         end if;
+      end if;
+   end Pane_Input;
 begin
-   if Dialog = Settings_Pane then
-      Settings_Key (E);
+   if Dialog in Page_Grid | Settings_Pane then
+      Pane_Input;
    elsif Dialog /= Reading_Page then
       Handle_Dialog (E);
    elsif Closing or else Exiting or else Queued or else Writing_Action then

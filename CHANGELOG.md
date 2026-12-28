@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Page overview: Ctrl+E, a toolbar button or "Page overview" shows a grid of every page's thumbnail in place of
+  the page; arrows choose, Enter or a click shows the page, Esc closes. Screen readers hear it as a list of pages.
+* Sidebar thumbnails: the wheel scrolls them without changing the page; after a click, F4 or "Page thumbnails",
+  Up, Down, Page Up, Page Down, Home and End move through them; they grow with the sidebar's width.
 * Bottom bar, as in Files: the status text, then fields for the page, the document's size in kilobytes and in
   pages, and the zoom as a percentage, with dividers between them, and Files' zoom slider (a thin track filled up
   to the zoom, and a knob), on which a press or a drag sets the zoom on a logarithmic scale from 10% to 800%.

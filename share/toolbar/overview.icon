@@ -1,0 +1,7 @@
+pdf_viewer-icon-v1
+name=overview
+grid=64
+rect=10,10,19,19,base
+rect=35,10,19,19,base
+rect=10,35,19,19,base
+rect=35,35,19,19,base

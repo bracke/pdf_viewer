@@ -6,7 +6,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    Tints : Viewer_Highlights.Colors (1 .. 8192);
    Tile_Count, Overlay_Count : Natural := 0;
    Info : constant Snapshot := Inspect (App, Tab.Id);
-   Side : constant Natural := (if Sidebar and then not Focused and then Length (Address) = 0 then Side_Width else 0);
+   Side : constant Natural := (if Sidebar_Shown then Side_Width else 0);
    Top : constant Natural := (if Focused then 0 else 76);
    Whole_Width : constant Positive := Integer'Max (1, Width - Side);
    Half : constant Natural := Whole_Width / 2;
@@ -381,6 +381,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
      (Text (case Op is
                when Menu => "commands", when Quit => "quit_app",
                when others => Ada.Characters.Handling.To_Lower (Op'Image)));
+   --  The thumbnail at position Place, page I, centred in the W pixels from X at Y and clipped to the Clip_W pixels
+   --  from Clip_X: as held, at whatever size, while one Edge pixels wide is asked for; or a word for why not.
+   procedure Thumb_Cell (Place, I : Positive; X, Y, W, Clip_X, Clip_W : Natural; Edge : Positive) is separate;
+   --  The page overview, filling the page area: a grid of the pages' thumbnails in their order.
+   procedure Overview_Grid is separate;
    procedure Publish is separate;
    procedure Draw_Sidebar is separate;
    procedure Draw_Info is separate;
@@ -768,10 +773,20 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
    end Document_Content;
 
+   --  The settings panel or the page overview, which take the page area as Files' panes take their window.
+   procedure Pane_Rows is
+   begin
+      if Dialog = Page_Grid then
+         Overview_Grid;
+      else
+         Settings_Rows;
+      end if;
+   end Pane_Rows;
+
    procedure Content is
    begin
-      if Dialog = Settings_Pane then
-         Settings_Rows;
+      if Dialog in Settings_Pane | Page_Grid then
+         Pane_Rows;
       elsif Dialog /= Reading_Page then
          Draw_Dialog;
       elsif Length (Address) > 0 then

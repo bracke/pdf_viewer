@@ -88,40 +88,50 @@ procedure Draw_Sidebar is
    procedure Page_Label (I, Place : Positive) is
    begin
       if Tab.Left_Out.Contains (I) or else Turn_Of (Place) /= 0 then
-         Label (8, Y + 96, Side - 12,
+         Label (8, Y + Thumb_Edge, Side - 12,
                 I'Image & (if Tab.Left_Out.Contains (I) then " " & Text ("left_out") else "")
                 & (if Turn_Of (Place) /= 0 then " " & Text ("turned") & Turn_Of (Place)'Image else ""));
       else
-         Label (Side / 2 - 12, Y + 96, Side / 2, I'Image);
+         Label (Side / 2 - 12, Y + Thumb_Edge, Side / 2, I'Image);
       end if;
    end Page_Label;
 
-   procedure Preview_Rows is
-      Start : constant Positive := Integer'Max (1, Place_Of (Tab, Tab.Page, Info.Pages) - 2);
+   --  The column keeps where it was scrolled to, until the page changes to one it does not show; it then starts
+   --  two thumbnails above that page, as it always did.
+   procedure Follow_Page is
+      Place : constant Positive := Place_Of (Tab, Tab.Page, Info.Pages);
    begin
-      for Place in Start .. Info.Pages loop
-         exit when Y + 100 > Top + CH or else Place - Start >= Thumbs'Length;
+      if Tab.Thumb_Start = 0
+        or else (Tab.Thumb_Seen /= Tab.Page and then Place not in Tab.Thumb_Start .. Tab.Thumb_Start + Thumb_Rows - 1)
+      then
+         Tab.Thumb_Start := Integer'Max (1, Place - 2);
+      end if;
+      Tab.Thumb_Seen := Tab.Page;
+      Tab.Thumb_Start := Integer'Max (1, Integer'Min (Tab.Thumb_Start, Info.Pages));
+   end Follow_Page;
+
+   procedure Preview_Rows is
+      Edge : constant Positive := Thumb_Edge;
+   begin
+      Follow_Page;
+      for Place in Tab.Thumb_Start .. Info.Pages loop
+         exit when Place - Tab.Thumb_Start >= Thumb_Rows;
          declare
             I : constant Positive := Shown (Tab, Place, Info.Pages);
-            T : Thumb renames Thumbs (1 + Place mod Thumbs'Length);
          begin
             if I = Tab.Page then
-               Rect (4, Y, Side - 8, 118, Selected_Item_Color);
+               Rect (4, Y, Side - 8, Edge + 22, Selected_Item_Color);
             end if;
-            if T.Version.Id = Tab.Id and then T.Version.Document = Info.Version.Document and then T.Page = I then
-               if T.Width = 0 then
-                  Label (8, Y, Side - 12, Text ("incomplete"));
-               else
-                  Images.Append (Image_Quad'(T.Bytes, T.Width, T.Height,
-                              ((if RTL then CW else 0) + (Side - T.Width) / 2, Y, T.Width, T.Height),
-                              ((if RTL then CW else 0), Top, Side, CH)));
-               end if;
-            elsif not Tab.Failed then
-               Preview (App, Tab.Id, I, 96, Status, Background => True);
-               Label (8, Y, Side - 12, Text (if Status = Success then "loading" else "limit"));
+            --  While the arrows move through the thumbnails, the current one has a ring, as a focused field does.
+            if I = Tab.Page and then Tab.Thumb_Keys then
+               Rect (4, Y, Side - 8, 2, Selection_Color);
+               Rect (4, Y + Edge + 20, Side - 8, 2, Selection_Color);
+               Rect (4, Y, 2, Edge + 22, Selection_Color);
+               Rect (Side - 6, Y, 2, Edge + 22, Selection_Color);
             end if;
+            Thumb_Cell (Place, I, 4, Y, Side - 8, 0, Side, Edge);
             Page_Label (I, Place);
-            Y := Y + 122;
+            Y := Y + Thumb_Row;
          end;
       end loop;
    end Preview_Rows;

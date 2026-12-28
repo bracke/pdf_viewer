@@ -7,6 +7,8 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
          Mark_Index := A.Index;
       elsif Choosing then
          Folder.Selected := A.Index;
+      elsif Dialog = Page_Grid then
+         T.Grid_Pick := A.Index;
       else
          Pick_Row (A.Index, Kind = A11y.Hosts.Activate_Request or else Panel_Mode = Thumbnails);
          return;

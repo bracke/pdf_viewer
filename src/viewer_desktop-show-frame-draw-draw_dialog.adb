@@ -190,6 +190,6 @@ begin
          Save_Rows;
       when Print_Setup =>
          Print_Rows;
-      when Reading_Page | Settings_Pane => raise Program_Error;
+      when Reading_Page | Settings_Pane | Page_Grid => raise Program_Error;
    end case;
 end Draw_Dialog;

@@ -579,7 +579,7 @@ package body Windowing is
       Page_X : constant Integer := Integer (Long_Float (E.X) * Scale);
       X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
       Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
-      Start : constant Positive := Integer'Max (1, Place_Of (Tab, Tab.Page, Count) - 2);
+      Start : constant Positive := Integer'Max (1, Tab.Thumb_Start);
    begin
       if Thumb_Held = 0 or else not (E.Dragging or else E.Released) then
          return False;
@@ -587,7 +587,7 @@ package body Windowing is
          declare
             Held : constant Positive := Thumb_Held;
             To : constant Positive :=
-              Integer'Max (1, Integer'Min (Count, Start + Integer'Max (0, Y - 114) / 122));
+              Integer'Max (1, Integer'Min (Count, Start + Integer'Max (0, Y - 114) / Thumb_Row));
          begin
             Thumb_Held := 0;
             Win.Hold := False;

@@ -191,7 +191,7 @@ is
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
                         Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password,
-                        Print_Setup, Settings_Pane);
+                        Print_Setup, Settings_Pane, Page_Grid);
    --  The print dialog: the printers found, what is chosen, and the row the keys change.
    Printer_Names : Hostkit.String_Vectors.Vector;
    Print_Choice : Viewer_Printing.Options;
@@ -356,15 +356,32 @@ is
      (not Headless and then Hostkit.Host.Current /= Hostkit.Host.Unsupported and then Height >= 270
       and then (Hostkit.Host.Current /= Hostkit.Host.Windows or else Length (Address) <= 259)
       and then Width >= 320 and then 240 + 26 * Address_Lines <= Height);
+   --  A page's thumbnail: its pixels, the edge it was made for, and the edge last asked for, or 0 once it came.
    type Thumb is record
       Version : Stamp;
       Page : Natural := 0;
-      Width, Height : Natural := 0;
+      Width, Height, Edge, Want : Natural := 0;
       Bytes : Guikit.Shared_Bytes.Bytes;
    end record;
-   type Thumb_Array is array (1 .. 12) of Thumb;
+   type Thumb_Array is array (1 .. 64) of Thumb;
    Thumbs : Thumb_Array;
    Side_Width : Integer range 150 .. 480 := 200;
+   --  The page overview: cells Grid_Cell pixels across for thumbnails Grid_Edge pixels wide, no more of them than the
+   --  cache holds; and the sidebar's thumbnails, which grow with its width up to Largest_Thumb.
+   Grid_Edge : constant := 160;  Grid_Cell : constant := 184;  Largest_Thumb : constant := 256;
+   function Grid_Columns return Positive is (Integer'Max (1, Integer'Min (Thumbs'Length, (Width - 24) / Grid_Cell)));
+   function Grid_Rows return Positive is
+     (Integer'Max (1, Integer'Min ((Height - 152) / (Grid_Cell + 6), Thumbs'Length / Grid_Columns)));
+   function Grid_Left return Natural is ((Width - Grid_Columns * Grid_Cell) / 2);
+   function Thumb_Edge return Positive is
+     (if Dialog = Page_Grid then Grid_Edge
+      else Integer'Min (Largest_Thumb, 96 + Integer'Max (0, Side_Width - 200) / 32 * 32));
+   --  Whether the sidebar is drawn: not in focus mode, over a link's address or under the page overview.
+   function Sidebar_Shown return Boolean is
+     (Sidebar and then not Focused and then Length (Address) = 0 and then Dialog /= Page_Grid);
+   --  The height of a thumbnail's row in the sidebar, and how many rows it shows.
+   function Thumb_Row return Positive is (Thumb_Edge + 26);
+   function Thumb_Rows return Positive is (Integer'Max (1, (Height - 150 - Thumb_Edge) / Thumb_Row + 1));
    --  The bottom bar's zoom slider, where the last frame drew it, and whether a press on it is being dragged.
    Slider_X, Slider_Width : Natural := 0;
    Resize_Side, Slider_Held : Boolean := False;
@@ -620,21 +637,8 @@ is
    --  together never share one.
    function Thumb_Slot (Version : Stamp; Page : Positive) return Positive is separate;
 
-   procedure Receive_Thumbnail (Version : Stamp; Page, Width, Height : Positive; Data : Byte_Array) is
-      Bytes : Byte_Vectors.Vector;
-      Pixels : Byte_Array := Data;
-   begin
-      if Width <= 96 and then Height <= 96 and then Data'Length = Width * Height * 4 then
-         if Settings.Dark_Pages then
-            Viewer_Images.Darken (Pixels);
-         end if;
-         for B of Pixels loop
-            Bytes.Append (B);
-         end loop;
-         Thumbs (Thumb_Slot (Version, Page)) := (Version, Page, Width, Height, Guikit.Shared_Bytes.To_Shared (Bytes));
-         Win.Dirty := True;
-      end if;
-   end Receive_Thumbnail;
+   procedure Receive_Thumbnail (Version : Stamp; Page, Width, Height : Positive; Data : Byte_Array)
+     is separate;
 
    procedure Receive_Details (Version : Stamp; Value : Viewer_Details.Panel) is separate;
 
@@ -646,15 +650,7 @@ is
 
    procedure Receive_Media (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean) is separate;
 
-   procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is
-   begin
-      if Panel then
-         Receive_Details (Version, (Page => Page, Partial => True, others => <>));
-      else
-         Thumbs (Thumb_Slot (Version, Page)) := (Version, Page, others => <>);
-      end if;
-      Win.Dirty := True;
-   end Unavailable;
+   procedure Unavailable (Version : Stamp; Page : Positive; Panel : Boolean) is separate;
 
    procedure Forget (Tab : in out View) is separate;
 
@@ -826,6 +822,7 @@ is
       Sidebar := True;
       Focused := False;
       Tabs (Current).Row := (if Value = Results then Integer'Max (1, Tabs (Current).Reader.Chosen) else 1);
+      Tabs (Current).Thumb_Keys := Value = Thumbnails;
       Win.Dirty := True;
    end Set_Section;
    procedure Set_Zoom (Factor : Zoom) is
@@ -847,6 +844,8 @@ is
    procedure Execute (Op : Command) is separate;
    --  A key, character, click or wheel turn in the settings panel; each change is in force and saved at once.
    procedure Settings_Key (E : Event) is separate;
+   --  The page overview's keys, clicks and wheel: arrows choose a page, Enter or a click shows it, Esc closes.
+   procedure Overview_Key (E : Event) is separate;
    package Sidebar_Lists is
       function Row_Count return Natural;
       function Source_Row (Number : Positive) return Positive;

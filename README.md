@@ -362,6 +362,15 @@ choose and activate a row. Ctrl+I
 shows file size, PDF version, protection, permissions and document details.
 Esc dismisses the information view.
 
+The sidebar's thumbnails grow with the sidebar, from 96 pixels up to 256. The wheel over them scrolls them
+without changing the page. After a click on a thumbnail, or after F4 or "Page thumbnails", Up and Down go to
+the page before or after in the thumbnails' order, Page Up and Page Down a screenful, Home and End the ends;
+Enter, Esc or a click on the page gives the arrows back to the page.
+
+Ctrl+E, the toolbar's overview button or "Page overview" in the commands shows every page's thumbnail in a
+grid in place of the page. The arrows choose a page, Enter or a click shows it, and Esc, Ctrl+E or the button
+closes the grid. The toolbar, the tabs and the bottom bar keep working while it is shown.
+
 A web link requires a second, explicit Enter after the confirmation
 frame appears. Esc cancels. Ctrl+C copies the address if permitted.
 Browser launch is limited to short, fully displayed ASCII HTTP(S)

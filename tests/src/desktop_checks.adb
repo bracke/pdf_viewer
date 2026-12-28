@@ -556,6 +556,9 @@ procedure Desktop_Checks is
    --  The bottom bar shows the page, the document's size in kilobytes and pages, and the zoom, which its slider
    --  sets by a press and a drag.
    procedure Bottom_Bar_Check is separate;
+   --  The sidebar's thumbnails scroll with the wheel and take the arrows after a click; Ctrl+E opens a grid of every
+   --  page, where arrows choose and Enter or a click shows one.
+   procedure Overview_Check is separate;
    --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
    procedure Snapshot_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -949,4 +952,5 @@ begin
    Sign_Check;
    Settings_Check;
    Bottom_Bar_Check;
+   Overview_Check;
 end Desktop_Checks;

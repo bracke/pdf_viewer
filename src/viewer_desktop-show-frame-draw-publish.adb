@@ -211,9 +211,9 @@ procedure Publish is
       begin
          declare
             I : constant Positive := (if Panel_Mode /= Thumbnails then Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28
-                                      else Integer'Max (1, Place_Of (Tab, Tab.Page, Row_Count) - 2) + (Y - 114) / 122);
+                                      else Integer'Max (1, Tab.Thumb_Start) + (Y - 114) / Thumb_Row);
          begin
-            if I <= Row_Count and then (Panel_Mode /= Thumbnails or else (Y - 114) mod 122 = 96) then
+            if I <= Row_Count and then (Panel_Mode /= Thumbnails or else (Y - 114) mod Thumb_Row = Thumb_Edge) then
                Add_Node (Role_List_Item,
                          (if Readable or else Panel_Mode = Thumbnails then S else Text ("no_access")),
                          L.X, Y, L.Width, 24, (Pick, I),
@@ -289,14 +289,10 @@ procedure Publish is
       end if;
    end Deliver;
 
-begin
-   Tree.Clear;
-   Published_Tab := Tab.Id;
-   Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
-   Add_Widgets;
-   if Dialog = Settings_Pane then
-      --  The panel's own nodes, as guikit gives them to Files, in place of its labels; the focused field has the
-      --  focus.
+   --  The settings panel's own nodes, as guikit gives them to Files, in place of its labels; the focused field has
+   --  the focus.
+   procedure Add_Settings is
+   begin
       for N of Settings_Nodes loop
          Add_Node (N.Role, To_String (N.Name), N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
                    Active => N.Selected, Available => N.Enabled);
@@ -309,6 +305,51 @@ begin
             Add_Label (L);
          end if;
       end loop;
+   end Add_Settings;
+
+   --  The page overview is a list of its pages, the chosen one focused; its labels are the items' names.
+   procedure Add_Overview is
+   begin
+      Add_Node (Role_List, Text ("show_overview"), 0, 76, Width, Integer'Max (1, Height - 108));
+      for Row in 0 .. Grid_Rows - 1 loop
+         for Column in 0 .. Grid_Columns - 1 loop
+            declare
+               Place : constant Positive := (Tab.Grid_Top + Row) * Grid_Columns + Column + 1;
+            begin
+               if Place <= Info.Pages then
+                  Add_Node (Role_List_Item, Text ("page") & Shown (Tab, Place, Info.Pages)'Image,
+                            Grid_Left + Column * Grid_Cell, 120 + Row * (Grid_Cell + 6), Grid_Cell, Grid_Cell,
+                            (Pick, Place), Active => Place = Tab.Grid_Pick);
+                  if Place = Tab.Grid_Pick then
+                     Focus := Tree.Last_Index;
+                  end if;
+               end if;
+            end;
+         end loop;
+      end loop;
+      for L of Labels loop
+         if L.Y not in 120 .. Height - 33 then
+            Add_Label (L);
+         end if;
+      end loop;
+   end Add_Overview;
+
+   procedure Add_Pane is
+   begin
+      if Dialog = Page_Grid then
+         Add_Overview;
+      else
+         Add_Settings;
+      end if;
+   end Add_Pane;
+
+begin
+   Tree.Clear;
+   Published_Tab := Tab.Id;
+   Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
+   Add_Widgets;
+   if Dialog in Page_Grid | Settings_Pane then
+      Add_Pane;
    else
       for L of Labels loop
          Add_Label (L);

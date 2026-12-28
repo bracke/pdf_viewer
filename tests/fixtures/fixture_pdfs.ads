@@ -25,6 +25,11 @@ package Fixture_PDFs is
    --  Four page rotations with a negative box origin, cropping and UserUnit.
    function Mixed return Pdflib.Byte_Array;
 
+   --  Count blank pages of 200 by 160 points, for lists of thumbnails longer than a window.
+   --  @param Count How many pages.
+   --  @return The document.
+   function Blank_Pages (Count : Positive) return Pdflib.Byte_Array;
+
    --  Wrap a grayscale scan with a fully opaque one-sample soft mask.
    function Masked (Data : String) return Pdflib.Byte_Array;
 

@@ -245,7 +245,7 @@ package body Viewer_Desktop is
       Switch_Mode, Toggle_Sidebar, Full_Screen, Focus, Switch_Pane, Next_Tab, Previous_Tab, Close_Tab, Reload,
       New_Window, Move_To_Window, Close_Window, Move_Tab_Left, Move_Tab_Right,
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
-      Show_Local, Show_Thumbnails, Toggle_Reload, Toggle_Dark, Toggle_System_Trust, Check_Online,
+      Show_Local, Show_Thumbnails, Show_Overview, Toggle_Reload, Toggle_Dark, Toggle_System_Trust, Check_Online,
       Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
       Present, Measure, Magnify, Read_Aloud, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
@@ -306,6 +306,10 @@ package body Viewer_Desktop is
       Signatures, Files : Viewer_Details.Rows.Vector;
       Signed_Document : Viewer_Sessions.Generation := 0;
       Row : Positive := 1;
+      --  The sidebar's first thumbnail position, or 0 to follow the page; the page it last followed; whether its
+      --  arrows move through the thumbnails; and the page overview's first row and chosen position.
+      Thumb_Start, Thumb_Seen, Grid_Top, Grid_Pick : Natural := 0;
+      Thumb_Keys : Boolean := False;
       Id : Session_Id := 0;
       Generation : Viewer_Sessions.Generation := 0;
       Name : Unbounded_String;
