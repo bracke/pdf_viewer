@@ -133,14 +133,15 @@ lies under the areas is removed rather than covered, each area painted black (pd
 the pixels of images the page draws, images in forms, inline images, hidden objects, alternate text and the
 annotations over an area. The areas are held in the tab only, never in the private
 state. The copy is written on the writer task with the standard fonts, through the same path checks as other
-exports. Encrypted and repaired documents, and pages whose content cannot be read in full, are refused.
+exports. Encrypted documents, and pages whose content cannot be read in full, are refused; repaired documents are
+redacted as they were repaired (pdflib D58).
 
 User decision 2026-12-28: the user can save a smaller copy of a document ("Save smaller copy as", and "Save
 smaller copy, keeping pictures, as"), a new PDF of every page without what nothing uses, its streams compressed
 again and, unless pictures are to be kept, pictures drawn finer than 150 pixels per inch scaled down to it, as
 JPEG at quality 75 or losslessly (pdflib SPECIFICATION D56). The copy is written on
-the writer task with the standard fonts, through the same path checks as other exports; encrypted and repaired
-documents are refused.
+the writer task with the standard fonts, through the same path checks as other exports; encrypted documents are
+refused, and repaired ones are copied as they were repaired (pdflib D58).
 
 User decision 2026-12-28: the user can sign a copy of a document ("Sign a copy as"): a new PDF with the tab's
 marks, values and annotation changes, signed in the same incremental update with the key of a PKCS#12 file

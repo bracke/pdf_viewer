@@ -248,16 +248,16 @@ removed, not only covered, and each area is painted black: the words (the
 text around them stays in place), the pixels of pictures on the page, hidden
 objects, alternate text and the notes over an area. The open document is not
 changed. The areas last until the tab is closed, and "Remove areas to redact"
-forgets them. Encrypted and repaired documents, and pages that cannot be read
-in full, are refused. Check the copy before sharing it: vector drawings under
+forgets them. Encrypted documents, and pages that cannot be read in full, are
+refused; a repaired document is redacted as it was repaired. Check the copy before sharing it: vector drawings under
 an area are covered, not removed.
 
 "Save smaller copy as" from the commands writes a new PDF of every page that
 takes less space: what the document does not use is left out, its data is
 compressed again, and pictures shown finer than 150 pixels per inch are scaled
 down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
-every pixel of the pictures. The open document is not changed. Encrypted and
-repaired documents are refused.
+every pixel of the pictures. The open document is not changed. Encrypted
+documents are refused; a repaired one is copied as it was repaired.
 
 "Sign a copy as" from the commands signs a new PDF with your key: it asks for
 the path of your key file (PKCS#12, .p12 or .pfx), the path of the new PDF and

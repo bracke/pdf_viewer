@@ -293,7 +293,7 @@ package body Viewer_Page_Copies is
          Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
          Chosen : Copies.Choice_Vectors.Vector := (if Other = "" then Pages else Copies.Choice_Vectors.Empty_Vector);
 
-         --  The document to append, opened strictly from its real path.
+         --  The document to append, from its real path, repaired when the open document was.
          procedure Open_Other is
             Canonical : constant String :=
               (if Hostkit.Fs.Is_Link (Other) then "" else Hostkit.Fs.Canonical_Path (Other));
@@ -306,7 +306,7 @@ package body Viewer_Page_Copies is
                Extra_Library.Create (Result => Result);
             end if;
             if Result = Pdflib.Success then
-               Appended.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => False);
+               Appended.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => Value.Repair);
             end if;
             Check :=
               (if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document

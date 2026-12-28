@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* Repaired documents: redacted copies, smaller copies and new PDFs of pages are written for documents that opened
+  only with repair, and open without it (pdflib D58); a PDF appended to one is repaired too.
 * Page overview: Ctrl+E, a toolbar button or "Page overview" shows a grid of every page's thumbnail in place of
   the page; arrows choose, Enter or a click shows the page, Esc closes. Screen readers hear it as a list of pages.
 * Sidebar thumbnails: the wheel scrolls them without changing the page; after a click, F4 or "Page thumbnails",
