@@ -1,8 +1,9 @@
 # PDF Viewer
 
 Native Ada 2022 desktop application in development. Open local PDFs with the toolbar,
-Ctrl+O, drag and drop, or file arguments. The reader uses English, German, Danish,
-French, Spanish, Swedish and Norwegian (Bokmål) messages.
+Ctrl+O, drag and drop, or file arguments. The reader speaks the sixteen languages Files
+translates in full: English, German, Danish, French, Spanish, Swedish, Norwegian (Bokmål),
+Dutch, Italian, Portuguese, Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish.
 Use F1 for commands. This build has no platform release qualification.
 
 ## Build and check on Linux
@@ -424,8 +425,10 @@ encrypted. Avoid placing sensitive information in notes.
 ## Language and access
 
 F7 cycles dark, light and high contrast themes. F8 cycles the system locale,
-English, German, Danish, French, Spanish, Swedish, Norwegian and Arabic layout
-with English fallback. The page image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
+English, German, Danish, French, Spanish, Swedish, Norwegian, Dutch, Italian, Portuguese,
+Finnish, Hebrew, Persian, Urdu, Yiddish and Arabic. Arabic, Hebrew, Persian, Urdu and Yiddish
+lay the window out right to left. Letters the bundled DejaVu Sans lacks, such as Urdu's heh goal
+and yeh barree, come from the system's fonts (Noto Sans Arabic UI on Linux). The page image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
 a slot with Up or Down, change its action with Left or Right and save with
 Enter. Delete clears the slot. Duplicate assignments are refused. Use Esc to return without saving.
 On macOS use Command in place of Ctrl.

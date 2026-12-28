@@ -41,8 +41,10 @@ procedure Access_Checks is
    procedure Check_Catalog is
       F : Ada.Text_IO.File_Type;
       Lines : Unbounded_String;
-      type Code_List is array (1 .. 7) of String (1 .. 2);
-      Languages : constant Code_List := ["en", "de", "da", "fr", "es", "sv", "nb"];
+      type Code_List is array (Positive range <>) of String (1 .. 2);
+      --  The languages Files translates in full, the right-to-left ones last.
+      Languages : constant Code_List :=
+        ["en", "de", "da", "fr", "es", "sv", "nb", "nl", "it", "pt", "fi", "ar", "he", "fa", "ur", "yi"];
       Keys : Viewer_Chooser.Paths.Vector;
    begin
       Ada.Text_IO.Open (F, Ada.Text_IO.In_File, Path);
@@ -51,7 +53,7 @@ procedure Access_Checks is
             L : constant String := Ada.Text_IO.Get_Line (F);
             Stop : constant Natural := Ada.Strings.Fixed.Index (L, " = ");
          begin
-            if Stop > 4 and then L (1 .. 3) in "en." | "de." | "da." | "fr." | "es." | "sv." | "nb." then
+            if Stop > 4 and then L (3) = '.' and then (for some Code of Languages => L (1 .. 2) = Code) then
                Append (Lines, ASCII.LF & L);
                if L (1 .. 3) = "en." then
                   Keys.Append (L (4 .. Stop - 1));
@@ -66,7 +68,6 @@ procedure Access_Checks is
             Assert (Count (Lines, ASCII.LF & Code & "." & Key & " = ") = 1, "key coverage " & Code & "." & Key);
             Assert (Lookup (Code, Key)'Length > 0, "catalog text " & Code & "." & Key);
          end loop;
-         Assert (Lookup ("ar", Key) = Lookup ("en", Key), "catalog fallback " & Key);
       end loop;
    end Check_Catalog;
    procedure Capture (Nodes : Accessibility_Node_Vectors.Vector) is

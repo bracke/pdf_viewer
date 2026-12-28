@@ -181,11 +181,19 @@ is
             when Config.Spanish => "es",
             when Config.Swedish => "sv",
             when Config.Norwegian => "nb",
+            when Config.Dutch => "nl",
+            when Config.Italian => "it",
+            when Config.Portuguese => "pt",
+            when Config.Finnish => "fi",
+            when Config.Hebrew => "he",
+            when Config.Persian => "fa",
+            when Config.Urdu => "ur",
+            when Config.Yiddish => "yi",
             when Config.Arabic => "ar");
       Locale : constant String :=
         (if Code = "" then Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale) else Code);
    begin
-      RTL := Locale'Length >= 2 and then Locale (Locale'First .. Locale'First + 1) in "ar" | "he" | "fa" | "ur";
+      RTL := Locale'Length >= 2 and then Locale (Locale'First .. Locale'First + 1) in "ar" | "he" | "fa" | "ur" | "yi";
       if Set_Locale /= null then
          Name_Stamps (Code);
       end if;
@@ -961,8 +969,7 @@ is
 begin
    Start (App, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"), Status);
    if Status /= Success or else Guikit.Text.Initialize
-     (Font, Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"),
-      Guikit.Text.Font_Path_Vectors.Empty_Vector) /= Text_Render_Success
+     (Font, Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"), Fallback_Faces) /= Text_Render_Success
    then
       Cleanup;
       return False;

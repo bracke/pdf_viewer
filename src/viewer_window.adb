@@ -3,6 +3,7 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Glfw.Input.Keys;
 with Glfw.Windows;
 with Guikit.Draw; use Guikit.Draw;
+with Guikit.Fonts;
 with Guikit.Shared_Bytes;
 with Guikit.Text;
 with Guikit.Vulkan;
@@ -41,6 +42,7 @@ package body Viewer_Window is
    function Show (Title, Welcome, Quit : String; Headless, Smoke : Boolean) return Boolean is
       use type GPU.Vulkan_Status, Glfw.Size;
       Font : Guikit.Text.Renderer;
+      Primary : constant String := Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf");
       Device : GPU.Vulkan_Renderer;
       Win : aliased Window;
       --  GLFW holds the reference only until Destroy, before Win leaves scope.
@@ -204,8 +206,8 @@ package body Viewer_Window is
       end Present_Loop;
 
    begin
-      if Guikit.Text.Initialize (Font, Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"),
-                                 Guikit.Text.Font_Path_Vectors.Empty_Vector) /= Text_Render_Success
+      --  The system's fallback faces draw what DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
+      if Guikit.Text.Initialize (Font, Primary, Guikit.Fonts.Fallback_Font_Paths (Primary)) /= Text_Render_Success
       then
          return False;
       elsif Headless and then not Smoke then

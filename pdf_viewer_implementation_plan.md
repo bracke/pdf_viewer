@@ -592,6 +592,11 @@ Keyboard-only workflows open/read/search/select/mark/export/settings; focus retu
 Localize all app-visible messages, catalogues initially English/German following Books, Danish
 catalogue and RTL locale fallback checks recommended/included in initial catalogue work. Do not alter
 PDF document Unicode; sanitize control/bidi display in filenames, metadata, URLs and logs.
+User decision 2026-12-28: the viewer supports every language Files translates in full, so the catalogue
+holds English, German, Danish, French, Spanish, Swedish, Norwegian (Bokmål), Dutch, Italian, Portuguese,
+Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish, each with every key. Arabic gets its own texts in
+place of the earlier English fallback; Arabic, Hebrew, Persian, Urdu and Yiddish lay out right to left.
+Interface text loads the system's Guikit fallback faces after the bundled DejaVu Sans.
 
 ### 8.4 Storage, marks and exports
 
@@ -739,7 +744,7 @@ Upstream fixes go to the owning repository and are tested there before viewer ac
 - Complete localized catalogues, error/quality UI, accessible tree, text/selection/link/list
   actions, keyboard-only flows, shortcut validation, themes/RTL UI and high contrast.
   Reuse Guikit Accessibility.Session and actual A11y requests.
-- Acceptance: A08-01 key/placeholder completeness and English/German/Danish/RTL locale fallback;
+- Acceptance: A08-01 key/placeholder completeness in every catalogue language (user decision 2026-12-28);
   A08-02 all core workflows keyboard-only, focus restoration, screen reader tree and actions;
   A08-03 live accessibility checks on each claimed platform; missing bridge is explicit blocker;
   A08-04 no mirrored page in RTL UI; readable warning/loading, focus and no-text states.

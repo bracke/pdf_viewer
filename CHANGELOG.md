@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Languages: the interface now speaks the sixteen languages Files translates in full, adding Dutch, Italian,
+  Portuguese, Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish. Arabic, formerly a right-to-left layout with
+  English text, has its own texts. The windows load the system's fallback faces after DejaVu Sans, so letters it
+  lacks (Urdu's heh goal, yeh barree and full stop) are drawn. The new texts await checking by native speakers.
 * Signing: "Sign a copy as" writes a new PDF with the tab's marks, signed with the key of a PKCS#12 file as an
   invisible signature over the whole copy (pdflib D57). The key file's password is asked for each time, used once
   and never kept. The source is never changed.

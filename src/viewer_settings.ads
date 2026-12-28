@@ -15,8 +15,18 @@ package Viewer_Settings is
    --  @enum Spanish Spanish.
    --  @enum Swedish Swedish.
    --  @enum Norwegian Norwegian Bokmål.
-   --  @enum Arabic Right-to-left fallback.
-   type Language is (Automatic, English, German, Danish, French, Spanish, Swedish, Norwegian, Arabic);
+   --  @enum Dutch Dutch.
+   --  @enum Italian Italian.
+   --  @enum Portuguese Portuguese.
+   --  @enum Finnish Finnish.
+   --  @enum Hebrew Hebrew, laid out right to left.
+   --  @enum Persian Persian, laid out right to left.
+   --  @enum Urdu Urdu, laid out right to left.
+   --  @enum Yiddish Yiddish, laid out right to left.
+   --  @enum Arabic Arabic, laid out right to left; last, so cycling ends on a right-to-left language.
+   type Language is
+     (Automatic, English, German, Danish, French, Spanish, Swedish, Norwegian, Dutch, Italian, Portuguese, Finnish,
+      Hebrew, Persian, Urdu, Yiddish, Arabic);
    --  Assignable reader shortcuts.
    --  @enum Unassigned No action.
    --  @enum Open_File Choose a document.

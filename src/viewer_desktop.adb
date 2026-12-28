@@ -30,6 +30,7 @@ with Glfw.Windows.Drop.Paths;
 with Glfw.Windows.Full_Screen;
 with Guikit.Draw; use Guikit.Draw;
 with Guikit.Text;
+with Guikit.Fonts;
 with Guikit.Vulkan;
 with Hostkit.Host;
 with Hostkit.Resources;
@@ -310,6 +311,10 @@ package body Viewer_Desktop is
       Op : Command;
    end record;
    type Buttons is array (1 .. 64) of Button;
+
+   --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
+   function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is
+     (Guikit.Fonts.Fallback_Font_Paths (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf")));
 
    function Show
      (Files : Viewer_Chooser.Paths.Vector; Text : not null access function (Key : String) return String;
