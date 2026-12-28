@@ -3,6 +3,8 @@ with Ada.Strings.Unbounded;
 with Ada.Strings.Maps;
 with Hostkit.Fs;
 with Hostkit.Metadata;
+with Viewer_Page_Moves;
+with Viewer_Sessions;
 with Pdflib.Contexts;
 with Pdflib.Documents;
 with Pdflib.Geometry;
@@ -376,12 +378,79 @@ package body Viewer_Page_Copies is
                          8#600#);
    end Save;
 
+   --  Each page's From_Canonical in Source as it is now, or False when it cannot be read.
+   function Old_Spaces (Value : Viewer_State.Snapshot; Source : String; Into : out Viewer_Page_Moves.Spaces)
+      return Local.Outcome
+   is
+      Input : aliased Viewer_Sources.File;
+      Library : Pdflib.Contexts.Context;
+      Doc : Pdflib.Documents.Document;
+      Page : Pdflib.Pages.Page_Descriptor;
+      Check : Local.Outcome;
+      Result : Pdflib.Status := Pdflib.Success;
+   begin
+      Into := [others => Pdflib.Geometry.Identity];
+      Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+      for I in Into'Range loop
+         exit when Check /= Local.Ready or else I > Pdflib.Pages.Count (Doc);
+         Pdflib.Pages.Get (Doc, I, Page, Result);
+         Check := (if Result = Pdflib.Success then Local.Ready else Local.Failed);
+         Into (I) := Page.From_Canonical;
+      end loop;
+      return Check;
+   end Old_Spaces;
+
+   --  The rewritten file's fingerprint and each of its pages' To_Canonical, or False when it cannot be read.
+   function New_Spaces (Path : String; Digest : out Viewer_Sessions.Fingerprint; Into : out Viewer_Page_Moves.Spaces)
+      return Boolean
+   is
+      Hex : constant String := "0123456789abcdef";
+      Input : aliased Viewer_Sources.File;
+      Library : Pdflib.Contexts.Context;
+      Doc : Pdflib.Documents.Document;
+      Page : Pdflib.Pages.Page_Descriptor;
+      Hash : Pdflib.Documents.Source_Digest;
+      Result : Pdflib.Status := Pdflib.IO_Error;
+   begin
+      Digest := [others => ' '];
+      Into := [others => Pdflib.Geometry.Identity];
+      Input.Acquire (Hostkit.Fs.Canonical_Path (Path), Result);
+      if Result = Pdflib.Success then
+         Library.Create (Result => Result);
+      end if;
+      if Result = Pdflib.Success then
+         Doc.Open_Source (Input'Unchecked_Access, Library, Result, Repair => False);
+      end if;
+      if Result = Pdflib.Success then
+         Doc.Fingerprint (Hash, Result);
+      end if;
+      if Result /= Pdflib.Success or else Pdflib.Pages.Count (Doc) /= Into'Length then
+         return False;
+      end if;
+      for I in Hash'Range loop
+         Digest (2 * I - 1 .. 2 * I) := Hex (1 + Natural (Hash (I)) / 16) & Hex (1 + Natural (Hash (I)) mod 16);
+      end loop;
+      for I in Into'Range loop
+         Pdflib.Pages.Get (Doc, I, Page, Result);
+         if Result /= Pdflib.Success then
+            return False;
+         end if;
+         Into (I) := Page.To_Canonical;
+      end loop;
+      return True;
+   end New_Spaces;
+
    function Save_In_Place
-     (Value : Viewer_State.Snapshot; Source : String; Pages, Crops : Copies.Choice_Vectors.Vector;
-      Outline : Viewer_Outline_Edits.Item_Vectors.Vector; Edited : Boolean) return Viewer_State.Outcome
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source : String;
+      Pages, Crops : Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
+      Edited : Boolean) return Viewer_State.Outcome
    is
       Known : Boolean := False;
       Mode : Natural := 0;
+      Check : Local.Outcome;
+      Old_Out : Viewer_Page_Moves.Spaces (1 .. Positive'Max (1, Value.Pages));
+      New_In : Viewer_Page_Moves.Spaces (1 .. Positive'Max (1, Natural (Pages.Length)));
+      Digest : Viewer_Sessions.Fingerprint;
    begin
       if Value.Encrypted or else Pages.Is_Empty or else Hostkit.Fs.Is_Link (Source)
         or else Hostkit.Fs.Kind_Of (Source) /= Hostkit.Fs.Ordinary_File_Entry
@@ -392,8 +461,23 @@ package body Viewer_Page_Copies is
       if not Known then
          return Local.Refused;
       end if;
-      return Write_Copy (Value, Source, "", Source, Pages, True, "", Crops, Outline, Edited,
-                         Copies.Choice_Vectors.Empty_Vector, Mode);
+      Check := Old_Spaces (Value, Source, Old_Out);
+      if Check = Local.Ready then
+         Check := Write_Copy (Value, Source, "", Source, Pages, True, "", Crops, Outline, Edited,
+                              Copies.Choice_Vectors.Empty_Vector, Mode);
+      end if;
+      --  The marks follow their pages into the new file's state; the caller forgets the old one. Should the new
+      --  file not read back, the file is still rewritten and the marks go with the old state.
+      if Check = Local.Ready and then New_Spaces (Source, Digest, New_In) then
+         declare
+            Saved : constant Local.Outcome :=
+              Local.Save (Store, Viewer_Page_Moves.Moved (Value, Pages, Old_Out, New_In, Digest));
+            pragma Unreferenced (Saved);
+         begin
+            null;
+         end;
+      end if;
+      return Check;
    end Save_In_Place;
 
 end Viewer_Page_Copies;

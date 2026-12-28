@@ -115,7 +115,9 @@ package Viewer_Page_Copies is
       return Viewer_State.Outcome;
 
    --  Rewrites Source itself as Pages of it, through a new file beside it that keeps its permission bits and
-   --  then takes its place; no backup is kept. Pages left out are not in the new file.
+   --  then takes its place; no backup is kept. Pages left out are not in the new file. The marks and annotation
+   --  changes of Value follow their pages into a state saved for the new file (Viewer_Page_Moves.Moved).
+   --  @param Store The private directory the new file's state is saved in.
    --  @param Value The document's state; its fingerprint must still match Source.
    --  @param Source The open document's path, a regular file and not a link.
    --  @param Pages The pages to keep, in their new order, with their turns.
@@ -125,7 +127,8 @@ package Viewer_Page_Copies is
    --  @return Ready when replaced; Refused for no pages, an encrypted, changed or unsuitable source; Failed
    --  otherwise, the source then unchanged.
    function Save_In_Place
-     (Value : Viewer_State.Snapshot; Source : String; Pages, Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
-      Outline : Viewer_Outline_Edits.Item_Vectors.Vector; Edited : Boolean) return Viewer_State.Outcome;
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source : String;
+      Pages, Crops : Pdflib.Page_Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
+      Edited : Boolean) return Viewer_State.Outcome;
 
 end Viewer_Page_Copies;

@@ -199,9 +199,10 @@ for confirmation every time, and on a signed document warns that the
 signatures will no longer be valid. As with marks, the new file is written
 beside the original, keeps its permissions and replaces it only if the
 original has not changed; no backup is kept. The document then reopens at
-its first page. Because the pages are numbered again, save or remove the
-tab's marks, filled-in fields and annotation changes first. Encrypted
-documents are refused; the button is dimmed until a page has been dragged,
+its first page. The tab's marks and annotation changes follow their pages to
+their new numbers, and to where they now show on a turned or cropped page;
+those on pages left out are removed, and the question says how many. Filled-in
+fields keep their values. Encrypted documents are refused; the button is dimmed until a page has been dragged,
 turned, left out or cropped, or the outline edited.
 
 Digital signatures are checked when a signed document opens, offline and

@@ -157,8 +157,10 @@ edited outline, without the pages left out, through pdflib's page copies (SPECIF
 so the pages left out are gone from the file. It asks for confirmation every time and warns that a signed
 document's signatures will no longer be valid. As for "Save marks into this PDF", the new file is written beside
 the original, keeps its permission bits and replaces it only when the original still has the fingerprint the
-tab opened; no backup is kept. The page numbers change, so it is refused while the tab holds marks, values or
-annotation changes not yet in the file. Encrypted documents are refused.
+tab opened; no backup is kept. The tab's marks and annotation changes follow their pages into the private state
+of the new file: to the page's new number and, through its default user space, to where they show on it turned
+or cropped. Those on pages left out are dropped, and the question says how many; field values stay. Encrypted
+documents are refused.
 
 Standard security handler revisions 2–6, native JPEG 2000 Part 1 and JBIG2 are now implemented by
 pdflib. Their documented limits, public-key/other security handlers, unsupported codec extensions,

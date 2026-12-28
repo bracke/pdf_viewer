@@ -102,6 +102,25 @@ procedure Draw_Dialog is
    use type Hostkit.Printing.Paper_Orientation;
 
    procedure Print_Preview is separate;
+   --  How many of the tab's marks and annotation changes are on pages a page rewrite leaves out.
+   function Marks_Lost return Natural is
+      T : View renames Tabs (Current);
+      Count : constant Natural := Inspect (App, T.Id).Pages;
+      Kept : constant Pdflib.Page_Copies.Choice_Vectors.Vector := Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out);
+      function Left_Out (Page : Positive) return Boolean is (for all C of Kept => C.Page /= Page);
+      Lost : Natural := 0;
+   begin
+      if not Has_State then
+         return 0;
+      end if;
+      for M of States (T.Slot).Data.Entries loop
+         Lost := Lost + (if Left_Out (M.Page) then 1 else 0);
+      end loop;
+      for C of States (T.Slot).Data.Changes loop
+         Lost := Lost + (if Left_Out (C.Page) then 1 else 0);
+      end loop;
+      return Lost;
+   end Marks_Lost;
    --  What confirming the action does: a page rewrite warns that a signed document's signatures go.
    function Confirm_Hint return String is
      (case Intent is
@@ -189,6 +208,9 @@ begin
       when Confirm_Action =>
          Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));
          Label (X, 136, CW, Text (Confirm_Hint));
+         if Intent = Save_Pages_In_Place and then Marks_Lost > 0 then
+            Label (X, 172, CW, Text ("marks_left_out") & Natural'Image (Marks_Lost));
+         end if;
          if Intent = Recent_Files then
             Label (X, 172, CW, To_String (Pending_Recent));
          end if;

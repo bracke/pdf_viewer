@@ -3,7 +3,8 @@ with Pdflib.Testing.Writer;
 separate (State_Checks)
 --  "Save page changes into this PDF": three pages 100, 200 and 300 wide are rewritten in place as page 3, then
 --  page 1 turned a quarter, page 2 left out. The file keeps its permission bits and opens strictly with those two
---  pages; a second rewrite from the old fingerprint is refused and leaves the file as it is.
+--  pages, and the bookmark on page 3 saved before is found on page 1 of the new file's state, the one on page 2
+--  gone; a second rewrite from the old fingerprint is refused and leaves the file as it is.
 procedure Check_Pages_In_Place is
    Path : constant String := Temp & "/arranged.pdf";
    W : Pdflib.Testing.Writer.Writer;
@@ -29,10 +30,14 @@ begin
    Mode := Hostkit.Metadata.File_Permission_Bits (Path, Known);
    Assert (Known, "permission bits read");
    Before := Inspect (Path);
+   Assert (Put (Before, Mark'(Kind => Bookmark, Page => 3, others => <>))
+           and then Put (Before, Mark'(Kind => Bookmark, Page => 2, others => <>))
+           and then Save (Store, Before) = Ready, "bookmarks on pages 3 and 2 saved");
    Pages.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => 3, Turn => 0, others => <>));
    Pages.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => 1, Turn => 1, others => <>));
-   Assert (Viewer_Page_Copies.Save_In_Place (Before, Path, Pages, Pdflib.Page_Copies.Choice_Vectors.Empty_Vector,
-                                             Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False) = Ready,
+   Assert (Viewer_Page_Copies.Save_In_Place
+             (Store, Before, Path, Pages, Pdflib.Page_Copies.Choice_Vectors.Empty_Vector,
+              Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False) = Ready,
            "pages saved into the file");
    Assert (Hostkit.Metadata.File_Permission_Bits (Path, Known) = Mode and then Known, "permission bits kept");
    Pdflib.Documents.Open_File (Doc, Path, Pdflib.Limits.Default_Profile, Code, Repair => False);
@@ -43,8 +48,15 @@ begin
    Assert (Code = Pdflib.Success and then Page.Rotation = 90 and then (Page.Width = 100.0 or else Page.Height = 100.0),
            "page 1 second, turned");
    Doc.Close;
-   Assert (Viewer_Page_Copies.Save_In_Place (Before, Path, Pages, Pdflib.Page_Copies.Choice_Vectors.Empty_Vector,
-                                             Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False) /= Ready,
+   declare
+      Moved : Snapshot := Inspect (Path);
+   begin
+      Assert (Load (Store, Moved) = Ready and then Natural (Moved.Entries.Length) = 1
+              and then Moved.Entries (1).Page = 1, "the bookmark followed page 3 to page 1");
+   end;
+   Assert (Viewer_Page_Copies.Save_In_Place
+             (Store, Before, Path, Pages, Pdflib.Page_Copies.Choice_Vectors.Empty_Vector,
+              Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False) /= Ready,
            "a rewrite from the old fingerprint is refused");
    Pdflib.Documents.Open_File (Doc, Path, Pdflib.Limits.Default_Profile, Code, Repair => False);
    Assert (Code = Pdflib.Success and then Pdflib.Pages.Count (Doc) = 2, "the file is left as it was");

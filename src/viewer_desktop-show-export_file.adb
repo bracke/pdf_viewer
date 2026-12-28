@@ -6,7 +6,7 @@ function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.
    function In_Place return Local.Outcome is
      (if Item.Kind = Write_In_Place then Viewer_Copies.Save_In_Place (Item.Data, Source, Item.Permitted, Item.Fills)
       else Viewer_Page_Copies.Save_In_Place
-        (Item.Data, Source, Item.Choices, Item.Crops, Item.Outline, Item.Outline_Edited));
+        (Store, Item.Data, Source, Item.Choices, Item.Crops, Item.Outline, Item.Outline_Edited));
 begin
    case Item.Kind is
       when Write_JSON | Write_MD =>
