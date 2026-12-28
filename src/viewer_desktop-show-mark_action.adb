@@ -46,8 +46,12 @@ procedure Mark_Action (Op : Command) is
       if Op = Arrange_Pages and then Count > 0 then
          Field := Wide.To_Unbounded_Wide_Wide_String
            (UTF.Decode (if Natural (T.Order.Length) = Count or else not T.Left_Out.Is_Empty
-                        then Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out))
+                           or else not T.Blanks.Is_Empty
+                        then Viewer_Page_Copies.Image (Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out, T.Blanks))
                         else Viewer_Page_Copies.All_Pages (Count)));
+         Caret := Wide.Length (Field);
+      elsif Op = Split_PDF and then Count > 0 then
+         Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (Viewer_Page_Copies.Halves (Count)));
          Caret := Wide.Length (Field);
       end if;
       Dialog := Pick_Input;
@@ -69,7 +73,7 @@ begin
       when Clear_Recent | Reset_Marks | Forget_State | Forget_Trust => Dialog := Confirm_Action;
       when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy | Trust_Certificate => Dialog := Export_Path;
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
-      when Arrange_Pages | Merge_PDF => Pick_Pages;
+      when Arrange_Pages | Merge_PDF | Split_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;
       when Save_Pages_In_Place .. Remove_Redactions => Page_Edit (Op);
       when Save_Redacted .. Save_Smaller_Lossless => Dialog := Export_Path;

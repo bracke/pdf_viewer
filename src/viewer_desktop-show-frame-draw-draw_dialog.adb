@@ -106,8 +106,9 @@ procedure Draw_Dialog is
    function Marks_Lost return Natural is
       T : View renames Tabs (Current);
       Count : constant Natural := Inspect (App, T.Id).Pages;
-      Kept : constant Pdflib.Page_Copies.Choice_Vectors.Vector := Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out);
-      function Left_Out (Page : Positive) return Boolean is (for all C of Kept => C.Page /= Page);
+      Kept : constant Pdflib.Page_Copies.Choice_Vectors.Vector := Viewer_Page_Copies.Kept (T.Order, Count, T.Left_Out,
+                                                                                                  T.Blanks);
+      function Left_Out (Page : Positive) return Boolean is (for all C of Kept => C.Blank or else C.Page /= Page);
       Lost : Natural := 0;
    begin
       if not Has_State then

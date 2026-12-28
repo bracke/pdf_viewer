@@ -42,6 +42,7 @@ procedure Synchronize is
             if V.Id /= 0 and then V.Slot = Item.Slot then
                V.Order.Clear;
                V.Left_Out.Clear;
+               V.Blanks.Clear;
                V.Crops.Clear;
                V.Outline_Edit.Clear;
                V.Outline_Edited := False;

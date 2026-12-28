@@ -20,6 +20,21 @@ procedure Page_Edit (Op : Command) is
       end loop;
    end Turn_Page;
 
+   --  One more blank page after the current page in new PDFs, or none.
+   procedure Blank_Edit is
+      Count : constant Natural := (if T.Blanks.Contains (T.Page) then T.Blanks.Element (T.Page) else 0);
+   begin
+      if Op = Remove_Blank_Pages then
+         T.Blanks.Exclude (T.Page);
+         Message := To_Unbounded_String (Text ("blanks_removed"));
+      elsif Count >= Viewer_Page_Copies.Max_Blanks then
+         Message := To_Unbounded_String (Text ("limit"));
+      else
+         T.Blanks.Include (T.Page, Count + 1);
+         Message := To_Unbounded_String (Text ("blank_inserted") & Natural'Image (Count + 1));
+      end if;
+   end Blank_Edit;
+
    --  Adding, renaming, removing and pointing outline entries.
    procedure Outline_Edit is separate;
 begin
@@ -50,6 +65,8 @@ begin
       when Save_Pages_In_Place =>
          --  Asked for every time: the pages left out are gone from the file.
          Dialog := Confirm_Action;
+      when Insert_Blank_Page .. Remove_Blank_Pages =>
+         Blank_Edit;
       when Leave_Out_Page =>
          if T.Left_Out.Contains (T.Page) then
             T.Left_Out.Delete (T.Page);

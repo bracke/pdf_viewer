@@ -244,6 +244,7 @@ procedure State_Checks is
    procedure Check_Repaired_Copies is separate;
    procedure Check_Pages_In_Place is separate;
    procedure Check_Page_Moves is separate;
+   procedure Check_Blanks_And_Split is separate;
    procedure Check_Key_Files is separate;
 
    --  The copy carries the marks as annotations; the source stays as it was.
@@ -752,6 +753,7 @@ begin
    Check_Repaired_Copies;
    Check_Pages_In_Place;
    Check_Page_Moves;
+   Check_Blanks_And_Split;
    Check_Key_Files;
    Check_Attachment_Files;
    Check_Trusted;

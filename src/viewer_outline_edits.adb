@@ -114,7 +114,7 @@ package body Viewer_Outline_Edits is
       function Position (Page : Natural) return Natural is
       begin
          for I in 1 .. Pages.Last_Index loop
-            if Page > 0 and then Pages (I).Source = 1 and then Pages (I).Page = Page then
+            if Page > 0 and then not Pages (I).Blank and then Pages (I).Source = 1 and then Pages (I).Page = Page then
                return I;
             end if;
          end loop;

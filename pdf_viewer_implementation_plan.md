@@ -88,6 +88,9 @@ from a typed page list or by appending a second file (pdflib SPECIFICATION D47).
 User decision 2026-12-26: such new PDFs can turn pages and insert chosen pages of the second file anywhere, keep
 page labels, the outline entries of kept pages and named destinations (pdflib SPECIFICATION D48), and the page
 list can be proposed by dragging thumbnails.
+User decision 2026-12-28: such new PDFs can hold blank pages, "b" in the page list or put after a page from the
+commands, each the size of the page before it (pdflib SPECIFICATION D59), and a document's pages can be split
+into several new PDFs, one per part of a page list whose parts "/" separates, numbered after the name chosen.
 User decision 2026-12-26: pages can be cropped and the outline edited for such new PDFs (pdflib SPECIFICATION D49);
 the crops and edits stay in the tab and the open document is not changed.
 User decision 2026-12-26: "Save marks into this PDF" is the one command that writes a source. It writes the

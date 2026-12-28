@@ -60,6 +60,11 @@ package body Viewer_Page_Copies is
       Low, High : Natural := 0;
    begin
       Item := (others => <>);
+      if Part = "b" or else Part = "B" then
+         Item.Blank := True;
+         Valid := True;
+         return;
+      end if;
       if Source > 0 and then Colon < Last and then Turns (Turn) <= 3 then
          Range_Of (Part ((if Colon = 0 then Part'First else Colon + 1) .. Last), Low, High);
       end if;
@@ -67,7 +72,7 @@ package body Viewer_Page_Copies is
       if Valid then
          Item := (Source => Copies.Source_Number (Source), Low => Low,
                   High => (if High = 0 and then Source = 1 then Count else High),
-                  Turn => Copies.Quarter_Turns (Turns (Turn)));
+                  Turn => Copies.Quarter_Turns (Turns (Turn)), Blank => False);
       end if;
    end Entry_Of;
 
@@ -131,16 +136,23 @@ package body Viewer_Page_Copies is
          declare
             High : constant Natural := (if Item.High = 0 then Counts (Item.Source) else Item.High);
          begin
-            if High = 0 then
-               Pages.Clear;
-               return False;
-            end if;
-            for P in Natural'Min (Item.Low, High) .. Natural'Max (Item.Low, High) loop
-               if not Add (Item, (if Item.Low <= High then P else Item.Low + High - P)) then
+            if Item.Blank then
+               if Natural (Pages.Length) >= Copies.Max_Pages then
                   Pages.Clear;
                   return False;
                end if;
-            end loop;
+               Pages.Append (Copies.Page_Choice'(Blank => True, others => <>));
+            elsif High = 0 then
+               Pages.Clear;
+               return False;
+            else
+               for P in Natural'Min (Item.Low, High) .. Natural'Max (Item.Low, High) loop
+                  if not Add (Item, (if Item.Low <= High then P else Item.Low + High - P)) then
+                     Pages.Clear;
+                     return False;
+                  end if;
+               end loop;
+            end if;
          end;
       end loop;
       return not Pages.Is_Empty;
@@ -166,8 +178,8 @@ package body Viewer_Page_Copies is
 
       --  Whether Pages (J) follows Pages (J - 1) one page up (Step 1) or down (Step -1).
       function Follows (J : Positive; Step : Integer) return Boolean is
-        (Pages (J).Source = Pages (J - 1).Source and then Pages (J).Turn = Pages (J - 1).Turn
-         and then Pages (J).Page = Pages (J - 1).Page + Step);
+        (not Pages (J).Blank and then not Pages (J - 1).Blank and then Pages (J).Source = Pages (J - 1).Source
+         and then Pages (J).Turn = Pages (J - 1).Turn and then Pages (J).Page = Pages (J - 1).Page + Step);
    begin
       while I <= Pages.Last_Index loop
          declare
@@ -179,9 +191,10 @@ package body Viewer_Page_Copies is
             while Step /= 0 and then J < Pages.Last_Index and then Follows (J + 1, Step) loop
                J := J + 1;
             end loop;
-            Append (Result, (if I > 1 then ", " else "") & (if Pages (I).Source = 2 then "2:" else "")
+            Append (Result, (if I > 1 then ", " else "")
+                    & (if Pages (I).Blank then "b" else (if Pages (I).Source = 2 then "2:" else "")
                     & Digits_Of (Pages (I).Page) & (if J > I then "-" & Digits_Of (Pages (J).Page) else "")
-                    & (if Pages (I).Turn > 0 then "@" & Digits_Of (90 * Natural (Pages (I).Turn)) else ""));
+                    & (if Pages (I).Turn > 0 then "@" & Digits_Of (90 * Natural (Pages (I).Turn)) else "")));
             I := J + 1;
          end;
       end loop;
@@ -190,23 +203,39 @@ package body Viewer_Page_Copies is
 
    function Before (A, B : Copies.Page_Choice) return Boolean is (A.Page < B.Page);
 
-   function Kept (Order : Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set)
-                  return Copies.Choice_Vectors.Vector
+   function Kept
+     (Order : Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set;
+      Blanks : Blank_Counts.Map := Blank_Counts.Empty_Map) return Copies.Choice_Vectors.Vector
    is
       Result : Copies.Choice_Vectors.Vector;
+      --  Page C unless it is left out, then the blank pages after it.
+      procedure Add (C : Copies.Page_Choice) is
+      begin
+         if not Left_Out.Contains (C.Page) then
+            Result.Append (C);
+         end if;
+         if Blanks.Contains (C.Page) then
+            Result.Append (Copies.Page_Choice'(Blank => True, others => <>), Ada.Containers.Count_Type
+              (Blanks.Element (C.Page)));
+         end if;
+      end Add;
    begin
+      if Blanks.Contains (0) then
+         Result.Append (Copies.Page_Choice'(Blank => True, others => <>),
+                        Ada.Containers.Count_Type (Blanks.Element (0)));
+      end if;
       if Natural (Order.Length) = Count then
          for C of Order loop
-            if not Left_Out.Contains (C.Page) then
-               Result.Append (C);
-            end if;
+            Add (C);
          end loop;
       else
          for P in 1 .. Count loop
-            if not Left_Out.Contains (P) then
-               Result.Append (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, others => <>));
-            end if;
+            Add (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, others => <>));
          end loop;
+      end if;
+      --  Only blank pages make no new PDF.
+      if (for all C of Result => C.Blank) then
+         Result.Clear;
       end if;
       return Result;
    end Kept;
@@ -235,7 +264,8 @@ package body Viewer_Page_Copies is
    begin
       for R of Crops loop
          for P in R.First .. R.Last loop
-            Result.Append (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, Cropped => True, Crop => R.Box));
+            Result.Append (Copies.Page_Choice'(Source => 1, Page => P, Turn => 0, Cropped => True, Crop => R.Box,
+                                               others => <>));
          end loop;
       end loop;
       return Result;
@@ -263,13 +293,43 @@ package body Viewer_Page_Copies is
    begin
       for C of Pages loop
          for K of Crops loop
-            if C.Source = Source and then K.Page = C.Page then
+            if not C.Blank and then C.Source = Source and then K.Page = C.Page then
                C.Cropped := True;
                C.Crop := K.Crop;
             end if;
          end loop;
       end loop;
    end Apply_Crops;
+
+   --  Gives each blank page of Pages the size of the page before it, or after it when it comes first, as First or
+   --  Second shows it; Letter when there is none.
+   procedure Size_Blanks (Pages : in out Copies.Choice_Vectors.Vector; First, Second : Pdflib.Documents.Document) is
+      Neighbour : Natural := 0;
+      function Size_Of (C : Copies.Page_Choice) return Pdflib.Geometry.Point is
+         Page : Pdflib.Pages.Page_Descriptor;
+         Result : Pdflib.Status;
+         function Side (Length : Long_Float) return Pdflib.Geometry.Coordinate is
+           (Pdflib.Geometry.Coordinate (Long_Float'Max (Copies.Min_Blank, Long_Float'Min (Copies.Max_Blank, Length))));
+      begin
+         Pdflib.Pages.Get ((if C.Source = 1 then First else Second), C.Page, Page, Result);
+         return (if Result = Pdflib.Success then (Side (Page.Width), Side (Page.Height)) else (612.0, 792.0));
+      end Size_Of;
+   begin
+      for I in 1 .. Pages.Last_Index loop
+         if not Pages (I).Blank then
+            Neighbour := I;
+         elsif Neighbour > 0 then
+            Pages (I).Size := Size_Of (Pages (Neighbour));
+         else
+            for J in I + 1 .. Pages.Last_Index loop
+               if not Pages (J).Blank then
+                  Pages (I).Size := Size_Of (Pages (J));
+                  exit;
+               end if;
+            end loop;
+         end if;
+      end loop;
+   end Size_Blanks;
 
    --  Writes the pages of Source, and of Other when given, to Path, created with Mode.
    function Write_Copy
@@ -347,6 +407,9 @@ package body Viewer_Page_Copies is
       end if;
       Apply_Crops (Chosen, Crops, 1);
       Apply_Crops (Chosen, Other_Crops, 2);
+      if Check = Local.Ready then
+         Size_Blanks (Chosen, Doc, (if Other = "" then Doc else Appended));
+      end if;
       if Check /= Local.Ready then
          return Check;
       elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access, Mode => Mode) then
@@ -479,5 +542,64 @@ package body Viewer_Page_Copies is
       end if;
       return Check;
    end Save_In_Place;
+
+   function Parse_Parts (Text : String; Count : Positive; Parts : out Part_Vectors.Vector) return Boolean is
+      From : Positive := Text'First;
+      Pages : Copies.Choice_Vectors.Vector;
+   begin
+      Parts.Clear;
+      loop
+         declare
+            Stop : constant Natural := Ada.Strings.Fixed.Index (Text (From .. Text'Last), "/");
+            To : constant Natural := (if Stop = 0 then Text'Last else Stop - 1);
+         begin
+            if Natural (Parts.Length) >= Max_Parts or else not Parse (Text (From .. To), Count, Pages) then
+               Parts.Clear;
+               return False;
+            end if;
+            Parts.Append (Pages);
+            exit when Stop = 0;
+            From := Stop + 1;
+         end;
+      end loop;
+      return True;
+   end Parse_Parts;
+
+   function Halves (Count : Positive) return String is
+      function Digits_Of (N : Natural) return String is (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left));
+      Half : constant Natural := (Count + 1) / 2;
+   begin
+      return (if Count = 1 then "1" elsif Count = 2 then "1 / 2"
+              else "1-" & Digits_Of (Half) & " / " & Digits_Of (Half + 1) & "-" & Digits_Of (Count));
+   end Halves;
+
+   function Part_Path (Path : String; Index : Positive) return String is
+      Dot : constant Natural := Ada.Strings.Fixed.Index (Path, ".", Ada.Strings.Backward);
+      Number : constant String := Ada.Strings.Fixed.Trim (Index'Image, Ada.Strings.Left);
+   begin
+      return (if Dot = 0 then Path & "-" & Number else Path (Path'First .. Dot - 1) & "-" & Number
+              & Path (Dot .. Path'Last));
+   end Part_Path;
+
+   function Split
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Parts : Part_Vectors.Vector; Replace : Boolean; Crops : Copies.Choice_Vectors.Vector)
+      return Viewer_State.Outcome
+   is
+      Check : Local.Outcome := (if Value.Encrypted or else Parts.Is_Empty then Local.Refused else Local.Ready);
+   begin
+      --  Every path first, so that a taken name stops the split before anything is written.
+      for I in 1 .. Parts.Last_Index loop
+         exit when Check /= Local.Ready;
+         Check := Target (Store, Source, "", Part_Path (Path, I), Replace);
+      end loop;
+      for I in 1 .. Parts.Last_Index loop
+         exit when Check /= Local.Ready;
+         Check := Write_Copy (Value, Source, "", Part_Path (Path, I), Parts (I), Replace, "", Crops,
+                              Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False,
+                              Copies.Choice_Vectors.Empty_Vector, 8#600#);
+      end loop;
+      return Check;
+   end Split;
 
 end Viewer_Page_Copies;

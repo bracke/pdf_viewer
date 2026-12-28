@@ -84,13 +84,16 @@ procedure Draw_Sidebar is
      (if Arranged (Tab, Info.Pages) and then Place <= Tab.Order.Last_Index
       then 90 * Natural (Tab.Order (Place).Turn) else 0);
 
-   --  Page I's number under its thumbnail at position Place, and whether new PDFs leave it out or turn it.
+   --  Page I's number under its thumbnail at position Place, and whether new PDFs leave it out, turn it or put
+   --  blank pages after it.
    procedure Page_Label (I, Place : Positive) is
    begin
-      if Tab.Left_Out.Contains (I) or else Turn_Of (Place) /= 0 then
+      if Tab.Left_Out.Contains (I) or else Turn_Of (Place) /= 0 or else Tab.Blanks.Contains (I) then
          Label (8, Y + Thumb_Edge, Side - 12,
                 I'Image & (if Tab.Left_Out.Contains (I) then " " & Text ("left_out") else "")
-                & (if Turn_Of (Place) /= 0 then " " & Text ("turned") & Turn_Of (Place)'Image else ""));
+                & (if Turn_Of (Place) /= 0 then " " & Text ("turned") & Turn_Of (Place)'Image else "")
+                & (if Tab.Blanks.Contains (I) then " +" & Ada.Strings.Fixed.Trim (Tab.Blanks.Element (I)'Image,
+                   Ada.Strings.Left) & " " & Text ("blank") else ""));
       else
          Label (Side / 2 - 12, Y + Thumb_Edge, Side / 2, I'Image);
       end if;

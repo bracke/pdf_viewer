@@ -293,6 +293,8 @@ procedure Handle_Dialog (E : Event) is
          begin
             if Intent = Arrange_Pages then
                return Count = 0 or else not Viewer_Page_Copies.Parse (Input_Value, Count, Pending_Pages);
+            elsif Intent = Split_PDF then
+               return Count = 0 or else not Viewer_Page_Copies.Parse_Parts (Input_Value, Count, Pending_Parts);
             end if;
             return Merge_List and then (Count = 0 or else not Viewer_Page_Copies.Read (Input_Value, Count, True,
                                                                                      Entries));
@@ -326,7 +328,8 @@ procedure Handle_Dialog (E : Event) is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
                                     when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
-                                    when Arrange_Pages | Merge_PDF => Write_Pages, when Save_Redacted => Write_Redacted,
+                                    when Arrange_Pages | Merge_PDF | Split_PDF => Write_Pages,
+                                    when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
                                     when Sign_Copy => Write_Signed,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
@@ -338,6 +341,8 @@ procedure Handle_Dialog (E : Event) is
                            Data => V, Permitted => Allowed (App, T.Id, Export_Text),
                            Choices => (if Intent = Arrange_Pages then Pending_Pages
                                        else Pdflib.Page_Copies.Choice_Vectors.Empty_Vector),
+                           Parts => (if Intent = Split_PDF then Pending_Parts
+                                     else Viewer_Page_Copies.Part_Vectors.Empty_Vector),
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
                            Other_Crops => Crops_Of (To_String (Pending_Other)),
                            Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, Areas => T.Redactions,

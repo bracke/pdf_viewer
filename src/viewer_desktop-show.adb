@@ -84,6 +84,8 @@ is
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
       --  The chosen pages of a new PDF of pages, and the other document of a merge with its page list.
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
+      --  The parts of a split, each written to its own new PDF in place of Choices.
+      Parts : Viewer_Page_Copies.Part_Vectors.Vector;
       Other, List : Unbounded_String;
       --  The tab's crop boxes and edited outline for a new PDF of pages.
       Crops, Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
@@ -214,6 +216,7 @@ is
    --  The pages, or the other document of a merge and its page list, that the path dialog of a new PDF of pages
    --  goes on to save; Pending_Other is set while the page list of a merge is asked for.
    Pending_Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
+   Pending_Parts : Viewer_Page_Copies.Part_Vectors.Vector;
    Pending_Other, Pending_List : Unbounded_String;
    Pen : Viewer_Drawings.Draft;
    --  The catalog key that names the text field of a note or path dialog.
@@ -224,8 +227,8 @@ is
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
       elsif Dialog = Pick_Input then
-        (if Intent = Arrange_Pages then "pages_hint" elsif Intent = Compare_Documents then "compare_hint"
-         elsif Length (Pending_Other) > 0 then "merge_pages_hint"
+        (if Intent = Arrange_Pages then "pages_hint" elsif Intent = Split_PDF then "split_hint"
+         elsif Intent = Compare_Documents then "compare_hint" elsif Length (Pending_Other) > 0 then "merge_pages_hint"
          else "merge_hint")
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
@@ -504,7 +507,6 @@ is
          end select;
       end loop;
    end Browser;
-
    procedure Select_Tab (I : Positive) is
    begin
       Clear (Entry_Text);

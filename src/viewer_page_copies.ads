@@ -1,3 +1,4 @@
+with Ada.Containers.Ordered_Maps;
 with Ada.Containers.Ordered_Sets;
 with Ada.Containers.Vectors;
 with Pdflib.Page_Copies;
@@ -15,11 +16,13 @@ package Viewer_Page_Copies is
    --  @field Low The first page.
    --  @field High The last page, below Low for a range read backwards, or 0 for "to the last page".
    --  @field Turn Clockwise quarter turns.
+   --  @field Blank Whether the entry is one blank page instead, the other fields unused.
    type Page_Entry is record
       Source : Pdflib.Page_Copies.Source_Number := 1;
       Low : Positive := 1;
       High : Natural := 1;
       Turn : Pdflib.Page_Copies.Quarter_Turns := 0;
+      Blank : Boolean := False;
    end record;
 
    --  The entries of a page list in order.
@@ -27,8 +30,8 @@ package Viewer_Page_Copies is
 
    --  Reads a page list such as "3, 1-2@90, 2:1-, 9-7": pages and ranges in either direction, a range open at
    --  the end running to the last page, "2:" before an entry for the other document of a merge and "@90",
-   --  "@180", "@270" or "@-90" after one to turn its pages clockwise; separated by commas or semicolons, spaces
-   --  ignored.
+   --  "@180", "@270" or "@-90" after one to turn its pages clockwise, and "b" for a blank page the size of the
+   --  page before it (pdflib SPECIFICATION D59); separated by commas or semicolons, spaces ignored.
    --  @param Text The list as typed.
    --  @param Count The open document's page count.
    --  @param Merging Whether entries of the other document are allowed.
@@ -42,7 +45,7 @@ package Viewer_Page_Copies is
    --  @param Count The open document's page count.
    --  @param Other_Count The other document's page count, or 0.
    --  @param Pages Receives the pages in order.
-   --  @return Whether every page is in its document, none repeats, and there are 1 to
+   --  @return Whether every page is in its document, none but blank pages repeats, and there are 1 to
    --  Pdflib.Page_Copies.Max_Pages of them.
    function Expand
      (Entries : Entry_Vectors.Vector; Count, Other_Count : Natural;
@@ -70,14 +73,48 @@ package Viewer_Page_Copies is
    --  Physical page numbers, such as the pages left out of new PDFs.
    package Page_Sets is new Ada.Containers.Ordered_Sets (Positive);
 
+   --  How many blank pages new PDFs put after a page of the open document, by that page, wherever it goes; 0 for
+   --  before the first page.
+   package Blank_Counts is new Ada.Containers.Ordered_Maps (Natural, Positive);
+
+   --  The most blank pages after one page.
+   Max_Blanks : constant := 100;
+
+   --  The parts of a split, each a new PDF's pages.
+   package Part_Vectors is new Ada.Containers.Vectors
+     (Positive, Pdflib.Page_Copies.Choice_Vectors.Vector, Pdflib.Page_Copies.Choice_Vectors."=");
+
+   --  The most parts one split may have.
+   Max_Parts : constant := 1_000;
+
+   --  Reads the page lists of a split, separated by "/", each read with Parse.
+   --  @param Text The lists as typed, such as "1-3 / 4-, b".
+   --  @param Count The document's page count.
+   --  @param Parts Receives each part's pages.
+   --  @return Whether there are 1 to Max_Parts lists and each reads.
+   function Parse_Parts (Text : String; Count : Positive; Parts : out Part_Vectors.Vector) return Boolean;
+
+   --  The split a document of Count pages proposes: two halves, or every page in one part for one page.
+   --  @param Count The page count.
+   --  @return The page lists, such as "1-5 / 6-10".
+   function Halves (Count : Positive) return String;
+
+   --  The path of part Index of a split into Path: "-Index" before its ".pdf".
+   --  @param Path The path chosen, ending in .pdf.
+   --  @param Index The part.
+   --  @return The part's path, such as "book-2.pdf".
+   function Part_Path (Path : String; Index : Positive) return String;
+
    --  The pages a new PDF proposes: Order when it holds all Count pages, otherwise every page in turn, less
    --  the pages of Left_Out.
    --  @param Order The pages in a dragged order, or empty.
    --  @param Count The document's page count.
    --  @param Left_Out The pages to leave out.
-   --  @return The pages kept, in their order.
-   function Kept (Order : Pdflib.Page_Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set)
-                  return Pdflib.Page_Copies.Choice_Vectors.Vector;
+   --  @param Blanks Blank pages to put after pages, which stay where their page would be when it is left out.
+   --  @return The pages kept, in their order, with the blank pages.
+   function Kept
+     (Order : Pdflib.Page_Copies.Choice_Vectors.Vector; Count : Natural; Left_Out : Page_Sets.Set;
+      Blanks : Blank_Counts.Map := Blank_Counts.Empty_Map) return Pdflib.Page_Copies.Choice_Vectors.Vector;
 
    --  Crop boxes, one per page, as runs of following pages that share a box, in page order.
    --  @param Crops Cropped choices of the open document's pages, in any order, at most one a page.
@@ -130,5 +167,21 @@ package Viewer_Page_Copies is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source : String;
       Pages, Crops : Pdflib.Page_Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Edited : Boolean) return Viewer_State.Outcome;
+
+   --  Writes each part of a split to its own new PDF, Part_Path (Path, I) for part I, in order; a part is
+   --  written only once every part's path has passed the checks, and the parts before a failed one stay.
+   --  @param Store Private directory the paths may not be in.
+   --  @param Value The source's state, for its fingerprint.
+   --  @param Source The open document's path.
+   --  @param Path The path chosen, ending in .pdf.
+   --  @param Parts The parts' pages.
+   --  @param Replace Whether existing files at the parts' paths may be replaced.
+   --  @param Crops The crop boxes of pages, by page; each applies where its page is chosen.
+   --  @return Ready when every part was written; Exists when a part's path is taken and Replace is False;
+   --  Refused or Failed otherwise.
+   function Split
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Parts : Part_Vectors.Vector; Replace : Boolean; Crops : Pdflib.Page_Copies.Choice_Vectors.Vector)
+      return Viewer_State.Outcome;
 
 end Viewer_Page_Copies;

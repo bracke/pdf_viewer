@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* Blank pages: "Insert a blank page after this page" puts a blank page the size of the page before it into new
+  PDFs and page changes saved into the PDF, and "b" in a page list does the same where it stands (pdflib D59);
+  thumbnails show how many follow a page, and "Remove blank pages after this page" takes them away.
+* Split into several PDFs: a page list whose parts "/" separates, proposed as two halves, is written as one new
+  PDF per part, numbered after the name chosen, such as book-1.pdf and book-2.pdf; nothing is written while one
+  of them exists until replacing is agreed.
 * Save page changes into this PDF, from the commands or a new Save button in the toolbar: the open file is
   rewritten with its pages in the order the thumbnails were dragged into, turned and cropped, with the edited
   outline and without the pages left out. It asks every time, warns on signed documents, keeps the file's

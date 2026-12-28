@@ -12,7 +12,7 @@ function Crop_Click return Boolean is
          end if;
       end loop;
       Tab.Crops.Append (Pdflib.Page_Copies.Page_Choice'(Source => 1, Page => Number, Turn => 0, Cropped => True,
-                                                         Crop => Box));
+                                                         Crop => Box, others => <>));
    end Set;
    --  The crop box with corners A and B in default user space, for this page or, with Shift, every page.
    procedure Finish (A, B : Geometry.Point) is

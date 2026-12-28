@@ -7,6 +7,13 @@ function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.
      (if Item.Kind = Write_In_Place then Viewer_Copies.Save_In_Place (Item.Data, Source, Item.Permitted, Item.Fills)
       else Viewer_Page_Copies.Save_In_Place
         (Store, Item.Data, Source, Item.Choices, Item.Crops, Item.Outline, Item.Outline_Edited));
+   --  A new PDF of pages, or one per part of a split.
+   function Pages_Written return Local.Outcome is
+     (if not Item.Parts.Is_Empty
+      then Viewer_Page_Copies.Split (Store, Item.Data, Source, Target, Item.Parts, Item.Replace, Item.Crops)
+      else Viewer_Page_Copies.Save
+        (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Choices, Item.Replace,
+         To_String (Item.List), Item.Crops, Item.Outline, Item.Outline_Edited, Item.Other_Crops));
 begin
    case Item.Kind is
       when Write_JSON | Write_MD =>
@@ -28,9 +35,7 @@ begin
             end if;
          end return;
       when Write_Pages =>
-         return Viewer_Page_Copies.Save
-           (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Choices, Item.Replace,
-            To_String (Item.List), Item.Crops, Item.Outline, Item.Outline_Edited, Item.Other_Crops);
+         return Pages_Written;
       when Write_Smaller =>
          return Viewer_Compactions.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),

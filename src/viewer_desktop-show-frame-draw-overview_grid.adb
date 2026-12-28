@@ -41,7 +41,9 @@ begin
                end if;
                Thumb_Cell (Place, I, X + 12, Y, Grid_Edge, 0, Width, Grid_Edge);
                Label (X + 12, Y + Grid_Edge + 2, Grid_Edge,
-                      Text ("page") & I'Image & (if Tab.Left_Out.Contains (I) then "  " & Text ("left_out") else ""));
+                      Text ("page") & I'Image & (if Tab.Left_Out.Contains (I) then "  " & Text ("left_out") else "")
+                      & (if Tab.Blanks.Contains (I) then "  +" & Ada.Strings.Fixed.Trim
+                           (Tab.Blanks.Element (I)'Image, Ada.Strings.Left) & " " & Text ("blank") else ""));
             end;
          end;
       end loop;

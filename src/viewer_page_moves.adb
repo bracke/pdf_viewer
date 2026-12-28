@@ -47,7 +47,7 @@ package body Viewer_Page_Moves is
       end Carry;
    begin
       for I in 1 .. Natural (Pages.Length) loop
-         if Pages (I).Page in Place'Range then
+         if not Pages (I).Blank and then Pages (I).Page in Place'Range then
             Place (Pages (I).Page) := I;
          end if;
       end loop;

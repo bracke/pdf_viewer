@@ -2,7 +2,7 @@ separate (Viewer_Desktop.Show.Save_Into_Source)
 procedure Save_Pages is
    D : Local.Snapshot renames States (T.Slot).Data;
    Kept : constant Pdflib.Page_Copies.Choice_Vectors.Vector :=
-     Viewer_Page_Copies.Kept (T.Order, Inspect (App, T.Id).Pages, T.Left_Out);
+     Viewer_Page_Copies.Kept (T.Order, Inspect (App, T.Id).Pages, T.Left_Out, T.Blanks);
 begin
    Dialog := Reading_Page;
    if Kept.Is_Empty then

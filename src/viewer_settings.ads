@@ -122,6 +122,9 @@ package Viewer_Settings is
    --  @enum Point_Outline_Entry Point the chosen outline entry at the current page, for new PDFs.
    --  @enum Turn_Page_In_Copies Turn the current page a quarter clockwise in new PDFs.
    --  @enum Leave_Out_Page Leave the current page out of new PDFs, or keep it again.
+   --  @enum Insert_Blank_Page Put a blank page after the current page in new PDFs.
+   --  @enum Remove_Blank_Pages Take away the blank pages after the current page.
+   --  @enum Split_PDF Save the document's pages as several new PDFs.
    --  @enum Toggle_System_Trust Toggle trusting this computer's certificate authorities for signatures.
    --  @enum Check_Online Fetch revocation data for the document's trusted signers.
    --  @enum Toggle_Auto_Revocation Toggle fetching revocation data whenever a signed document is checked.
@@ -161,7 +164,8 @@ package Viewer_Settings is
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
-                   Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview);
+                   Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
+                   Remove_Blank_Pages, Split_PDF);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

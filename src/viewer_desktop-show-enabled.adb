@@ -44,7 +44,7 @@ function Enabled (Op : Command) return Boolean is
          when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
          when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
-         when Arrange_Pages | Merge_PDF => Export_Enabled (Save_Copy),
+         when Arrange_Pages | Merge_PDF | Split_PDF => Export_Enabled (Save_Copy),
          when Save_Redacted => Export_Enabled (Save_Copy) and then not Tabs (Current).Redactions.Is_Empty,
          when Save_Smaller | Save_Smaller_Lossless | Sign_Copy => Export_Enabled (Save_Copy),
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
@@ -100,7 +100,7 @@ begin
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
-      when Export_JSON .. Forget_Trust | Save_In_Place | Save_Redacted .. Sign_Copy => Saving_Enabled (Op),
+      when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Sign_Copy => Saving_Enabled (Op),
       when Save_Pages_In_Place .. Remove_Redactions => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

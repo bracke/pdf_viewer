@@ -153,7 +153,8 @@ which other readers then draw again in the new colour.
 pages in the order wanted, such as "3, 1-2, 12-10", to reorder them, and
 leave pages out to delete them from the new file. "4-" runs to the last
 page, and "@90", "@180" or "@270" after an entry turns its pages clockwise,
-as in "1-2@90". Dragging a thumbnail in the sidebar onto another place moves
+as in "1-2@90", and "b" puts in a blank page the size of the page before
+it, as in "1, b, 2-". Dragging a thumbnail in the sidebar onto another place moves
 that page there, and the command then proposes the new order. "Append
 another PDF and save as a new PDF" asks for a second PDF, then proposes
 "1-12, 2:1-": "2:" marks the second PDF's pages, so "1-3, 2:1-2, 4-"
@@ -176,6 +177,19 @@ edited one; the open document is not changed.
 current page out of the page list that new PDFs propose, and marks its
 thumbnail "left out"; the same again keeps it. "Turn this page in new PDFs"
 turns it a quarter clockwise each time, and its thumbnail shows by how much.
+"Insert a blank page after this page" puts a blank page after the current
+page in new PDFs, one more each time, and its thumbnail shows how many;
+they follow the page when it is dragged, stay in its place when it is left
+out, and "Remove blank pages after this page" takes them away. Like the rest
+of the arrangement, they stay in the tab and go into the file with "Save
+page changes into this PDF".
+
+"Split into several PDFs" proposes the document in two halves, such as
+"1-6 / 7-12": "/" separates the new files, and each part is a page list as
+above. It then asks for one name, such as "book.pdf", and writes each part
+beside it as "book-1.pdf", "book-2.pdf" and so on. When one of those files
+already exists, nothing is written until you agree to replace them.
+
 "Point outline entry at this page" points the chosen outline entry at the
 current page. Pages merged in from another PDF keep its crops when it is open
 in a tab that has been shown, and crops carry over when marks are saved into
