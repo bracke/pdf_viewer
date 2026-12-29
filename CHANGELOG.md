@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Bottom bar, closer to Files': a layout switcher at its left, guikit's segmented control with a picture of each
+  page layout as Files' view switcher has its views; Files' zoom slider, with marks parting its track, before the
+  zoom at the bar's right end, which keeps its width while the zoom changes; dividers the bar's full height; and
+  tooltips over the switcher, the slider and the fields.
 * Tab bar, as in Files: the tabs run along the window's top, above the toolbar. The shown tab takes the
   toolbar's colour and opens onto it; the others have a shade between it and the bar's, a hovered one nearer
   its own, with a line ending each tab. The shown or a hovered tab has guikit's close button, the button after

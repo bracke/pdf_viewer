@@ -1,3 +1,4 @@
+with Guikit.Segmented;
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Publish is
    use type Viewer_Details.Kind;
@@ -26,6 +27,20 @@ procedure Publish is
       end if;
    end Add_Node;
    Offset : Natural := 0;
+   --  The bottom bar's layout switcher: a button per layout, the shown one pressed, as Files' view switcher.
+   procedure Add_Layouts is
+      Segments : constant Guikit.Segmented.Segment_Vectors.Vector := Layout_Segments (Text);
+      Cell_X, Cell_W : Natural;
+   begin
+      if Layout_Width = 0 then
+         return;
+      end if;
+      for M in Mode loop
+         Guikit.Segmented.Cell_Bounds (Segments, Layout_X, Layout_Width, 22, Mode'Pos (M) + 1, Cell_X, Cell_W);
+         Add_Node (Role_Button, Text (Layout_Key (M)), Cell_X, Height - 30, Cell_W, 30, (Pick_Layout, Mode'Pos (M)),
+                   Description => Caption (Switch_Mode), Active => Tab.Layout = M, Available => Enabled (Switch_Mode));
+      end loop;
+   end Add_Layouts;
    procedure Add_Toolbar is
    begin
       Add_Node (Role_Toolbar, Text ("toolbar"), 0, Toolbar_Top, Width, 40);
@@ -48,6 +63,7 @@ procedure Publish is
          Add_Node (Role_Button, Caption (Zoom_Percent) & Integer'Image (Integer (Tab.Factor * 100.0)) & "%",
                    Slider_X, Height - 30, Slider_Width, 30, (Invoke, Command'Pos (Zoom_Percent)));
       end if;
+      Add_Layouts;
       Add_Node (Role_Tab_List, Text ("tabs"), 0, 0, Width, Tab_Bar_Height);
       for I in First_Tab .. Tabs.all'Last loop
          if Tabs (I).Id /= 0 then

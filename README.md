@@ -11,9 +11,11 @@ turning and layout; find, details and sidebar; focus, full screen, repair mode a
 showing a box only while the pointer is over it, while it is pressed, or while what it switches is on. Resting
 the pointer on a button for half a second shows its name. The icons are in `share/toolbar`.
 
-The bottom bar looks like Files' too: the status text on the left, then fields for the page (a click goes to a
-page), the document's size in kilobytes and in pages, the zoom as a percentage (a click edits it), and a zoom
-slider from 10% to 800%, on which a press or a drag sets the zoom.
+The bottom bar looks like Files' too. On its left a switcher, like Files' view switcher, shows the four page
+layouts as pictures, the shown one chosen; a click chooses another. Then come the status text, fields for the
+page (a click goes to a page) and the document's size in kilobytes and in pages, Files' zoom slider from 10% to
+800%, on which a press or a drag sets the zoom, and at the right end the zoom as a percentage (a click edits
+it). Resting on the switcher, the slider or a field shows what it does.
 
 ## Build and check on Linux
 

@@ -25,6 +25,19 @@ procedure Bottom_Bar_Check is
       raise Program_Error with "no node " & Prefix & Stage'Image;
    end Named;
    function Shows (Name : String) return Boolean is (for some N of Tree => To_String (N.Name) = Name);
+   --  The bottom bar's layout switcher cell named Name.
+   function Layout_Cell (Name : String) return Guikit.Draw.Accessibility_Node is
+   begin
+      for N of Tree loop
+         if N.Role = Guikit.Draw.Role_Button and then To_String (N.Name) = Name and then N.Y > 300 then
+            return N;
+         end if;
+      end loop;
+      raise Program_Error with "no layout cell " & Name & Stage'Image;
+   end Layout_Cell;
+   Cell : Guikit.Draw.Accessibility_Node;
+   function At_Cell (Pointer : Viewer_Desktop.Pointer_Action) return Viewer_Desktop.Input is
+     (Pointer => Pointer, X => Cell.X + Cell.Width / 2, Y => Cell.Y + Cell.Height / 2, others => <>);
    function Kilobytes return String is
       Image : constant String := Long_Long_Integer'Image
         ((Long_Long_Integer (Ada.Directories.Size (Path)) + 1023) / 1024);
@@ -34,7 +47,8 @@ procedure Bottom_Bar_Check is
    function Press (Pointer : Viewer_Desktop.Pointer_Action; X : Integer) return Viewer_Desktop.Input is
      (Pointer => Pointer, X => X, Y => Slider.Y + Slider.Height / 2, others => <>);
    --  The bar shows the page, the size in kilobytes and pages and the zoom; a press at the slider's left end
-   --  sets the least zoom, a drag to its right end the most.
+   --  sets the least zoom, a drag to its right end the most. A press on the layout switcher's Continuous cell, at
+   --  the bar's left, chooses that layout in place of Single.
    procedure Inspect (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input) is
       pragma Unreferenced (Page, Quads, Ink);
    begin
@@ -51,21 +65,34 @@ procedure Bottom_Bar_Check is
                Slider := Named (Text ("zoom_percent") & " ", "%");
                Assert (Slider.Y > 300, "zoom slider in the bottom bar" & Slider.Y'Image);
                Stage := 1;
-               Send := Press (Viewer_Desktop.Down, Slider.X + 12);
+               Send := Press (Viewer_Desktop.Down, Slider.X + 13);
             end if;
          when 1 =>
             Assert (Named (Text ("zoom_percent") & " ", "%").Name = Text ("zoom_percent") & " 10%",
                     "least zoom: " & To_String (Named (Text ("zoom_percent") & " ", "%").Name));
             Stage := 2;
-            Send := Press (Viewer_Desktop.Move, Slider.X + Slider.Width - 12);
+            Send := Press (Viewer_Desktop.Move, Slider.X + Slider.Width - 13);
          when 2 =>
             Stage := 3;
-            Send := Press (Viewer_Desktop.Up, Slider.X + Slider.Width - 12);
+            Send := Press (Viewer_Desktop.Up, Slider.X + Slider.Width - 13);
          when 3 =>
             Assert (Named (Text ("zoom_percent") & " ", "%").Name = Text ("zoom_percent") & " 800%",
                     "most zoom: " & To_String (Named (Text ("zoom_percent") & " ", "%").Name));
+            Assert (Layout_Cell (Text ("single")).Selected and then not Layout_Cell (Text ("continuous")).Selected,
+                    "Single chosen at first");
+            Assert (Layout_Cell (Text ("single")).X < Slider.X, "the layout switcher at the bar's left");
+            Cell := Layout_Cell (Text ("continuous"));
             Stage := 4;
-            Send.Stop := True;
+            Send := At_Cell (Viewer_Desktop.Down);
+         when 4 =>
+            Stage := 5;
+            Send := At_Cell (Viewer_Desktop.Up);
+         when 5 =>
+            if Layout_Cell (Text ("continuous")).Selected then
+               Assert (not Layout_Cell (Text ("single")).Selected, "one layout chosen");
+               Stage := 6;
+               Send.Stop := True;
+            end if;
          when others =>
             null;
       end case;
@@ -73,5 +100,5 @@ procedure Bottom_Bar_Check is
 begin
    Inputs.Append (Path);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Observe_Tree => Capture'Access)
-           and then Stage = 4, "bottom bar" & Stage'Image);
+           and then Stage = 6, "bottom bar" & Stage'Image);
 end Bottom_Bar_Check;

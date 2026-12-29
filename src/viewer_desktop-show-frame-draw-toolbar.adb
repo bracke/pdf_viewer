@@ -77,9 +77,7 @@ begin
    --  A mirrored frame turns its icons round too: the turns keep their direction by swapping first.
    Add_Button (Rotate_Left, (if RTL then "rotate-right" else "rotate-left"));
    Add_Button (Rotate_Right, (if RTL then "rotate-left" else "rotate-right"));
-   Add_Button (Switch_Mode, (case Tab.Layout is
-                 when Single => "single", when Spread => "spread", when Continuous => "continuous",
-                 when Continuous_Spread => "continuous-spread"));
+   Add_Button (Switch_Mode, Layout_Icon (Tab.Layout));
    Divider;
    Add_Button (Find_Text, "search");
    Add_Button (Show_Info, "info");

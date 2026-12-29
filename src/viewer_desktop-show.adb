@@ -151,7 +151,7 @@ is
    Anchors : Viewer_Signatures.Anchor_Lists.Vector;
    Tree : Accessibility_Node_Vectors.Vector;
    type Binding_Kind is
-     (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget, Pick_File, Pick_Media);
+     (Passive, Invoke, Switch_Tab, Open_Link, Pick, Read_Document, Fill_Widget, Pick_File, Pick_Media, Pick_Layout);
    type Binding is record
       Kind : Binding_Kind := Passive;
       Index : Natural := 0;
@@ -384,8 +384,8 @@ is
    --  The height of a thumbnail's row in the sidebar, and how many rows it shows.
    function Thumb_Row return Positive is (Thumb_Edge + 26);
    function Thumb_Rows return Positive is (Integer'Max (1, (Height - 150 - Thumb_Edge) / Thumb_Row + 1));
-   --  The bottom bar's zoom slider, where the last frame drew it, and whether a press on it is being dragged.
-   Slider_X, Slider_Width : Natural := 0;
+   --  The bottom bar's zoom slider and layout switcher, where the last frame drew them; a press on the slider drags.
+   Slider_X, Slider_Width, Layout_X, Layout_Width : Natural := 0;
    Resize_Side, Slider_Held : Boolean := False;
    Folder : Viewer_Chooser.Listing;
    --  Exports need state and the document's permission; a page image also an unprotected document.

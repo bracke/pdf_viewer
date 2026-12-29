@@ -39,6 +39,24 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
          Save_File (T.Files (A.Index).File, To_String (T.Files (A.Index).Field_Name));
       end if;
    end Pick_Pin;
+   --  A pinned file, a media clip or a cell of the bottom bar's layout switcher: save the file, press the clip, or
+   --  change the layout until it is that cell's.
+   procedure Pick_Other (A : Binding) is
+   begin
+      case A.Kind is
+         when Pick_File =>
+            Pick_Pin (A);
+         when Pick_Media =>
+            if Kind = A11y.Hosts.Activate_Request and then A.Index > 0 then
+               Press_Media (A.Index);
+            end if;
+         when others =>
+            for Step in Mode loop
+               exit when Kind /= A11y.Hosts.Activate_Request or else T.Layout = Mode'Val (A.Index);
+               Execute (Switch_Mode);
+            end loop;
+      end case;
+   end Pick_Other;
    procedure Apply (A : Binding) is
    begin
       case A.Kind is
@@ -53,12 +71,8 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
             end if;
          when Open_Link | Fill_Widget =>
             Page_Item (A);
-         when Pick_File =>
-            Pick_Pin (A);
-         when Pick_Media =>
-            if Kind = A11y.Hosts.Activate_Request and then A.Index > 0 then
-               Press_Media (A.Index);
-            end if;
+         when Pick_File | Pick_Media | Pick_Layout =>
+            Pick_Other (A);
          when Pick =>
             Pick_Item (A);
          when Read_Document =>

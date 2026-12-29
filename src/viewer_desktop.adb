@@ -1,5 +1,6 @@
 with Ada.Containers.Ordered_Maps;
 with Guikit.Mirroring;
+with Guikit.Segmented;
 with Guikit.Settings_Panel;
 with Glfw.Input.Keys.Codes;
 with Viewer_Settings_Form;
@@ -358,6 +359,32 @@ package body Viewer_Desktop is
       Op : Command;
    end record;
    type Buttons is array (1 .. 64) of Button;
+
+   --  The bottom bar's zoom slider as Files draws its own: its width and the room at each end of its track.
+   Slider_Span : constant := 132;
+   Slider_Pad : constant := 13;
+   --  The catalog key naming a page layout, and the toolbar's icon picturing it.
+   function Layout_Key (M : Mode) return String is
+     (case M is
+         when Single => "single", when Spread => "spread", when Continuous => "continuous",
+         when Continuous_Spread => "continuous_spread");
+   function Layout_Icon (M : Mode) return String is
+     (if M = Continuous_Spread then "continuous-spread" else Layout_Key (M));
+   --  The page layouts as the cells of the bottom bar's switcher, as Files has its views: each names its layout to a
+   --  screen reader and to its tooltip, and shows a picture of it, dimmed when the layout cannot be changed.
+   function Layout_Segments
+     (Text : not null access function (Key : String) return String; Enabled : Boolean := True)
+      return Guikit.Segmented.Segment_Vectors.Vector
+   is
+   begin
+      return Result : Guikit.Segmented.Segment_Vectors.Vector do
+         for M in Mode loop
+            Result.Append (Guikit.Segmented.Segment'
+              (Label => To_Unbounded_String (Text (Layout_Key (M))),
+               Tooltip => To_Unbounded_String (Text (Layout_Key (M))), Enabled => Enabled, Pictured => True));
+         end loop;
+      end return;
+   end Layout_Segments;
 
    --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
    function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is

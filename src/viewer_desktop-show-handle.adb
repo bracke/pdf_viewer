@@ -652,7 +652,8 @@ procedure Handle (E : Event) is
    --  The first click of a copy marks one corner, the second the other.
    --  @return True when the click was a corner.
    function Snap_Click return Boolean;
-   --  A press on the bottom bar's zoom slider sets the zoom there, and a drag from it follows the pointer.
+   --  A press on the bottom bar's layout switcher chooses that layout; one on its zoom slider sets the zoom there,
+   --  and a drag from it follows the pointer.
    function Slider_Click return Boolean;
 
    --  Whether a page tool took the click: copying a region, measuring, cropping or a SyncTeX lookup.
@@ -662,17 +663,9 @@ procedure Handle (E : Event) is
    --  The zoom where the pointer is along the bottom bar's slider, as the frame drew it.
    procedure Slide (Column : Integer) is
    begin
-      Set_Zoom (Viewer_Layout.Slider_Zoom (Column - (Slider_X + 12), Slider_Width - 24));
+      Set_Zoom (Viewer_Layout.Slider_Zoom (Column - (Slider_X + Slider_Pad), Slider_Width - 2 * Slider_Pad));
    end Slide;
-   function Slider_Click return Boolean is
-   begin
-      Slider_Held := Slider_Width > 24 and then not Focused and then Y >= Height - 30
-        and then X in Slider_X .. Slider_X + Slider_Width - 1;
-      if Slider_Held then
-         Slide (X);
-      end if;
-      return Slider_Held;
-   end Slider_Click;
+   function Slider_Click return Boolean is separate;
 
    function Snap_Click return Boolean is
    begin
