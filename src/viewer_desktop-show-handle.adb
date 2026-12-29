@@ -481,24 +481,41 @@ procedure Handle (E : Event) is
 
    function Click_Page return Boolean is (Click_Widget or else Click_Link or else Click_File or else Click_Media);
 
+   --  A press on the tab bar: on a tab, which it shows and holds for a drag, or closes on its close button; on
+   --  the New Tab button after them, which opens a document. Whether it was on the bar.
+   function Click_Tab_Bar return Boolean is
+      Pos : Natural := 0;
+   begin
+      if Focused or else Y not in 0 .. Tab_Bar_Height - 1 or else X < 0 then
+         return False;
+      end if;
+      for I in First_Tab .. Tabs.all'Last loop
+         exit when (Pos + 1) * Tab_Span > Width;
+         if Tabs (I).Id /= 0 then
+            if X / Tab_Span = Pos then
+               Select_Tab (I);
+               if X in Close_Of (Pos * Tab_Span).X .. Close_Of (Pos * Tab_Span).X + Close_Of (Pos * Tab_Span).Size - 1
+               then
+                  Execute (Close_Tab);
+               else
+                  Tab_Held := I;
+                  Win.Hold := True;
+               end if;
+               return True;
+            end if;
+            Pos := Pos + 1;
+         end if;
+      end loop;
+      if X in Pos * Tab_Span .. Pos * Tab_Span + Tab_Bar_Height - 1 then
+         Execute (Choose);
+      end if;
+      return True;
+   end Click_Tab_Bar;
+
    procedure Click_Controls is
    begin
-      if not Focused and then Y in 40 .. 71 then
-         declare
-            Pos : Natural := 0;
-         begin
-            for I in First_Tab .. Tabs.all'Last loop
-               if Tabs (I).Id /= 0 then
-                  if X >= 0 and then X / Tab_Span = Pos then
-                     Select_Tab (I);
-                     Tab_Held := I;
-                     Win.Hold := True;
-                     return;
-                  end if;
-                  Pos := Pos + 1;
-               end if;
-            end loop;
-         end;
+      if Click_Tab_Bar then
+         return;
       end if;
       for I in 1 .. Count loop
          declare

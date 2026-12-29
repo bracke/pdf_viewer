@@ -28,7 +28,7 @@ procedure Publish is
    Offset : Natural := 0;
    procedure Add_Toolbar is
    begin
-      Add_Node (Role_Toolbar, Text ("toolbar"), 0, 0, Width, 40);
+      Add_Node (Role_Toolbar, Text ("toolbar"), 0, Toolbar_Top, Width, 40);
       for I in 1 .. Count loop
          declare
             B : Button renames Controls (I);
@@ -48,14 +48,20 @@ procedure Publish is
          Add_Node (Role_Button, Caption (Zoom_Percent) & Integer'Image (Integer (Tab.Factor * 100.0)) & "%",
                    Slider_X, Height - 30, Slider_Width, 30, (Invoke, Command'Pos (Zoom_Percent)));
       end if;
-      Add_Node (Role_Tab_List, Text ("tabs"), 0, 40, Width, 32);
+      Add_Node (Role_Tab_List, Text ("tabs"), 0, 0, Width, Tab_Bar_Height);
       for I in First_Tab .. Tabs.all'Last loop
          if Tabs (I).Id /= 0 then
-            Add_Node (Role_Tab, To_String (Tabs (I).Name), Offset, 40, 152, 32,
+            Add_Node (Role_Tab, To_String (Tabs (I).Name), Offset, 0, Tab_Span, Tab_Bar_Height,
                       (Switch_Tab, I), Active => I = Current);
+            if I = Current then
+               Add_Node (Role_Button, Caption (Close_Tab), Close_Of (Offset).X, Close_Of (Offset).Y,
+                         Close_Of (Offset).Size, Close_Of (Offset).Size, (Invoke, Command'Pos (Close_Tab)));
+            end if;
             Offset := Offset + Tab_Span;
          end if;
       end loop;
+      Add_Node (Role_Button, Caption (Choose), Offset, 0, Tab_Bar_Height, Tab_Bar_Height,
+                (Invoke, Command'Pos (Choose)));
    end Add_Toolbar;
 
    --  Whether a media row of the tab is what plays.

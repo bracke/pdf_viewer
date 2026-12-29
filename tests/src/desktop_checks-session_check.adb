@@ -25,18 +25,18 @@ procedure Session_Check is
             end if;
          when 1 =>
             Stage := 2;
-            Send := Press (Viewer_Desktop.Down, 20, 55);
+            Send := Press (Viewer_Desktop.Down, 20, 16);
          when 2 =>
             Assert (Active.Version.Id = Mixed, "the shown tab moved to the front");
             Stage := 3;
-            Send := Press (Viewer_Desktop.Up, 20, 55);
+            Send := Press (Viewer_Desktop.Up, 20, 16);
          when 3 =>
             Stage := 4;
-            Send := Press (Viewer_Desktop.Down, 200, 55);
+            Send := Press (Viewer_Desktop.Down, 200, 16);
          when 4 =>
             Assert (Active.Version.Id /= Mixed, "the other tab is second");
             Stage := 5;
-            Send := Press (Viewer_Desktop.Up, 20, 55);
+            Send := Press (Viewer_Desktop.Up, 20, 16);
          when others =>
             null;
       end case;
@@ -54,7 +54,7 @@ procedure Session_Check is
             Order_Steps (Active, Send);
          when 5 =>
             Stage := 6;
-            Send := Press (Viewer_Desktop.Down, 200, 55);
+            Send := Press (Viewer_Desktop.Down, 200, 16);
          when 6 =>
             Assert (Active.Version.Id = Mixed, "the dragged tab took the first place");
             Stage := 7;

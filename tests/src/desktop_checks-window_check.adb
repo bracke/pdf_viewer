@@ -21,7 +21,7 @@ procedure Window_Check is
                Assert (Open = 1 and then Focused = 1, "one window at first" & Open'Image);
                Mixed := Active.Version.Id;
                Stage := 1;
-               Send := (Pointer => Viewer_Desktop.Down, X => 200, Y => 55, others => <>);
+               Send := (Pointer => Viewer_Desktop.Down, X => 200, Y => 16, others => <>);
             end if;
          when 1 =>
             --  Let go of the second tab well below the tab bar: it gets a window of its own.
@@ -66,7 +66,7 @@ procedure Window_Check is
          when 5 =>
             if Open = 2 then
                Stage := 6;
-               Send := (Pointer => Viewer_Desktop.Down, X => 20, Y => 55, Window => 1, others => <>);
+               Send := (Pointer => Viewer_Desktop.Down, X => 20, Y => 16, Window => 1, others => <>);
             end if;
          when 6 =>
             --  Let go over the second window: the tab joins it.

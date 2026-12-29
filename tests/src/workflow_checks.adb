@@ -217,7 +217,7 @@ begin
    Pointer (Wheel, 0, -14);
    Pointer (Wheel, 0, 14);
    Press (K.M);
-   Click (170, 53);
+   Click (170, 16);
    Press (K.F4);
    Press (K.Down);
    Press (K.Enter);
@@ -245,7 +245,7 @@ begin
    Pointer (Move, 231, 125);
    Pointer (Up, 231, 125);
    Press (K.B);
-   Click (45, 50);
+   Click (45, 16);
    Click (190, 248);
    Pointer (Down, 1, 200, True);
    Pointer (Up, 1, 200);
@@ -325,7 +325,7 @@ begin
    Press (K.Up);
    Press (K.Down);
    Press (K.Escape);
-   Click (15, 15);
+   Click (15, 52);
    Click (44, 104);
    Press (K.Escape);
    Press (K.Minus, True);

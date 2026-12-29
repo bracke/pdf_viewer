@@ -229,6 +229,20 @@ package body Viewer_Desktop is
       Enqueue (Object, (DX => Integer (Float (X) * 64.0), DY => Integer (Float (Y) * 64.0), others => <>));
    end Mouse_Scrolled;
 
+   --  The tab bar along the window's top, as in Files, and the toolbar under it; the page area starts below both.
+   Tab_Bar_Height : constant := 32;
+   Toolbar_Top : constant := Tab_Bar_Height;
+   --  Each tab's width, about seven text lines as in Files, and the room before its name and after it.
+   Tab_Span : constant Positive := 154;
+   Tab_Inset : constant := 11;
+   --  Where a tab's close button sits: a square a text line wide, near the tab's end.
+   type Close_Place is record
+      X, Y, Size : Natural := 0;
+   end record;
+   --  The close button of the tab whose left edge is at Tab_X.
+   function Close_Of (Tab_X : Natural) return Close_Place is
+     ((X => Tab_X + Tab_Span - 22 - 6, Y => (Tab_Bar_Height - 22) / 2, Size => 22));
+
    type Mode is (Single, Spread, Continuous, Continuous_Spread);
    type Fit_Mode is (Whole, Across, Free);
    type Command is

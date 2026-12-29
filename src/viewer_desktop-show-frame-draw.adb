@@ -557,18 +557,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       Lay_Out;
    end Canvas;
 
-   procedure Tab_Strip is
-   begin
-      Cursor := 0;
-      for T of Tabs (First_Tab .. Tabs.all'Last) loop
-         exit when Cursor >= Width;
-         if T.Id /= 0 then
-            Rect (Cursor, 40, 152, 32, (if T.Id = Tab.Id then Selected_Item_Color else Pane_Color));
-            Label (Cursor + 6, 45, 140, To_String (T.Name));
-            Cursor := Cursor + Tab_Span;
-         end if;
-      end loop;
-   end Tab_Strip;
+   procedure Tab_Strip is separate;
 
    procedure Sidebar_Pane is
    begin

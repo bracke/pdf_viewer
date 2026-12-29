@@ -559,6 +559,7 @@ procedure Desktop_Checks is
    --  The sidebar's thumbnails scroll with the wheel and take the arrows after a click; Ctrl+E opens a grid of every
    --  page, where arrows choose and Enter or a click shows one.
    procedure Overview_Check is separate;
+   procedure Tab_Bar_Check is separate;
    --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
    procedure Snapshot_Check is
       Inputs : Viewer_Chooser.Paths.Vector;
@@ -953,4 +954,5 @@ begin
    Settings_Check;
    Bottom_Bar_Check;
    Overview_Check;
+   Tab_Bar_Check;
 end Desktop_Checks;

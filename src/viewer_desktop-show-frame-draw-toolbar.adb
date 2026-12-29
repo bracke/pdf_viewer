@@ -13,21 +13,21 @@ procedure Toolbar is
    --  it while the pointer is over it, pressed, or while what it switches is on.
    procedure Add_Button (Op : Command; Icon : String; On : Boolean := False) is
       Slot : constant := 32;
-      Hovered : constant Boolean := Under_Pointer (Cursor, 4, Slot, 32);
+      Hovered : constant Boolean := Under_Pointer (Cursor, Toolbar_Top + 4, Slot, 32);
    begin
       if Cursor + Slot > Width then
          return;
       end if;
       Count := Count + 1;
-      Controls (Count) := (Cursor, 4, Slot, 32, Op);
+      Controls (Count) := (Cursor, Toolbar_Top + 4, Slot, 32, Op);
       if Hovered and then Win.Pressed then
-         Box (Cursor + 2, 6, Slot - 4, 28, Pressed_Color, Border_Color);
+         Box (Cursor + 2, Toolbar_Top + 6, Slot - 4, 28, Pressed_Color, Border_Color);
       elsif On then
-         Box (Cursor + 2, 6, Slot - 4, 28, Selection_Color, Border_Color);
+         Box (Cursor + 2, Toolbar_Top + 6, Slot - 4, 28, Selection_Color, Border_Color);
       elsif Hovered then
-         Box (Cursor + 2, 6, Slot - 4, 28, Hover_Color, Border_Color);
+         Box (Cursor + 2, Toolbar_Top + 6, Slot - 4, 28, Hover_Color, Border_Color);
       end if;
-      Viewer_Icons.Draw (Shapes, Viewer_Icons.Shape (Icon), Cursor + 6, 10, 20,
+      Viewer_Icons.Draw (Shapes, Viewer_Icons.Shape (Icon), Cursor + 6, Toolbar_Top + 10, 20,
                          (if Enabled (Op) then Text_Color else Disabled_Text_Color));
       Cursor := Cursor + Slot;
    end Add_Button;
@@ -35,7 +35,7 @@ procedure Toolbar is
    procedure Divider is
    begin
       if Cursor + 13 <= Width then
-         Rect (Cursor + 6, 13, 1, 13, Border_Color);
+         Rect (Cursor + 6, Toolbar_Top + 13, 1, 13, Border_Color);
       end if;
       Cursor := Cursor + 13;
    end Divider;
@@ -47,17 +47,17 @@ procedure Toolbar is
          return;
       end if;
       Count := Count + 1;
-      Controls (Count) := (Cursor, 4, Field + 4, 32, Zoom_Percent);
-      Box (Cursor + 2, 6, Field, 28, Input_Color,
-           (if Under_Pointer (Cursor, 4, Field + 4, 32) then Hover_Color else Border_Color));
-      Label (Cursor + 10, 9, Field - 12, Integer'Image (Integer (Tab.Factor * 100.0)) & "%",
+      Controls (Count) := (Cursor, Toolbar_Top + 4, Field + 4, 32, Zoom_Percent);
+      Box (Cursor + 2, Toolbar_Top + 6, Field, 28, Input_Color,
+           (if Under_Pointer (Cursor, Toolbar_Top + 4, Field + 4, 32) then Hover_Color else Border_Color));
+      Label (Cursor + 10, Toolbar_Top + 9, Field - 12, Integer'Image (Integer (Tab.Factor * 100.0)) & "%",
              (if Enabled (Zoom_Percent) then Text_Color else Disabled_Text_Color));
       Zoom_Label := Labels.Last_Index;
       Cursor := Cursor + Field + 4;
    end Zoom_Field;
 begin
-   Rect (0, 0, Width, 40, Toolbar_Color);
-   Rect (0, 39, Width, 1, Border_Color);
+   Rect (0, Toolbar_Top, Width, 40, Toolbar_Color);
+   Rect (0, Toolbar_Top + 39, Width, 1, Border_Color);
    Add_Button (Menu, "menu");
    Add_Button (Choose, "open");
    Add_Button (Save_Pages_In_Place, "save");

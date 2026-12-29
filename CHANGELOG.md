@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Tab bar, as in Files: the tabs run along the window's top, above the toolbar. The shown tab takes the
+  toolbar's colour and opens onto it; the others have a shade between it and the bar's, a hovered one nearer
+  its own, with a line ending each tab. The shown or a hovered tab has guikit's close button, the button after
+  the tabs opens another document, and resting on a tab shows its whole path.
 * Blank pages: "Insert a blank page after this page" puts a blank page the size of the page before it into new
   PDFs and page changes saved into the PDF, and "b" in a page list does the same where it stands (pdflib D59);
   thumbnails show how many follow a page, and "Remove blank pages after this page" takes them away.

@@ -60,7 +60,6 @@ is
    Window_Height : Positive := 768;
    Scale : Density := 1.0;
    Current : Positive := 1;
-   Tab_Span : constant Positive := 154;
    function First_Tab return Positive is
       Start : Positive := Current;
       Remaining : Natural := Integer'Max (0, Width / Tab_Span - 1);

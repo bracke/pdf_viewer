@@ -10,8 +10,10 @@ procedure Settings_Check is
    begin
       Tree := Nodes;
    end Capture;
+   --  Whether a node names Name, or describes itself with it, as guikit's choice buttons do with their row's label.
    function Shows (Name : String) return Boolean is
-     (for some N of Tree => N.Name = Ada.Strings.Unbounded.To_Unbounded_String (Name));
+     (for some N of Tree => N.Name = Ada.Strings.Unbounded.To_Unbounded_String (Name)
+        or else N.Description = Ada.Strings.Unbounded.To_Unbounded_String (Name));
    function Key (Code : K.Key; Primary : Boolean := False) return Viewer_Desktop.Input is
      (Key => Code, Primary => Primary, others => <>);
    --  Ctrl+Comma opens the panel; Right turns the theme to light; Down to dark pages, Space turns them on.

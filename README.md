@@ -68,7 +68,10 @@ For names beginning with a dash, use a relative path starting with `./`.
 ## Reading
 
 Run `bin/pdf_viewer tests/fixtures/basic.pdf` to open a sample. Additional paths
-open in separate tabs. Use Ctrl+Tab to cycle them and Ctrl+W to close a tab.
+open in separate tabs, along the window's top as in Files: the shown tab
+opens onto the toolbar under it, and the shown or a hovered tab has a close
+button. The button after the tabs opens another document, and resting on a
+tab shows its whole path. Use Ctrl+Tab to cycle them and Ctrl+W to close a tab.
 Page Up and Page Down navigate. Ctrl+plus and Ctrl+minus zoom, Ctrl+0 fits
 the page, Ctrl+R rotates, and M cycles single, spread, continuous and
 continuous facing modes.
