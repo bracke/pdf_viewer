@@ -59,7 +59,9 @@ procedure Tooltip is
       return False;
    end Tab_Tip;
 begin
-   if not Win.Inside or else Win.Pressed or else Clock - Win.Rest < Tip_Delay or else Focused or else Tab_Tip
+   --  Nothing under the settings pane's backdrop has one, as in Files.
+   if not Win.Inside or else Win.Pressed or else Clock - Win.Rest < Tip_Delay or else Focused
+     or else Dialog = Settings_Pane or else Tab_Tip
      or else Bar_Tip
    then
       return;

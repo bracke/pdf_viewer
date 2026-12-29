@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Settings panel, as Files shows its settings: a pane centred across the window below the toolbar, where
+  guikit lays out Files', over guikit's backdrop dimming the whole window, toolbar and bars too. Nothing under
+  the backdrop shows a tooltip.
 * Sidebar, as Files draws its folder tree with guikit's menu tree: a bordered panel with a shadow and a title
   band naming the section, guikit's close button at the band's end, which hides the sidebar, rows in Files'
   shades for chosen, pressed and hovered, indented by level in the outline, and guikit's scrollbar while the

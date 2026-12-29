@@ -85,7 +85,8 @@ toggles fullscreen. Ctrl+Comma opens the settings panel, as in Files: theme, lan
 separate first page; reloading, reopening the last session, seconds per page in presentations and
 the source editor; the pen's colour and width; and the two signature options. Up and Down move
 between settings, Left, Right and Space change one, Ctrl+Tab moves between the four sections, and
-Escape closes the panel. A change is in force and saved at once. "Reset settings" in the commands
+Escape or a click outside closes the panel. As in Files, the panel is a pane centred over the window, which is
+dimmed behind it. A change is in force and saved at once. "Reset settings" in the commands
 puts them all back to their defaults. Esc dismisses the active prompt, exits a focused or fullscreen
 view, or quits. Use Ctrl+Q to quit immediately.
 

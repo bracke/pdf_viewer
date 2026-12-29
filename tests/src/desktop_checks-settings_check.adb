@@ -14,6 +14,27 @@ procedure Settings_Check is
    function Shows (Name : String) return Boolean is
      (for some N of Tree => N.Name = Ada.Strings.Unbounded.To_Unbounded_String (Name)
         or else N.Description = Ada.Strings.Unbounded.To_Unbounded_String (Name));
+   --  The first node in the given role.
+   function First (Role : Guikit.Draw.Accessibility_Role) return Guikit.Draw.Accessibility_Node is
+   begin
+      for N of Tree loop
+         if Guikit.Draw."=" (N.Role, Role) then
+            return N;
+         end if;
+      end loop;
+      raise Program_Error with "no node in role " & Role'Image;
+   end First;
+   --  Whether the settings pane is centred across the window, below the toolbar, as guikit lays out Files'.
+   function Centred return Boolean is
+      Window : constant Guikit.Draw.Accessibility_Node := First (Guikit.Draw.Role_Window);
+   begin
+      for N of Tree loop
+         if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Dialog) and then N.Name = Text ("show_settings") then
+            return abs (N.X + N.Width / 2 - Window.Width / 2) <= 1 and then N.Y >= 72;
+         end if;
+      end loop;
+      return False;
+   end Centred;
    function Key (Code : K.Key; Primary : Boolean := False) return Viewer_Desktop.Input is
      (Key => Code, Primary => Primary, others => <>);
    --  Ctrl+Comma opens the panel; Right turns the theme to light; Down to dark pages, Space turns them on.
@@ -27,6 +48,7 @@ procedure Settings_Check is
             end if;
          when 1 =>
             Assert (Shows (Text ("show_settings")) and then Shows (Text ("settings_theme")), "settings panel shown");
+            Assert (Centred, "settings pane centred below the toolbar");
             Stage := 2;
             Send := Key (K.Right);
          when 2 .. 4 =>

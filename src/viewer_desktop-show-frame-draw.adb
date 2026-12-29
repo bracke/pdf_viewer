@@ -840,6 +840,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Guikit.Mirroring.Mirror (Background, Width);
          Guikit.Mirroring.Mirror (Shapes, Width);
          Guikit.Mirroring.Mirror (Labels, Width);
+         Guikit.Mirroring.Mirror (Front, Width);
+         Guikit.Mirroring.Mirror (Front_Labels, Width);
       end if;
    end Finish_Frame;
    --  The pages of the other pane, leaving the focused tab's page state alone.
