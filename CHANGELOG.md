@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Sidebar, as Files draws its folder tree with guikit's menu tree: a bordered panel with a shadow and a title
+  band naming the section, guikit's close button at the band's end, which hides the sidebar, rows in Files'
+  shades for chosen, pressed and hovered, indented by level in the outline, and guikit's scrollbar while the
+  rows or thumbnails go on past the panel. The title no longer carries "F4".
 * Bottom bar, closer to Files': a layout switcher at its left, guikit's segmented control with a picture of each
   page layout as Files' view switcher has its views; Files' zoom slider, with marks parting its track, before the
   zoom at the bar's right end, which keeps its width while the zoom changes; dividers the bar's full height; and

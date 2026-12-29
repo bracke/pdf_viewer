@@ -395,6 +395,11 @@ choose and activate a row. Ctrl+I
 shows file size, PDF version, protection, permissions and document details.
 Esc dismisses the information view.
 
+The sidebar looks like Files' folder tree: a bordered panel with a title band naming its section, a close
+button at the band's right end that hides it, rows shaded as Files shades its rows when chosen, pressed or
+under the pointer, and a scrollbar showing where the rows or thumbnails are while they go on past the panel.
+The scrollbar shows the place only; the wheel and the keys move it.
+
 The sidebar's thumbnails grow with the sidebar, from 96 pixels up to 256. The wheel over them scrolls them
 without changing the page. After a click on a thumbnail, or after F4 or "Page thumbnails", Up and Down go to
 the page before or after in the thumbnails' order, Page Up and Page Down a screenful, Home and End the ends;

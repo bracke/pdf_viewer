@@ -365,11 +365,16 @@ procedure Handle (E : Event) is
    end Move_Row;
 
    procedure Click_Sidebar is
+      Close : constant Guikit.Layout.Close_Button_Layout := Side_Close (Side_Width);
    begin
-      if Y < 114 then
+      if Close.Visible and then X in Close.X .. Close.X + Close.Width - 1
+        and then Y in Close.Y .. Close.Y + Close.Height - 1
+      then
+         Execute (Toggle_Sidebar);
+      elsif Y < Side_Rows then
          Set_Section (if Panel_Mode = Section'Last then Thumbnails else Section'Succ (Panel_Mode));
       elsif Panel_Mode /= Thumbnails then
-         Pick_Row (Integer'Max (1, Tab.Row - 4) + (Y - 114) / 28, True);
+         Pick_Row (Integer'Max (1, Tab.Row - 4) + (Y - Side_Rows) / 28, True);
       elsif Integer'Max (1, Tab.Thumb_Start) + (Y - 114) / Thumb_Row <= Info.Pages then
          --  A press on a thumbnail also gives the column the arrows, as a click on a list does.
          Thumb_Held := Integer'Max (1, Tab.Thumb_Start) + (Y - 114) / Thumb_Row;

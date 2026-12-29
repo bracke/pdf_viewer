@@ -74,6 +74,10 @@ begin
          elsif B.Y = Bar_Top and then Under_Pointer (B.X, B.Y, B.Width, B.Height) then
             Tip (Caption (B.Op), B.X, Bar_Top, Above => True);
             return;
+         elsif Under_Pointer (B.X, B.Y, B.Width, B.Height) then
+            --  Elsewhere, such as the sidebar's close button: under it.
+            Tip (Caption (B.Op), B.X, B.Y + B.Height);
+            return;
          end if;
       end;
    end loop;

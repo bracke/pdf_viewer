@@ -112,6 +112,38 @@ procedure Overview_Check is
             Click_Steps (Page, Send);
       end case;
    end Overview_Steps;
+   --  The sidebar's close button, in its title band below the toolbar, as Files' tree panel has one.
+   function Close_Button return Guikit.Draw.Accessibility_Node is
+   begin
+      for N of Tree loop
+         if N.Role = Guikit.Draw.Role_Button and then To_String (N.Name) = Text ("toggle_sidebar") and then N.Y >= 76
+         then
+            return N;
+         end if;
+      end loop;
+      raise Program_Error with "no sidebar close button" & Stage'Image;
+   end Close_Button;
+   --  A press on the close button hides the sidebar and its thumbnails.
+   procedure Close_Steps (Send : out Viewer_Desktop.Input) is
+   begin
+      case Stage is
+         when 12 =>
+            if not Overview_Open and then First_Thumb /= "" then
+               Target := Close_Button;
+               Assert (Target.X < 200, "the close button in the sidebar" & Target.X'Image);
+               Stage := 13;
+               Send := At_Item (Viewer_Desktop.Down);
+            end if;
+         when 13 =>
+            Stage := 14;
+            Send := At_Item (Viewer_Desktop.Up);
+         when others =>
+            if First_Thumb = "" then
+               Stage := 15;
+               Send.Stop := True;
+            end if;
+      end case;
+   end Close_Steps;
    procedure Click_Steps (Page : Natural; Send : out Viewer_Desktop.Input) is
    begin
       case Stage is
@@ -126,8 +158,7 @@ procedure Overview_Check is
             Stage := 12;
             Send := At_Item (Viewer_Desktop.Up);
          when others =>
-            Stage := 13;
-            Send.Stop := True;
+            Close_Steps (Send);
       end case;
    end Click_Steps;
    procedure Inspect (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input) is
@@ -137,7 +168,7 @@ procedure Overview_Check is
       Assert (Index < 3_000, "bounded overview" & Stage'Image);
       if Stage <= 5 then
          Sidebar_Steps (Active, Page, Send);
-      elsif Stage < 13 then
+      elsif Stage < 15 then
          Overview_Steps (Page, Send);
       end if;
    end Inspect;
@@ -153,7 +184,7 @@ begin
    Inputs.Append (Path);
    begin
       Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Observe_Tree => Capture'Access)
-              and then Stage = 13, "overview" & Stage'Image);
+              and then Stage = 15, "overview" & Stage'Image);
    exception
       when others =>  --  AQ: audited exception boundary. Remove the generated document and propagate.
          Ada.Directories.Delete_File (Path);

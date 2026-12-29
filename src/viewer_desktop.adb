@@ -1,5 +1,6 @@
 with Ada.Containers.Ordered_Maps;
 with Guikit.Mirroring;
+with Guikit.Layout;
 with Guikit.Segmented;
 with Guikit.Settings_Panel;
 with Glfw.Input.Keys.Codes;
@@ -359,6 +360,13 @@ package body Viewer_Desktop is
       Op : Command;
    end record;
    type Buttons is array (1 .. 64) of Button;
+
+   --  The sidebar's title band, as Files heads its folder tree, the line its rows start at under the band's line,
+   --  and the band's close button at its right end, which hides the sidebar.
+   Side_Title : constant := 36;
+   Side_Rows : constant := 76 + Side_Title + 1;
+   function Side_Close (Side : Natural) return Guikit.Layout.Close_Button_Layout is
+     (Guikit.Layout.Panel_Close_Button (0, 76, Side, Side_Title, 22));
 
    --  The bottom bar's zoom slider as Files draws its own: its width and the room at each end of its track.
    Slider_Span : constant := 132;
