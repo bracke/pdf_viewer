@@ -37,6 +37,7 @@ guikit = { path = "../../guikit" }
 hostkit = { path = "../../hostkit" }
 humanize = { path = "../../humanize" }
 a11y = { path = "../../a11ykit" }
+regexp = { path = "../../regexp" }  # guikit's regexp helper
 pdf_viewer = { path = ".." }
 zlib = { path = "../../zlib" }
 cryptolib = { path = "../../cryptolib" }
