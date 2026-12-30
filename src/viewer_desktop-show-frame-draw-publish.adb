@@ -452,8 +452,13 @@ procedure Publish is
 begin
    Tree.Clear;
    Published_Tab := Tab.Id;
-   Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
-   Add_Widgets;
+   if Shells (This).Settings_Only then
+      --  The settings window has the pane and nothing else.
+      Add_Node (Role_Window, Text ("show_settings"), 0, 0, Width, Height);
+   else
+      Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
+      Add_Widgets;
+   end if;
    if Dialog in Page_Grid | Settings_Pane | Print_Setup then
       Add_Pane;
    elsif Palette then

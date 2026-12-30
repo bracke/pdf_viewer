@@ -32,11 +32,12 @@ is
    --  @field Doomed The window is to be closed once the current pass is over.
    --  @field Watching Its drop watch is installed.
    --  @field Made Its native window or headless renderer was made.
+   --  @field Settings_Only It shows the settings and nothing else, as Files' settings window does.
    type Window_Shell is record
       Shell : Window_Access;
       Screen : Device_Access;
       Pages : Views_Access;
-      Live, Doomed, Watching, Made : Boolean := False;
+      Live, Doomed, Watching, Made, Settings_Only : Boolean := False;
    end record;
    Shells : array (1 .. Max_Windows) of Window_Shell :=
      [1 => (Shell => new Window, Screen => new GPU.Vulkan_Renderer, Pages => new Views, Live => True,
@@ -433,7 +434,7 @@ is
       function Open_Window return Boolean;
       --  Open a new empty window beside the current one, which stays current.
       --  @param Made The new window, or 0 when no more can open.
-      procedure New_Window (Made : out Natural);
+      procedure New_Window (Made : out Natural; Wide, High : Natural := 0);
       --  Move the current tab into window To, or into a new window when To is 0.
       --  @param To The window to move it to.
       procedure Move_Tab (To : Natural := 0);
@@ -460,8 +461,10 @@ is
       --  @param I The tab.
       --  @param Place Its new place, from 0; past the last moves it to the end.
       procedure Place_Tab (I : Positive; Place : Natural);
-      --  Close the current window once this pass is over, or quit with the last.
+      --  Close the current window once this pass is over, or quit with the last that shows documents.
       procedure Close_Window;
+      --  Show the settings in a window of their own, as Files does; one already open comes to the front.
+      procedure Open_Settings_Window;
       --  Release the windows Close_Window marked.
       procedure Release_Closed;
       --  Every open window's count, and whether another window can open.
@@ -535,40 +538,7 @@ is
 
    --  Split the view with another open tab, or with the same document opened
    --  again at the same page when it is the only one; or end the split.
-   procedure Split_Command is
-      Id : Session_Id;
-      Other : Natural := 0;
-   begin
-      if Split then
-         Split := False;
-         Message := To_Unbounded_String (Text ("split_off"));
-         return;
-      end if;
-      for I in Tabs.all'Range loop
-         if I /= Current and then Tabs (I).Id /= 0 and then Other = 0 then
-            Other := I;
-         end if;
-      end loop;
-      if Other = 0 then
-         Open (App, To_String (Tabs (Current).Source), Id, Status, Again => True);
-         for I in Tabs.all'Range loop
-            if Status = Success and then Tabs (I).Id = 0 and then Other = 0 then
-               Other := I;
-               Tabs (I) := (Id => Id, Name => Tabs (Current).Name, Source => Tabs (Current).Source,
-                            Layout => Tabs (Current).Layout, Page => Tabs (Current).Page, others => <>);
-            end if;
-         end loop;
-      end if;
-      if Other = 0 then
-         Message := To_Unbounded_String (Text ("limit"));
-         return;
-      end if;
-      Split := True;
-      Left_Tab := Current;
-      Right_Tab := Other;
-      Win.Dirty := True;
-      Message := To_Unbounded_String (Text ("split_on"));
-   end Split_Command;
+   procedure Split_Command is separate;
 
    procedure Add (Path : String) is
       Id : Session_Id;

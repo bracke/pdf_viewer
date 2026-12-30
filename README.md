@@ -89,12 +89,13 @@ Ctrl+Shift+0 sets 100% (96 logical pixels per inch). Click the percentage
 or press Ctrl+Z to enter 10 through 800. Up and Down step through presets.
 Ctrl+L toggles a separate first page in spreads. Drag to pan. B toggles the sidebar.
 Shift+F6 toggles focus mode, F6 moves between the panes of a split view (as in Files), and F11
-toggles fullscreen. Ctrl+Comma opens the settings panel, as in Files: theme, language, layout, dark pages and the
-separate first page; reloading, reopening the last session, seconds per page in presentations and
-the source editor; the pen's colour and width; and the two signature options. Up and Down move
+toggles fullscreen. Ctrl+Comma opens the settings in a window of their own, as in Files: theme, language,
+layout, dark pages and the separate first page; reloading, reopening the last session, seconds per page in
+presentations and the source editor; the pen's colour and width; and the two signature options. Up and Down move
 between settings, Left, Right and Space change one, Ctrl+Tab moves between the four sections, and
-Escape or a click outside closes the panel. As in Files, the panel is a pane centred over the window, which is
-dimmed behind it. A change is in force and saved at once. "Reset settings" in the commands
+Escape, the close button or closing the window closes it. As in Files, Ctrl+Comma brings an open settings window
+to the front, and it closes with the last window that shows documents. A change is in force in every window and
+saved at once. "Reset settings" in the commands
 puts them all back to their defaults. Esc dismisses the active prompt, exits a focused or fullscreen
 view, or quits. Use Ctrl+Q to quit immediately.
 

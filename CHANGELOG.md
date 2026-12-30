@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* The settings open in a window of their own, as Files' do: 760 by 680, filled by the settings pane. Ctrl+Comma
+  brings an open settings window to the front; Escape, its close button or closing it ends it, and it closes
+  with the last window that shows documents. A change shows at once in every window.
 * The print dialog, as Files draws its own: a titled panel over the window with Files' accent band and close
   button, the document's name, a row per setting with its label and guikit's stepper (the page list a field),
   the current row ringed, and Print and Cancel buttons; the sheet preview sits at its right. A click on a step

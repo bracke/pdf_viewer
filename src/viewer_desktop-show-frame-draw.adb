@@ -934,6 +934,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       Waiting := False;
       Count := 0;
       Rect (0, 0, Width, Height, Canvas_Color);
+      --  The settings window, as Files': the pane across the whole window, and nothing else.
+      if Shells (This).Settings_Only then
+         Settings_Rows;
+         return;
+      end if;
       if Info.Pages > 0 and then Tab.Panel.Page /= Tab.Page and then not Tab.Failed then
          Describe (App, Tab.Id, Tab.Page, Status, Details => True);
       end if;

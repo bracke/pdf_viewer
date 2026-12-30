@@ -14,10 +14,15 @@ procedure Settings_Key (E : Event) is
    X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
    Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
 
+   --  Closing the pane closes the settings window, as in Files.
    procedure Leave is
    begin
       Panel.Close_List (Settings_Form);
-      Dialog := Reading_Page;
+      if Shells (This).Settings_Only then
+         Close_Window;
+      else
+         Dialog := Reading_Page;
+      end if;
    end Leave;
 
    --  The layout of the current tab follows the one chosen, as Switch_Mode turns it.
@@ -70,6 +75,12 @@ procedure Settings_Key (E : Event) is
          Pen.Width := Settings.Pen_Width;
       end if;
       Refresh_Settings;
+      --  Every window shows what changed.
+      for S of Shells loop
+         if S.Live then
+            S.Shell.Dirty := True;
+         end if;
+      end loop;
    end Take;
 
    --  The source editor's field: the viewer's own editing, on the field's value and caret.

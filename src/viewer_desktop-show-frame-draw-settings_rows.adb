@@ -7,14 +7,18 @@ procedure Settings_Rows is
    --  Where guikit lays out Files' settings pane: centred across the window, below the toolbar.
    Pane : constant Guikit.Layout.Settings_Pane_Layout :=
      Guikit.Layout.Calculate_Settings_Pane_Layout (Width, Height, Toolbar_Top + 40, 24);
+   Own : constant Boolean := Shells (This).Settings_Only;
 begin
-   --  As Files shows its settings: over the whole window, which a backdrop dims behind the pane.
-   Pane_X := Pane.X;
-   Pane_Y := Pane.Y;
-   Pane_Width := Pane.Width;
-   Pane_Height := Pane.Height;
-   Front.Append (Rectangle_Command'(X => 0, Y => 0, Width => Width, Height => Height,
-                                   Color => Modal_Backdrop_Color));
+   --  In the settings window the pane is the whole window, as in Files; elsewhere it is over the window, which a
+   --  backdrop dims behind it.
+   Pane_X := (if Own then 0 else Pane.X);
+   Pane_Y := (if Own then 0 else Pane.Y);
+   Pane_Width := (if Own then Width else Pane.Width);
+   Pane_Height := (if Own then Height else Pane.Height);
+   if not Own then
+      Front.Append (Rectangle_Command'(X => 0, Y => 0, Width => Width, Height => Height,
+                                      Color => Modal_Backdrop_Color));
+   end if;
    Guikit.Settings_Panel.Build_Frame
      (P => Settings_Form, Region_X => Pane_X, Region_Y => Pane_Y,
       Region_Width => Pane_Width, Region_Height => Pane_Height,

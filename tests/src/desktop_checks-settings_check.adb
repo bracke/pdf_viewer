@@ -24,17 +24,20 @@ procedure Settings_Check is
       end loop;
       raise Program_Error with "no node in role " & Role'Image;
    end First;
-   --  Whether the settings pane is centred across the window, below the toolbar, as guikit lays out Files'.
-   function Centred return Boolean is
+   --  Whether the settings are in a window of their own, Files' 760 pixels wide, which the pane fills.
+   function Own_Window return Boolean is
       Window : constant Guikit.Draw.Accessibility_Node := First (Guikit.Draw.Role_Window);
    begin
+      if Window.Name /= Text ("show_settings") or else Window.Width /= 760 then
+         return False;
+      end if;
       for N of Tree loop
          if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Dialog) and then N.Name = Text ("show_settings") then
-            return abs (N.X + N.Width / 2 - Window.Width / 2) <= 1 and then N.Y >= 72;
+            return N.X = 0 and then N.Width = Window.Width;
          end if;
       end loop;
       return False;
-   end Centred;
+   end Own_Window;
    function Key (Code : K.Key; Primary : Boolean := False) return Viewer_Desktop.Input is
      (Key => Code, Primary => Primary, others => <>);
    --  Ctrl+Comma opens the panel; Right turns the theme to light; Down to dark pages, Space turns them on.
@@ -48,7 +51,7 @@ procedure Settings_Check is
             end if;
          when 1 =>
             Assert (Shows (Text ("show_settings")) and then Shows (Text ("settings_theme")), "settings panel shown");
-            Assert (Centred, "settings pane centred below the toolbar");
+            Assert (Own_Window, "settings in a window of their own");
             Stage := 2;
             Send := Key (K.Right);
          when 2 .. 4 =>
@@ -63,7 +66,7 @@ procedure Settings_Check is
       end case;
    end Appearance_Steps;
    --  Ctrl+Tab went to Reading: Down twice to the seconds per page, Right adds one; Down to the source editor,
-   --  typed text goes in; Escape closes the panel.
+   --  typed text goes in; Escape closes the settings window.
    procedure Reading_Steps (Send : in out Viewer_Desktop.Input) is
       Typed : constant Wide_Wide_String := "ed %l";
    begin
@@ -85,7 +88,8 @@ procedure Settings_Check is
             Stage := 17;
             Send := Key (K.Escape);
          when others =>
-            Assert (not Shows (Text ("settings_theme")), "settings panel closed");
+            Assert (not Shows (Text ("settings_theme")) and then First (Guikit.Draw.Role_Window).Name = Text ("title"),
+                    "Escape closes the settings window, and the document's window has the keyboard");
             Stage := 30;
             Send := Key (K.F1);
       end case;

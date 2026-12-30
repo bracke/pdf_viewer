@@ -225,15 +225,18 @@ procedure Execute (Op : Command) is
       Move_View (App, Tab.Id);
    end Change_View;
 
-   --  The settings panel opens on its first section, as Files' settings pane does.
+   --  The settings open in a window of their own on their first section, as Files' do; when that window is open
+   --  already it comes to the front as it is.
    procedure Open_Settings is
    begin
-      Guikit.Settings_Panel.Reset (Settings_Form);
-      Refresh_Settings;
-      Guikit.Settings_Panel.Set_Active_Section (Settings_Form, 1);
       Palette := False;
       Message := Null_Unbounded_String;
-      Dialog := Settings_Pane;
+      if not (for some S of Shells => S.Live and then not S.Doomed and then S.Settings_Only) then
+         Guikit.Settings_Panel.Reset (Settings_Form);
+         Refresh_Settings;
+         Guikit.Settings_Panel.Set_Active_Section (Settings_Form, 1);
+      end if;
+      Open_Settings_Window;
    end Open_Settings;
 
    --  Every setting the panel shows goes back to its default; a switch goes as its command turns it, so what

@@ -195,6 +195,9 @@ package body Windowing is
          Mark_Index := R.Mark_Index;
          Finding := R.Finding;
          Pen := R.Pen;
+         --  The pen last chosen, in this window or in the settings window.
+         Pen.Color := Settings.Pen_Color;
+         Pen.Width := Settings.Pen_Width;
          Saved_Extension := R.Saved_Extension;
          Editing := R.Editing;
          Message := R.Message;
@@ -376,7 +379,7 @@ package body Windowing is
       return True;
    end Open_Window;
 
-   procedure New_Window (Made : out Natural) is
+   procedure New_Window (Made : out Natural; Wide, High : Natural := 0) is
       Back : constant Positive := This;
       X, Y : Integer;
    begin
@@ -397,10 +400,10 @@ package body Windowing is
       declare
          Fresh : Window_Rest;
       begin
-         Fresh.Width := Width;
-         Fresh.Height := Height;
-         Fresh.Window_Width := Window_Width;
-         Fresh.Window_Height := Window_Height;
+         Fresh.Window_Width := (if Wide > 0 then Wide else Window_Width);
+         Fresh.Window_Height := (if High > 0 then High else Window_Height);
+         Fresh.Width := (if Wide > 0 then Natural (Long_Float (Wide) * Scale) else Width);
+         Fresh.Height := (if High > 0 then Natural (Long_Float (High) * Scale) else Height);
          Fresh.Scale := Scale;
          Rests (Made) := Fresh;
       end;
@@ -523,6 +526,21 @@ package body Windowing is
       Win.Dirty := True;
    end Drop_On_Bar;
 
+   --  The other window that shows documents at a point on the screen, or 0.
+   function Window_At (PX, PY : Integer) return Natural is
+      OX, OY : Integer;
+   begin
+      for I in Shells'Range loop
+         if I /= This and then Shells (I).Live and then not Shells (I).Doomed and then not Shells (I).Settings_Only then
+            Origin (I, OX, OY);
+            if PX in OX .. OX + Rests (I).Window_Width - 1 and then PY in OY .. OY + Rests (I).Window_Height - 1 then
+               return I;
+            end if;
+         end if;
+      end loop;
+      return 0;
+   end Window_At;
+
    procedure Let_Go_Tab (X, Y, Held : Integer) is
       Bar_Bottom : constant Integer := Integer (72.0 / Scale) + 48;
       OX, OY, PX, PY : Integer;
@@ -535,15 +553,10 @@ package body Windowing is
       Origin (This, OX, OY);
       PX := OX + X;
       PY := OY + Y;
-      for I in Shells'Range loop
-         if I /= This and then Shells (I).Live and then not Shells (I).Doomed then
-            Origin (I, OX, OY);
-            if PX in OX .. OX + Rests (I).Window_Width - 1 and then PY in OY .. OY + Rests (I).Window_Height - 1 then
-               Move_Tab (I);
-               return;
-            end if;
-         end if;
-      end loop;
+      if Window_At (PX, PY) > 0 then
+         Move_Tab (Window_At (PX, PY));
+         return;
+      end if;
       for T of Tabs.all loop
          if T.Id /= 0 then
             Others_Open := Others_Open + 1;
@@ -646,8 +659,15 @@ package body Windowing is
    end End_Shared_Work;
 
    procedure Close_Window is
+      --  The open windows that show documents; the settings window closes with the last of them, as in Files.
+      Browsers : Natural := 0;
    begin
-      if Open_Count <= 1 then
+      for S of Shells loop
+         if S.Live and then not S.Doomed and then not S.Settings_Only then
+            Browsers := Browsers + 1;
+         end if;
+      end loop;
+      if not Shells (This).Settings_Only and then Browsers <= 1 then
          Execute (Quit);
          return;
       end if;
@@ -668,6 +688,30 @@ package body Windowing is
          Pass_Focus;
       end if;
    end Close_Window;
+
+   procedure Open_Settings_Window is
+      Made : Natural;
+   begin
+      for I in Shells'Range loop
+         if Shells (I).Live and then not Shells (I).Doomed and then Shells (I).Settings_Only then
+            Focus_Window := I;
+            Shells (I).Shell.Dirty := True;
+            if not Headless and then Shells (I).Made then
+               Glfw.Windows.Focusing.Request (Handle_Of (I));
+            end if;
+            return;
+         end if;
+      end loop;
+      --  Files' settings window is 760 by 680 before the display's scale.
+      New_Window (Made, 760, 680);
+      if Made > 0 then
+         Shells (Made).Settings_Only := True;
+         Rests (Made).Dialog := Settings_Pane;
+         if not Headless then
+            W.Set_Title (Handle_Of (Made), Text ("show_settings"));
+         end if;
+      end if;
+   end Open_Settings_Window;
 
    procedure Release (I : Positive) is
       S : Window_Shell renames Shells (I);
