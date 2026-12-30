@@ -152,6 +152,8 @@ package body Viewer_Desktop is
       Rest : Time := Time_First;
       Tipped : Boolean := False;
    end record;
+   --  Windows are allocated at the library level: guikit keeps their drop receivers past any one call.
+   type Window_Access is access Window;
    overriding procedure Refresh (Object : not null access Window);
    overriding procedure Key_Changed
      (Object : not null access Window; Key : K.Key; Scancode : K.Scancode; Action : K.Action; Mods : K.Modifiers);

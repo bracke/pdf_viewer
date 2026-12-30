@@ -22,7 +22,6 @@ is
    --  reached through Win, Native, Device and Tabs, and the rest of its state
    --  is held in the variables below while it is current (Switch_To).
    Max_Windows : constant := 4;
-   type Window_Access is access Window;
    type Device_Access is access GPU.Vulkan_Renderer;
    type Views_Access is access Views;
    --  One window's own parts.
