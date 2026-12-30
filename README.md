@@ -400,9 +400,14 @@ when present. Alt+Left and Alt+Right follow navigation history. F4 or a click
 on the sidebar heading cycles thumbnails, combined document details,
 outline, annotations and fields, local marks and search results. The
 combined view includes links and metadata. Use Up, Down and Enter to
-choose and activate a row. Ctrl+I
-shows file size, PDF version, protection, permissions and document details.
-Esc dismisses the information view.
+choose and activate a row. Ctrl+I,
+the toolbar's information button or the Info toggle at the right end of the
+bottom bar opens the information pane at the window's end beside the page, as
+Files shows its own: the document's name, then its file size in kilobytes and
+bytes, its pages, its protection and permissions, and its details (PDF version,
+repairs and the document's own properties), each under a bold label. The wheel
+scrolls the pane; its close button, the toggle or Esc close it. The pane stays
+open across tabs and narrows the page, which a fitted zoom follows.
 
 The sidebar looks like Files' folder tree: a bordered panel with a title band naming its section, a close
 button at the band's right end that hides it, rows shaded as Files shades its rows when chosen, pressed or

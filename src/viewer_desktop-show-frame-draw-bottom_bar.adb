@@ -3,7 +3,8 @@ with Guikit.Segmented;
 with Guikit.Utf8;
 separate (Viewer_Desktop.Show.Frame.Draw)
 --  The bottom bar as Files draws its own: at its left the layout switcher, as Files' view switcher, then the status
---  text, the page and the document's size, the zoom slider and, at the right end, the zoom.
+--  text, the page and the document's size, the zoom slider, the zoom and, at the right end, the information pane's
+--  toggle.
 procedure Bottom_Bar is
    --  One text line and Files' padding above and below it.
    Bar : constant := 30;
@@ -22,17 +23,20 @@ procedure Bottom_Bar is
    function Fits (DX : Natural) return Boolean is (Right >= Left + DX + Status_Room);
    --  A field as Files draws one on its bottom bar: the bar's colour, the hover's or the press's while the
    --  pointer is over one that can be clicked, and a divider on its left from the bar's top to its bottom.
-   procedure Field (X, DX : Natural; Clickable : Boolean) is
+   --  A field that is On, as the information pane's toggle while the pane is open, has the selection's colour.
+   procedure Field (X, DX : Natural; Clickable : Boolean; On : Boolean := False) is
       Hovered : constant Boolean := Clickable and then Under_Pointer (X, Top_Y, DX, Bar);
    begin
       Rect (X, Top_Y + 1, DX, Bar - 1,
-            (if Hovered and then Win.Pressed then Pressed_Color elsif Hovered then Hover_Color else Bottom_Bar_Color));
+            (if On then Selection_Color elsif Hovered and then Win.Pressed then Pressed_Color
+             elsif Hovered then Hover_Color else Bottom_Bar_Color));
       Rect (X, Top_Y, 1, Bar, Border_Color);
    end Field;
    --  A text field left of those placed, which a click runs Op from when Clickable; left out when the status text
    --  would have too little room. A field that can be clicked has the text's colour, the others the muted one. It is
    --  at least as wide as Widest would need, so that what follows it stays put while its text changes.
-   procedure Text_Field (S : String; Op : Command; Clickable : Boolean; Widest : String := "") is
+   procedure Text_Field (S : String; Op : Command; Clickable : Boolean; Widest : String := ""; On : Boolean := False)
+   is
       DX : constant Natural :=
         Natural'Max (Guikit.Utf8.Display_Units (S), Guikit.Utf8.Display_Units (Widest)) * 9 + 2 * Pad;
    begin
@@ -40,7 +44,7 @@ procedure Bottom_Bar is
          return;
       end if;
       Right := Right - DX;
-      Field (Right, DX, Clickable);
+      Field (Right, DX, Clickable, On);
       Label (Right + Pad, Text_Y, DX - Pad, S,
              (if not Clickable then Muted_Text_Color elsif Enabled (Op) then Text_Color else Disabled_Text_Color));
       if Clickable then
@@ -132,6 +136,8 @@ begin
    Rect (0, Top_Y, Width, 1, Border_Color);
    if Info.Pages > 0 and then not Info.Busy then
       Layout_Switcher;
+      --  At the right end, as in Files, the toggle that shows and hides the information pane.
+      Text_Field (Text ("info_short"), Show_Info, True, On => Information);
       Text_Field (Percent, Zoom_Percent, True, Widest => " 800%");
       Zoom_Slider;
       Text_Field (Size_Text, Go_To, False);

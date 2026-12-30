@@ -371,6 +371,13 @@ package body Viewer_Desktop is
    function Side_Close (Side : Natural) return Guikit.Layout.Close_Button_Layout is
      (Guikit.Layout.Panel_Close_Button (0, 76, Side, Side_Title, 22));
 
+   --  The information pane's width as Files sizes its own: sixteen lines' worth, or a quarter of the window if that
+   --  is more, but never more than half of it; and the room between its edge and its text.
+   function Info_Pane_Width (Width : Natural) return Natural is (Natural'Min (Width / 2, Natural'Max (Width / 4, 352)));
+   Info_Pad : constant := 10;
+   function Info_Close (X, DX, Top : Natural) return Guikit.Layout.Close_Button_Layout is
+     (Guikit.Layout.Panel_Close_Button (X, Top, DX, 36, 22));
+
    --  The bottom bar's zoom slider as Files draws its own: its width and the room at each end of its track.
    Slider_Span : constant := 132;
    Slider_Pad : constant := 13;

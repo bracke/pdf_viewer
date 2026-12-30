@@ -80,7 +80,7 @@ begin
    Add_Button (Switch_Mode, Layout_Icon (Tab.Layout));
    Divider;
    Add_Button (Find_Text, "search");
-   Add_Button (Show_Info, "info");
+   Add_Button (Show_Info, "info", On => Information);
    Add_Button (Toggle_Sidebar, "sidebar", On => Sidebar);
    Add_Button (Show_Overview, "overview", On => Dialog = Page_Grid);
    Divider;

@@ -110,10 +110,25 @@ procedure Access_Checks is
       end loop;
       raise Program_Error with Role'Image & Step'Image;
    end Node;
+   function Has (Role : Accessibility_Role) return Boolean is (for some N of Tree => N.Role = Role);
    procedure Inspect
      (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
       pragma Unreferenced (Active, Page, Ink);
+      --  The information pane beside the page, as Files' own, naming the document's size; and after Esc, none.
+      procedure Check_Pane is
+         Pane : constant Positive := Node (Role_Pane, Text ("info_pane"));
+      begin
+         Assert (Quads > 0 and then Tree (Pane).X > 0 and then Has (Role_Document), "information pane beside the page");
+         Assert (Tree (Node (Role_Button, Text ("show_info"))).Selected, "information button pressed");
+         Assert (Tree (Node (Role_Static_Text, Text ("info_size"))).X > Tree (Pane).X, "information pane fields");
+      end Check_Pane;
+      procedure Check_Closed is
+      begin
+         if Step = 5 and then Presses = 0 then
+            Assert (not Has (Role_Pane), "Esc closes the information pane");
+         end if;
+      end Check_Closed;
       procedure Read_Page is
       begin
          case Step is
@@ -127,9 +142,10 @@ procedure Access_Checks is
                Send.Activate := Node (Role_Link);
             when 3 => Send.Activate := Node (Role_Button, Text ("show_info"));
             when 4 =>
-               Assert (Quads = 0 and then Tree (Node (Role_Dialog)).Focused, "dialog focus");
+               Check_Pane;
                Send.Key := K.Escape;
             when 5 .. 8 =>
+               Check_Closed;
                --  F8 steps through every language; Arabic, the right-to-left one, comes last.
                Send.Key := K.F8;
                Presses := Presses + 1;

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* The information pane, as Files shows its own: Ctrl+I, the toolbar's information button or a new Info toggle at
+  the right end of the bottom bar opens it at the window's end beside the page, which narrows to make room. It
+  draws Files' band along its top and line along its edge, the document's name as a bold heading, then Files'
+  Filesize, Permissions and Details sections with their labels in bold over their values, guikit's close button,
+  and a scrollbar the wheel moves. It replaces the information view that hid the page, and stays open across
+  tabs; Esc closes it. Screen readers hear it as a pane of its lines.
 * The file chooser is a dialog over the document, as Files lists a folder in its Details view: Back, Forward and
   Up with Files' glyphs beside the path bar, Name, Modified and Size headings that sort the list and mark its
   direction, each entry's time and size, and a name field beside Cancel and Open. Typing chooses the first entry

@@ -295,8 +295,11 @@ procedure Handle (E : Event) is
       end;
    end Extend_Selection;
 
+   --  Whether the pointer is over the information pane, which sits at the window's end beside the document.
+   function In_Info_Pane return Boolean is
+     (Info_Room > 0 and then X >= Width - Info_Room and then Y in 76 .. Height - 32);
    function On_Canvas return Boolean is
-     (Focused or else (Y in 76 .. Height - 32 and then (not Sidebar or else X > Side_Width)));
+     (Focused or else (Y in 76 .. Height - 32 and then (not Sidebar or else X > Side_Width) and then not In_Info_Pane));
 
    function Moving_Selection return Boolean is
      (Drag_Text and then E.Dragging and then not E.Click and then (E.DX /= 0 or else E.DY /= 0));
@@ -658,7 +661,10 @@ procedure Handle (E : Event) is
       if On_Canvas then
          Tab.Thumb_Keys := False;
       end if;
-      if Page_Tool_Click then
+      if In_Info_Pane then
+         Click_Controls;
+         return;
+      elsif Page_Tool_Click then
          return;
       end if;
       Resize_Side := Sidebar and then Info.Pages > 0 and then not Focused and then Y >= 76
@@ -741,6 +747,13 @@ procedure Handle (E : Event) is
    begin
       if Slider_Held and then Win.Pressed then
          Slide (if RTL then Width - Pointer_X - 1 else Pointer_X);
+         return True;
+      elsif E.DY /= 0 and then Info_Room > 0
+        and then (if RTL then Width - Pointer_X - 1 else Pointer_X) >= Width - Info_Room
+      then
+         --  The wheel over the information pane scrolls its lines, three a notch; the frame keeps them in range.
+         Info_Scroll := Natural'Max (0, Info_Scroll - 3 * (if E.DY > 0 then Integer'Max (1, E.DY / 64)
+                                                           else Integer'Min (-1, E.DY / 64)));
          return True;
       end if;
       return Scroll_Thumbs;
@@ -882,11 +895,7 @@ procedure Handle (E : Event) is
 
    procedure Page_Input is
    begin
-      if Information then
-         if Key = K.Escape or else Key = K.Enter or else Key = K.I then
-            Information := False;
-         end if;
-      elsif Palette then
+      if Palette then
          Menu_Input;
       elsif Choosing then
          Chooser_Input;
@@ -894,6 +903,9 @@ procedure Handle (E : Event) is
          Password_Input;
       elsif Draw_Event then
          Draw_Input;
+      elsif Key = K.Escape and then Info_Room > 0 then
+         --  Esc closes the information pane first, before it ends a selection or a search.
+         Information := False;
       else
          Text_Input;
       end if;

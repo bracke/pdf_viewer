@@ -2,7 +2,7 @@ with Guikit.Segmented;
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Publish is
    use type Viewer_Details.Kind;
-   Modal : constant Boolean := Palette or else Choosing or else Information or else Searching or else Entering
+   Modal : constant Boolean := Palette or else Choosing or else Searching or else Entering
      or else Dialog /= Reading_Page or else Length (Address) /= 0 or else Info.Password /= None;
    Readable : constant Boolean := Allowed (App, Tab.Id, Accessible_Text);
    Focus : Natural := 1;
@@ -54,7 +54,7 @@ procedure Publish is
                        else Caption (B.Op)), B.X, B.Y, B.Width, B.Height,
                       (Invoke, Command'Pos (B.Op)), Available => Enabled (B.Op),
                       --  A button whose setting is on is pressed, as its box shows.
-                      Active => (B.Op = Toggle_Sidebar and then Sidebar)
+                      Active => (B.Op = Toggle_Sidebar and then Sidebar) or else (B.Op = Show_Info and then Information)
                                   or else (B.Op = Reload and then Info.Repair_Mode));
          end;
       end loop;
@@ -203,6 +203,9 @@ procedure Publish is
          if Side > 0 then
             Add_Node (Role_List, Text (Section_Key), 0, Top, Side, CH);
          end if;
+         if Info_Room > 0 then
+            Add_Node (Role_Pane, Text ("info_pane"), Width - Info_Room, Top, Info_Room, CH);
+         end if;
       elsif not (Palette or else Choosing) then
          Add_Node (Role_Dialog, Text (if Info.Password /= None then "password"
                    elsif Searching then "find_text" else "title"), 0, Top, Width, CH);
@@ -253,8 +256,7 @@ procedure Publish is
             Add_Row;
          elsif Is_Input then
             Add_Field;
-         elsif Y >= Top and then (Modal or else Info.Pages = 0) and then (not Information or else Readable)
-         then
+         elsif Y >= Top and then (Modal or else Info.Pages = 0) then
             Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
          end if;
       end Add_Content;
@@ -264,6 +266,11 @@ procedure Publish is
                    (if Info.Pages > 0 and then not Readable and then Length (Message) = 0
                     then Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image else S),
                    L.X, Y, L.Width, 24);
+      elsif Info_Room > 0 and then L.X >= Width - Info_Room and then Y >= Top then
+         --  A line of the information pane, once: its bold lines are drawn a second time a pixel along.
+         if Readable and then L.X = Width - Info_Room + Info_Pad then
+            Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
+         end if;
       elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys and then Y >= 154 then
          declare
             I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;

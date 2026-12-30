@@ -3,7 +3,7 @@ separate (Viewer_Desktop.Show)
 procedure Tick is
    Before : constant Natural := Pending (App);
    use type GPU.Image_Status;
-   function Editing_Field return Boolean is (Searching or else Entering or else Information or else Palette);
+   function Editing_Field return Boolean is (Searching or else Entering or else Palette);
    --  A click in the other pane of a split view makes its tab the current one.
    procedure Focus_Pane (E : Event) is
       Column : constant Integer := Integer (Long_Float (E.X) * Scale);

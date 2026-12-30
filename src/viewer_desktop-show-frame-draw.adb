@@ -8,13 +8,15 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    Info : constant Snapshot := Inspect (App, Tab.Id);
    Side : constant Natural := (if Sidebar_Shown then Side_Width else 0);
    Top : constant Natural := (if Focused then 0 else 76);
-   Whole_Width : constant Positive := Integer'Max (1, Width - Side);
+   --  The information pane takes the window's end, as in Files, and the document what is left.
+   Pane_Room : constant Natural := Info_Room;
+   Whole_Width : constant Positive := Integer'Max (1, Width - Side - Pane_Room);
    Half : constant Natural := Whole_Width / 2;
    CW : constant Positive :=
      (if not Split then Whole_Width elsif Right_Pane then Integer'Max (1, Whole_Width - Half - 1)
       else Integer'Max (1, Half - 1));
    CH : constant Positive := Integer'Max (1, Height - Top - (if Focused then 0 else 32));
-   Whole_Left : constant Natural := (if RTL then 0 else Side);
+   Whole_Left : constant Natural := (if RTL then Pane_Room else Side);
    Left_Edge : constant Natural := Whole_Left + (if Split and then Right_Pane then Half + 1 else 0);
    Clip : constant Image_Rectangle := (Left_Edge, Top, CW, CH);
    Incomplete : Boolean := False;
@@ -563,7 +565,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    begin
       if Side > 0 then
          Rect (0, Top, Side, CH, Pane_Color);
-         if not (Searching or else Palette or else Information or else Entering)
+         if not (Searching or else Palette or else Entering)
            and then Dialog = Reading_Page and then Info.Pages > 0
          then
             Draw_Sidebar;
@@ -748,10 +750,11 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Search_Form;
       elsif Entering then
          Number_Form;
-      elsif Information then
-         Draw_Info;
       else
          Document_Content;
+      end if;
+      if Pane_Room > 0 then
+         Draw_Info;
       end if;
       if Choosing then
          File_Chooser;

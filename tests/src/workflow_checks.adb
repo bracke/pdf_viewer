@@ -336,8 +336,6 @@ begin
    Press (K.Enter, Expected => "overwrite");
    Press (K.Key_8, True);
    Press (K.Escape);
-   Press (K.Key_9, True);
-   Press (K.Enter);
    Press (K.Key_2, True);
    Press (K.F2);
    Press (K.F3);
@@ -346,6 +344,10 @@ begin
    Press (K.Backspace);
    Press (K.Enter);
    Press (K.Escape, Expected => "no_matches");
+   --  The bound Information action opens the information pane beside the page, and Esc closes it. The pane narrows
+   --  the page, so its new place is unsaved for a moment: this comes after the search, whose notice that would hide.
+   Press (K.Key_9, True);
+   Press (K.Escape, Expected => "info_size");
    Press (K.Key_1, True);
    Press (K.Down);
    Press (K.Up);
