@@ -944,7 +944,7 @@ is
 begin
    Start (App, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"), Status);
    if Status /= Success or else Guikit.Text.Initialize
-     (Font, Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"), Fallback_Faces) /= Text_Render_Success
+     (Font, Viewer_Window.Interface_Font, Fallback_Faces) /= Text_Render_Success
    then
       Cleanup;
       return False;

@@ -610,7 +610,8 @@ User decision 2026-12-28: the viewer supports every language Files translates in
 holds English, German, Danish, French, Spanish, Swedish, Norwegian (Bokmål), Dutch, Italian, Portuguese,
 Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish, each with every key. Arabic gets its own texts in
 place of the earlier English fallback; Arabic, Hebrew, Persian, Urdu and Yiddish lay out right to left.
-Interface text loads the system's Guikit fallback faces after the bundled DejaVu Sans.
+Interface text uses the host's preferred monospaced font, found as Files finds its own, else the bundled DejaVu
+Sans Mono, and loads the system's Guikit fallback faces after it.
 
 ### 8.4 Storage, marks and exports
 

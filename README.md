@@ -55,8 +55,8 @@ for measured results and [the implementation plan](pdf_viewer_implementation_pla
 
 ## Licensing
 
-[Application license](LICENSE) applies to viewer code. DejaVu Sans is distributed with
-[its notice](share/fonts/DejaVu-NOTICE). URW Base 35 is separate font data distributed under
+[Application license](LICENSE) applies to viewer code. DejaVu Sans and DejaVu Sans Mono are distributed with
+[their notice](share/fonts/DejaVu-NOTICE). URW Base 35 is separate font data distributed under
 AGPL-3.0 with a font exception and [its own notice](share/fonts/urw-base35/COPYRIGHT.debian).
 See [fixture provenance](tests/fixtures/MANIFEST.md).
 
@@ -509,7 +509,7 @@ encrypted. Avoid placing sensitive information in notes.
 F7 cycles dark, light and high contrast themes. F8 cycles the system locale,
 English, German, Danish, French, Spanish, Swedish, Norwegian, Dutch, Italian, Portuguese,
 Finnish, Hebrew, Persian, Urdu, Yiddish and Arabic. Arabic, Hebrew, Persian, Urdu and Yiddish
-lay the window out right to left. Letters the bundled DejaVu Sans lacks, such as Urdu's heh goal
+lay the window out right to left. Letters the interface's font lacks, such as Urdu's heh goal
 and yeh barree, come from the system's fonts (Noto Sans Arabic UI on Linux). The page image keeps its original orientation. F9 edits Ctrl+1 through Ctrl+9 and Alt+A through Alt+Z. Choose
 a slot with Up or Down, change its action with Left or Right and save with
 Enter. Delete clears the slot. Duplicate assignments are refused. Use Esc to return without saving.

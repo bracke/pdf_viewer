@@ -15,6 +15,7 @@ with A11y.Results;
 with Ada.Characters.Handling;
 with Messages.Program_Locale;
 with Viewer_Files;
+with Viewer_Window;
 with Viewer_State;
 with Viewer_Settings;
 with Ada.Strings.Wide_Wide_Unbounded;
@@ -715,9 +716,9 @@ package body Viewer_Desktop is
    function Chooser_Rows (Width, Height : Natural) return Positive is
      (Integer'Max (1, (Chooser_Box (Width, Height).Height - Chooser_Rows_Y - Chooser_Foot_H) / Chooser_Step));
 
-   --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
+   --  The system's faces for what the interface's face lacks, such as Urdu's heh goal and yeh barree.
    function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is
-     (Guikit.Fonts.Fallback_Font_Paths (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf")));
+     (Guikit.Fonts.Fallback_Font_Paths (Viewer_Window.Interface_Font));
 
    function Show
      (Files : Viewer_Chooser.Paths.Vector; Text : not null access function (Key : String) return String;

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* The interface's text is set in the font Files uses: the host's preferred monospaced font, found as Files finds
+  its own (Noto Sans Mono or DejaVu Sans Mono on Linux), else the bundled DejaVu Sans Mono. guikit lays text out
+  in fixed cells, so the proportional DejaVu Sans showed letters unevenly spaced.
 * The command palette shows a line under each command saying what it does, in every language, as Files' palette
   does; its rows have Files' height and the window behind it is no longer dimmed. Screen readers hear the
   description with the command.

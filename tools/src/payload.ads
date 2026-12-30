@@ -35,6 +35,7 @@ package Payload is
       new String'("share/toolbar/zoom-out.icon"),
       new String'("share/fonts/DejaVu-NOTICE"),
       new String'("share/fonts/DejaVuSans.ttf"),
+      new String'("share/fonts/DejaVuSansMono.ttf"),
       new String'("share/fonts/urw-base35/COPYRIGHT.debian"),
       new String'("share/fonts/urw-base35/D050000L.otf"),
       new String'("share/fonts/urw-base35/NimbusMonoPS-Bold.otf"),

@@ -8,4 +8,9 @@ package Viewer_Window is
    --  @param Smoke Check glyph ink, image updates and clipping on a live surface.
    --  @return True when the requested frame checks succeeded.
    function Show (Title, Welcome, Quit : String; Headless, Smoke : Boolean) return Boolean;
+
+   --  The interface's face, found as Files finds its own: the host's preferred monospaced font, as guikit lays text
+   --  out in fixed cells, else the bundled DejaVu Sans Mono.
+   --  @return The font file's path.
+   function Interface_Font return String;
 end Viewer_Window;

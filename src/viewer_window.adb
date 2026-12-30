@@ -11,6 +11,12 @@ with Hostkit.Resources;
 with Interfaces;
 
 package body Viewer_Window is
+
+   function Interface_Font return String is
+      Found : constant String := Guikit.Fonts.Default_Font_Path;
+   begin
+      return (if Found /= "" then Found else Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSansMono.ttf"));
+   end Interface_Font;
    package GPU renames Guikit.Vulkan;
    package W renames Glfw.Windows;
    package K renames Glfw.Input.Keys;
@@ -42,7 +48,7 @@ package body Viewer_Window is
    function Show (Title, Welcome, Quit : String; Headless, Smoke : Boolean) return Boolean is
       use type GPU.Vulkan_Status, Glfw.Size;
       Font : Guikit.Text.Renderer;
-      Primary : constant String := Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf");
+      Primary : constant String := Interface_Font;
       Device : GPU.Vulkan_Renderer;
       Win : aliased Window;
       --  GLFW holds the reference only until Destroy, before Win leaves scope.
@@ -206,7 +212,7 @@ package body Viewer_Window is
       end Present_Loop;
 
    begin
-      --  The system's fallback faces draw what DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
+      --  The system's fallback faces draw what the interface's face lacks, such as Urdu's heh goal and yeh barree.
       if Guikit.Text.Initialize (Font, Primary, Guikit.Fonts.Fallback_Font_Paths (Primary)) /= Text_Render_Success
       then
          return False;
