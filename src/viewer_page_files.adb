@@ -1,4 +1,6 @@
 with Ada.Containers;
+with Ada.Directories;
+with Viewer_Document_Files;
 with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Streams;
 with Hostkit.Fs;
@@ -269,35 +271,54 @@ package body Viewer_Page_Files is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace, Permitted : Boolean) return Viewer_State.Outcome
    is
+      Format : constant Viewer_Document_Files.Text_Format :=
+        (if Viewer_Document_Files.Is_Text_Path (Path) then Viewer_Document_Files.Format_Of (Path)
+         else Viewer_Document_Files.Plain);
+      use type Viewer_Document_Files.Text_Format;
       procedure Fill
         (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
          Put : not null access procedure (Data : String); Ok : out Boolean)
       is
          Log : Pdflib.Diagnostics.Diagnostic_List;
          Code : Pdflib.Status;
+         Blocks : Viewer_Document_Files.Block_Vectors.Vector;
       begin
          for Page in 1 .. Pdflib.Pages.Count (Doc) loop
             declare
                List : Pdflib.Display_Lists.Display_List;
                Data : Pdflib.Text.Extracted_Text;
+               Read : Boolean := False;
             begin
-               if Page > 1 then
+               if Page > 1 and then Format = Viewer_Document_Files.Plain then
                   Put ([1 => Character'Val (12)]);
                end if;
                List.Build (Doc, Page, Log, Code, Mode => Pdflib.Display_Lists.Best_Effort, Annotations => False);
                if Code in Pdflib.Success | Pdflib.Incomplete_Rendering then
                   Pdflib.Text.Extract (List, Data, Log, Code, (Include_Invisible => False, others => <>));
-                  if Code in Pdflib.Success | Pdflib.Incomplete_Rendering | Pdflib.Incomplete_Text then
+                  Read := Code in Pdflib.Success | Pdflib.Incomplete_Rendering | Pdflib.Incomplete_Text;
+               end if;
+               if Format = Viewer_Document_Files.Plain then
+                  if Read then
                      Put (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Pdflib.Text.Text (Data)));
                   end if;
+               elsif Read then
+                  Viewer_Document_Files.Add_Page (Data, Blocks);
+               else
+                  --  An empty page still begins a page of its own.
+                  Pdflib.Text.Clear (Data);
+                  Viewer_Document_Files.Add_Page (Data, Blocks);
                end if;
             end;
          end loop;
          Ok := Input.Current;
+         if Ok and then Format /= Viewer_Document_Files.Plain then
+            Put (Viewer_Document_Files.Written
+                   (Blocks, Format, Ada.Directories.Base_Name (Ada.Directories.Simple_Name (Source)), Ok));
+         end if;
       end Fill;
-      function Write is new Write_Checked ("txt", Fill);
+      function Write is new Write_Checked (Viewer_Image_Files.Ending (Path), Fill);
    begin
-      if not Permitted then
+      if not Permitted or else not Viewer_Document_Files.Is_Text_Path (Path) then
          return Local.Refused;
       end if;
       return Write (Store, Value, Source, Path, Replace);

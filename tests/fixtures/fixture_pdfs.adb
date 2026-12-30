@@ -82,6 +82,15 @@ package body Fixture_PDFs is
           U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")]);
    end Text_Pages;
 
+   function Layout return Pdflib.Byte_Array is
+   begin
+      return Build
+        ([Root, Pages, U (Page & "300 300] /Resources << /Font << /F 5 0 R >> >> /Contents 4 0 R >>"),
+          Stream ("", "BT /F 24 Tf 20 260 Td (Results) Tj ET BT /F 12 Tf 20 225 Td (The first part) Tj"
+                  & " 0 -14 Td (is contin-) Tj 0 -14 Td (ued here) Tj 0 -40 Td (Another part) Tj ET"),
+          U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")]);
+   end Layout;
+
    function Scripts return Pdflib.Byte_Array is
       function Map (Ranges, Pairs : String) return Unbounded_String is
         (Stream ("", "begincmap /CMapName /Viewer def 1 begincodespacerange " & Ranges

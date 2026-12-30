@@ -71,12 +71,13 @@ package Viewer_Page_Files is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome;
 
-   --  Write the document's text as UTF-8, page after page, a form feed between pages. Hidden text and the
-   --  text of annotations are left out; a page whose text cannot be read is left empty.
+   --  Write the document's text, page after page, in the format Path's ending names (Viewer_Document_Files):
+   --  UTF-8 text with a form feed between pages, or HTML, RTF or Word with paragraphs and headings. Hidden text
+   --  and the text of annotations are left out; a page whose text cannot be read is left empty.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.
    --  @param Source Original PDF path.
-   --  @param Path User-selected output ending in .txt.
+   --  @param Path User-selected output ending in .txt, .html, .htm, .rtf or .docx.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
    --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password

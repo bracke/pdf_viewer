@@ -3,6 +3,9 @@ with Pdflib.Page_Copies.Redactions;
 with Imagelib;
 with Viewer_Exchange;
 with Viewer_Redactions;
+with Zlib;
+with Ada.Streams.Stream_IO;
+with Fixture_PDFs;
 separate (State_Checks)
 --  A whole document exported: every page as a PNG image of its own, and the text of every page in one file, a form
 --  feed between pages. The comments a document already has go into an exported comments file too, as the tab
@@ -190,6 +193,85 @@ begin
       Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, Text_Path, False, True) = Exists,
               "an existing text file kept without approval");
       Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, Two, True, True) = Refused, "never the source");
+      --  The text with its paragraphs, as a web page, rich text and a Word document.
+      declare
+         HTML_Path : constant String := Temp & "/text.HTML";
+         RTF_Path : constant String := Temp & "/text.rtf";
+         DOCX_Path : constant String := Temp & "/text.docx";
+         Status : Zlib.Status_Code;
+         use type Zlib.Status_Code;
+         --  A part of the Word document, read back through zlib, which checks its CRC.
+         function Part (Name : String) return String is
+            Data : constant String := Contents (DOCX_Path);
+            Image : Zlib.Byte_Array (0 .. Data'Length - 1);
+         begin
+            for I in Data'Range loop
+               Image (I - Data'First) := Zlib.Byte (Character'Pos (Data (I)));
+            end loop;
+            declare
+               Bytes : constant Zlib.Byte_Array := Zlib.Extract_ZIP (Image, Name, Status);
+               Text : String (1 .. Bytes'Length);
+            begin
+               for I in Text'Range loop
+                  Text (I) := Character'Val (Natural (Bytes (Bytes'First + I - 1)));
+               end loop;
+               return Text;
+            end;
+         end Part;
+      begin
+         Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, Temp & "/text.odt", True, True) = Refused,
+                 "an ending of no text format refused");
+         Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, HTML_Path, False, True) = Ready
+                 and then Viewer_Page_Files.Save_Text (Store, Doubled, Two, RTF_Path, False, True) = Ready
+                 and then Viewer_Page_Files.Save_Text (Store, Doubled, Two, DOCX_Path, False, True) = Ready,
+                 "the text as HTML, RTF and Word");
+         declare
+            Page : constant String := Contents (HTML_Path);
+            Rich : constant String := Contents (RTF_Path);
+         begin
+            Assert (Page'Length > 15 and then Page (Page'First .. Page'First + 14) = "<!DOCTYPE html>"
+                    and then Count (Page, "<title>two</title>") = 1 and then Count (Page, "Reader") = 1
+                    and then Count (Page, "<hr>") = 1, "a web page of both pages: " & Page);
+            Assert (Rich (Rich'First .. Rich'First + 5) = "{\rtf1" and then Count (Rich, "Reader") = 1
+                    and then Count (Rich, "\page") = 1 and then Count (Rich, "\par}") >= 1
+                    and then Rich (Rich'Last - 1) = '}', "rich text of both pages: " & Rich);
+         end;
+         declare
+            Word : constant String := Part ("word/document.xml");
+         begin
+            Assert (Status = Zlib.Ok and then Count (Word, "<w:t xml:space=""preserve"">Reader") = 1
+                    and then Count (Word, "<w:br w:type=""page""/>") = 1,
+                    "a Word document of both pages: " & Status'Image & " " & Word);
+            Assert (Count (Part ("[Content_Types].xml"), "wordprocessingml.document.main+xml") = 1
+                    and then Status = Zlib.Ok and then Count (Part ("_rels/.rels"), "word/document.xml") = 1
+                    and then Status = Zlib.Ok, "its package parts");
+         end;
+         D.Delete_File (HTML_Path);
+         D.Delete_File (RTF_Path);
+         D.Delete_File (DOCX_Path);
+      end;
+      --  A heading and two paragraphs recovered from the lines' sizes and gaps.
+      declare
+         Laid_Out : constant String := Temp & "/layout.pdf";
+         Page_Path : constant String := Temp & "/layout.html";
+         Output : Ada.Streams.Stream_IO.File_Type;
+      begin
+         Ada.Streams.Stream_IO.Create (Output, Ada.Streams.Stream_IO.Out_File, Laid_Out);
+         Pdflib.Byte_Array'Write (Ada.Streams.Stream_IO.Stream (Output), Fixture_PDFs.Layout);
+         Ada.Streams.Stream_IO.Close (Output);
+         Assert (Viewer_Page_Files.Save_Text (Store, Inspect (Laid_Out), Laid_Out, Page_Path, False, True) = Ready,
+                 "the laid-out page as HTML");
+         declare
+            Page : constant String := Contents (Page_Path);
+         begin
+            Assert (Count (Page, "<h1 dir=""auto"">Results</h1>") = 1, "the large line a heading: " & Page);
+            Assert (Count (Page, "<p dir=""auto"">The first part is continued here</p>") = 1,
+                    "three lines one paragraph, the hyphen joined: " & Page);
+            Assert (Count (Page, "<p dir=""auto"">Another part</p>") = 1, "the gap a new paragraph: " & Page);
+         end;
+         D.Delete_File (Page_Path);
+         D.Delete_File (Laid_Out);
+      end;
       D.Delete_File (First);
       D.Delete_File (Second);
       D.Delete_File (Text_Path);

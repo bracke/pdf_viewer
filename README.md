@@ -426,9 +426,14 @@ copy of an encrypted document stays encrypted.
 its own: for book.png, page 1 goes to book-1.png, page 2 to book-2.png and so
 on. Every name is checked first, so a file already there stops the export
 before anything is written unless you agree to replace it. "Save the text as"
-writes the text of every page to one UTF-8 .txt file, a form feed between
-pages, without hidden text or the text of comments; a page whose text cannot
-be read is left empty. Both follow the document's permission to copy text.
+writes the text of every page to one file, without hidden text or the text of
+comments; a page whose text cannot be read is left empty. The path's ending
+chooses the format: .txt is UTF-8 text with a form feed between pages; .html
+(or .htm) a web page, .rtf rich text and .docx a Word document. These three
+keep paragraphs and headings, recovered from the lines' sizes and the gaps
+between them, join a word broken by a hyphen at a line's end, and put a rule
+or page break between pages. Fonts, colours, columns, tables and pictures are
+not carried over. Both follow the document's permission to copy text.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux

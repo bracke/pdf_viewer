@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* "Save the text as" writes a web page (.html), rich text (.rtf) or a Word document (.docx) as the path's ending
+  says, with the paragraphs and headings recovered from the page's lines; .txt is plain text as before.
 * Page images, printing and the other exports draw text in Helvetica, Times and the other base fonts a document
   does not embed. They opened documents without the bundled standard fonts, so that text was left out; the
   window always had them.

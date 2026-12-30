@@ -614,3 +614,22 @@ the program, else under the working directory or its parent).
   its Helvetica text drawn.
 - Fault check: with the fonts not set, it failed ("its Helvetica text drawn: 0").
   Restored; the suite passed 13 of 13.
+
+## Text as HTML, RTF and Word, 31 December 2026
+
+At the user's request, the text export also writes .html, .rtf and .docx.
+Viewer_Document_Files recovers blocks from the lines pdflib extracts: a line
+1.25 times the page's median line height or more is a heading (1.6 times a
+title), lines of one size less than 0.8 of a line apart are one paragraph, and
+a hyphen at a line's end is joined. A .docx is three parts (content types,
+relationships, document) zipped by the viewer, each Deflate compressed through
+zlib, with its own CRC-32, since zlib writes multi-part archives only from
+files.
+
+- State_Checks.Check_Document_Exports passed: two pages as HTML, RTF and Word,
+  the page break or rule between them; the Word parts read back through
+  Zlib.Extract_ZIP, which checks their CRCs; a 24-point line a heading over two
+  12-point paragraphs, the hyphen joined; an ending of no text format refused.
+- Fault checks: with headings never recognised, the heading check failed; with
+  a wrong CRC, the Word document failed (INVALID_CHECKSUM). Both restored; the
+  suite passed 13 of 13.
