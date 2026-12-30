@@ -308,6 +308,7 @@ is
    Palette, Entering, Zooming, Information : Boolean := False;
    --  The information pane's first line shown, and its width beside the document while it is open, as Files' own.
    Info_Scroll : Natural := 0;
+   function Print_Places_Now return Print_Places is separate;
    function Info_Room return Natural is
      (if Information and then not Focused and then Dialog = Reading_Page then Info_Pane_Width (Width) else 0);
    Searching, Drag_Text : Boolean := False;

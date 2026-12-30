@@ -58,8 +58,50 @@ procedure Print_Key is
       --  A changed layout starts the preview on the first sheet side again.
       Print_Sheet := 1;
    end Change;
+   procedure Send_Job is
+   begin
+      Print_Choice.Pages := To_Unbounded_String (Input_Value);
+      Pending_Write := (Kind => Print_Job, Slot => T.Slot, Fills => Fill_List (T), Source => T.Source,
+                        Target => To_Unbounded_String (Ada.Directories.Simple_Name (To_String (T.Source))),
+                        Data => States (T.Slot).Data, Permitted => Allowed (App, T.Id, Print_Pages),
+                        Job => Print_Choice, others => <>);
+      Queued := True;
+      Message := To_Unbounded_String (Text ("print_sending"));
+      Finish;
+   end Send_Job;
+   --  A click, as on Files' dialog: a step button changes its row, a row's value chooses it, and Print, Cancel and
+   --  the close button do what Enter and Esc do.
+   procedure Click is
+      P : constant Print_Places := Print_Places_Now;
+      Pointer_X : constant Integer := Integer (Long_Float (E.X) * Scale);
+      X : constant Integer := (if RTL then Width - Pointer_X - 1 else Pointer_X);
+      Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
+      function Hit (B : Box) return Boolean is
+        (B.Width > 0 and then B.Height > 0 and then X in B.X .. B.X + B.Width - 1
+         and then Y in B.Y .. B.Y + B.Height - 1);
+   begin
+      if Hit (P.Cancel) or else (P.Close.Visible and then Hit ((P.Close.X, P.Close.Y, P.Close.Width, P.Close.Height)))
+      then
+         Leave_Dialog;
+      elsif Hit (P.Print) then
+         Send_Job;
+      else
+         for I in P.Rows'Range loop
+            if Hit (P.Rows (I).Back) or else Hit (P.Rows (I).Forward) then
+               Print_Row := I;
+               Change (Hit (P.Rows (I).Forward));
+               return;
+            elsif Hit (P.Rows (I).Label) or else Hit (P.Rows (I).Value) then
+               Print_Row := I;
+               return;
+            end if;
+         end loop;
+      end if;
+   end Click;
 begin
-   if Key = K.Escape then
+   if E.Click then
+      Click;
+   elsif Key = K.Escape then
       Leave_Dialog;
    elsif Key = K.Up then
       Print_Row := (if Print_Row > 1 then Print_Row - 1 else Rows);
@@ -73,14 +115,7 @@ begin
    elsif Key = K.Page_Up then
       Print_Sheet := Positive'Max (1, Print_Sheet - 1);
    elsif Key = K.Enter then
-      Print_Choice.Pages := To_Unbounded_String (Input_Value);
-      Pending_Write := (Kind => Print_Job, Slot => T.Slot, Fills => Fill_List (T), Source => T.Source,
-                        Target => To_Unbounded_String (Ada.Directories.Simple_Name (To_String (T.Source))),
-                        Data => States (T.Slot).Data, Permitted => Allowed (App, T.Id, Print_Pages),
-                        Job => Print_Choice, others => <>);
-      Queued := True;
-      Message := To_Unbounded_String (Text ("print_sending"));
-      Finish;
+      Send_Job;
    elsif Print_Row = 2 then
       --  The page list, as for a new PDF of pages: numbers, ranges and commas.
       Edit (Field, E, 256);

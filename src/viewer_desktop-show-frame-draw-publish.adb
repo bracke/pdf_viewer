@@ -206,7 +206,7 @@ procedure Publish is
          if Info_Room > 0 then
             Add_Node (Role_Pane, Text ("info_pane"), Width - Info_Room, Top, Info_Room, CH);
          end if;
-      elsif not (Palette or else Choosing) then
+      elsif not (Palette or else Choosing or else Dialog = Print_Setup) then
          Add_Node (Role_Dialog, Text (if Info.Password /= None then "password"
                    elsif Searching then "find_text" else "title"), 0, Top, Width, CH);
       end if;
@@ -326,12 +326,13 @@ procedure Publish is
    --  The settings panel's own nodes, as guikit gives them to Files, in place of its labels; the focused field has
    --  the focus.
    procedure Add_Settings is
+      Chosen : Natural := 0;
    begin
       for N of Pane_Nodes loop
          Add_Node (N.Role, To_String (N.Name), N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
                    Active => N.Selected, Available => N.Enabled);
          if N.Focused then
-            Focus := Tree.Last_Index;
+            Chosen := Tree.Last_Index;
          end if;
       end loop;
       for L of Labels loop
@@ -339,6 +340,10 @@ procedure Publish is
             Add_Label (L);
          end if;
       end loop;
+      --  The focused one, though a field or the dialog comes after it.
+      if Chosen > 0 then
+         Focus := Chosen;
+      end if;
    end Add_Settings;
 
    --  The command palette's own nodes, as guikit gives them to Files, each command a menu item that runs it, and
@@ -449,7 +454,7 @@ begin
    Published_Tab := Tab.Id;
    Add_Node (Role_Window, Text ("title"), 0, 0, Width, Height);
    Add_Widgets;
-   if Dialog in Page_Grid | Settings_Pane then
+   if Dialog in Page_Grid | Settings_Pane | Print_Setup then
       Add_Pane;
    elsif Palette then
       Add_Palette;

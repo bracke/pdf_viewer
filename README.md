@@ -263,15 +263,17 @@ means the document changed, was changed in a way the signer did not permit,
 or a certificate is revoked.
 
 Ctrl+P, or "Print" from the commands, prints the document. The Print dialog
-lists the printers found and starts on the system's default; Up and Down
-choose a row, Left and Right change the printer, copies, two-sided printing,
+is drawn as Files' own: a titled panel with the document's name, a row per
+setting with step buttons, and Print and Cancel. It lists the printers found
+and starts on the system's default; Up and Down, or a click on a row, choose
+it, and Left and Right or its step buttons change the printer, copies, two-sided printing,
 whether marks and filled-in fields are printed, the paper (A4, A3, A5, US
 Letter, US Legal or the printer's own), portrait, landscape or automatic,
 fitting the paper or the actual size, 1, 2, 4, 6, 9 or 16 pages per sheet,
 and booklet printing; the page row takes a list such as 1-3,7 (empty means
 every page). When the window is wide enough the dialog shows a preview of a
 sheet side as it will print, and Page Up and Page Down step through the
-sides. Enter prints, Esc cancels. A booklet has two pages a side, both sides
+sides. Enter or Print prints; Esc, Cancel or the close button cancels. A booklet has two pages a side, both sides
 turned on the short edge, ordered so the folded sheets read in order, with
 empty pages added to make a multiple of four; the viewer puts its sheets
 together as 300 dpi pictures. On

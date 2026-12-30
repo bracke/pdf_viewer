@@ -619,6 +619,86 @@ package body Viewer_Desktop is
       end loop;
       return Result;
    end Search_Layout;
+   --  The print dialog, as Files': a titled panel centred below Top, with the document's name, a row per setting (its
+   --  label, its value and a step button each way), a line for the state, and Print and Cancel; the sheet preview
+   --  at its right when the window has room. Label_W is the widest label's width in pixels, Print_W and Cancel_W
+   --  the buttons'. Row 2, the page list, is a field without step buttons.
+   Print_Line : constant := 22;
+   type Catalog_Key is access constant String;
+   Print_Keys : constant array (1 .. 10) of Catalog_Key :=
+     [new String'("print_printer"), new String'("print_pages"), new String'("print_copies"),
+      new String'("print_two_sided"), new String'("print_marks"), new String'("print_paper"),
+      new String'("print_orientation"), new String'("print_scaling"), new String'("print_per_sheet"),
+      new String'("print_booklet")];
+   type Print_Row_Places is record
+      Label, Value, Back, Forward : Box;
+   end record;
+   type Print_Row_Array is array (Print_Keys'Range) of Print_Row_Places;
+   type Print_Places is record
+      Panel, Title, Name, Status, Print, Cancel, Preview : Box;
+      Close : Guikit.Layout.Close_Button_Layout;
+      Rows : Print_Row_Array;
+   end record;
+   function Print_Layout (Width, Height, Top, Label_W, Print_W, Cancel_W : Natural) return Print_Places is
+      Pad : constant := 12;
+      Gap : constant := 6;
+      Row_H : constant Natural := Guikit.Layout.Button_Height (Print_Line);
+      Side_Pad : constant Natural :=
+        Natural'Max (Guikit.Layout.Scaled (Guikit.Layout.Palette_Padding, Print_Line), Print_Line / 2);
+      Rows_W : constant Natural :=
+        Natural'Min (28 * Print_Line - 2 * Side_Pad, Integer'Max (0, Width - 88 - 2 * Side_Pad));
+      Spare : constant Integer := Width - 88 - Rows_W - 2 * Side_Pad - Pad;
+      Preview_W : constant Natural := (if Spare >= 240 then Natural'Min (360, Spare) else 0);
+      Panel_W : constant Natural := Rows_W + 2 * Side_Pad + (if Preview_W > 0 then Pad + Preview_W else 0);
+      Title_H : constant Natural := Print_Line + Pad;
+      Room : constant Natural := Integer'Max (0, Height - Top - 32);
+      Panel_H : constant Natural :=
+        Natural'Min (Room, Title_H + 2 * (Print_Line + Pad) + Print_Keys'Length * (Row_H + Gap) + Row_H + Pad);
+      X : constant Natural := Integer'Max (0, Width - Panel_W) / 2;
+      Y : constant Natural := Top + (Room - Panel_H) / 2;
+      Bottom : constant Natural := Y + Panel_H;
+      Left : constant Natural := X + Side_Pad;
+      Names_W : constant Natural := Natural'Min (Rows_W / 2, Label_W);
+      Button_W : constant Natural := Natural'Min (Row_H, (Rows_W - Names_W) / 4);
+      Value_X : constant Natural := Left + Names_W + Natural'Min (Pad, (Rows_W - Names_W) / 4);
+      Up_X : constant Natural := Left + Rows_W - Button_W;
+      Down_X : constant Natural := Up_X - Button_W;
+      Next_Y : Natural := Y + Title_H;
+      --  What of Wanted fits above the panel's bottom.
+      function Fitting (At_Y, Wanted : Natural) return Natural is (if At_Y + Wanted <= Bottom then Wanted else 0);
+      Result : Print_Places;
+   begin
+      Result.Panel := (X, Y, Panel_W, Panel_H);
+      Result.Title :=
+        (Left, Y + Guikit.Layout.Panel_Edge_Inset (Print_Line),
+         Integer'Max (0, Panel_W - Side_Pad - Guikit.Layout.Close_Button_Reserve (Print_Line)), Print_Line);
+      Result.Close := Guikit.Layout.Panel_Close_Button (X, Y, Panel_W, Panel_H, Print_Line);
+      Result.Name := (Left, Next_Y, Rows_W, Fitting (Next_Y, Print_Line));
+      Next_Y := Next_Y + Print_Line + Pad;
+      for I in Print_Keys'Range loop
+         Result.Rows (I) :=
+           (Label => (Left, Next_Y, Names_W, Fitting (Next_Y, Row_H)),
+            Value => (Value_X, Next_Y, (if I = 2 then Left + Rows_W else Down_X) - Value_X, Fitting (Next_Y, Row_H)),
+            Back => (if I = 2 then (others => <>) else (Down_X, Next_Y, Button_W, Fitting (Next_Y, Row_H))),
+            Forward => (if I = 2 then (others => <>) else (Up_X, Next_Y, Button_W, Fitting (Next_Y, Row_H))));
+         Next_Y := Next_Y + Row_H + (if I = Print_Keys'Last then Pad else Gap);
+      end loop;
+      Result.Status := (Left, Next_Y, Rows_W, Fitting (Next_Y, Print_Line));
+      Next_Y := Next_Y + Print_Line + Pad;
+      Result.Cancel := (Left + Rows_W - Natural'Min (Rows_W / 2, Cancel_W), Next_Y, Natural'Min (Rows_W / 2, Cancel_W),
+                        Fitting (Next_Y, Row_H));
+      Result.Print := (Integer'Max (Left, Result.Cancel.X - Pad - Print_W), Next_Y,
+                       Natural'Min (Print_W, Result.Cancel.X - Left), Fitting (Next_Y, Row_H));
+      if Preview_W > 0 then
+         Result.Preview := (Left + Rows_W + Pad, Y + Title_H, Preview_W,
+                            Integer'Max (0, Bottom - Pad - Print_Line - Pad - (Y + Title_H)));
+      end if;
+      return Result;
+   end Print_Layout;
+   --  A label without the colon and blanks some languages end it with, as Files labels its rows.
+   function Bare (Label : String) return String is
+     (if Label'Length > 0 and then Label (Label'Last) in ':' | ' ' then Bare (Label (Label'First .. Label'Last - 1))
+      else Label);
    Chooser_Nav_Y : constant := 42;
    Chooser_Bar_H : constant := 30;
    Chooser_Head_Y : constant := 82;

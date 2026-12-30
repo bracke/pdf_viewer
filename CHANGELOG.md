@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* The print dialog, as Files draws its own: a titled panel over the window with Files' accent band and close
+  button, the document's name, a row per setting with its label and guikit's stepper (the page list a field),
+  the current row ringed, and Print and Cancel buttons; the sheet preview sits at its right. A click on a step
+  button changes its row, a click on a row chooses it, and Print, Cancel and the close button do what Enter and
+  Esc do. Screen readers hear each row's label with its value, and the step buttons as buttons.
+* The desktop opens its window again. Since separate windows came in, the window was allocated at a level
+  guikit's drop watch could not keep, so the viewer stopped at start with an accessibility check failure; the
+  tests open no real window and did not see it.
 * The search form, as Files' filter field: Ctrl+F shows guikit's search field with the caret and selection, and
   after it a chip per option (literal, whole words, hidden text) in Files' scope chip look, lit while the option is
   on. A click on a chip turns its option on or off, as F2, F3 and F4 still do, and the keys are listed under the

@@ -20,13 +20,39 @@ procedure Print_Check is
    end Capture;
    function Shows (Value : String) return Boolean is
      (for some N of Tree => Ada.Strings.Unbounded.Index (N.Name, Value) > 0);
+   --  A row's label as the dialog shows it, as Files': without the colon some languages end it with.
+   function Bare (Label : String) return String is
+     (if Label'Length > 0 and then Label (Label'Last) in ':' | ' ' then Bare (Label (Label'First .. Label'Last - 1))
+      else Label);
+   --  The node named Name of Role, the last one when there are several.
+   function Find (Role : Guikit.Draw.Accessibility_Role; Name : String) return Guikit.Draw.Accessibility_Node is
+      use type Guikit.Draw.Accessibility_Role;
+   begin
+      for N of reverse Tree loop
+         if N.Role = Role and then Ada.Strings.Unbounded.To_String (N.Name) = Name then
+            return N;
+         end if;
+      end loop;
+      raise Program_Error with "no node " & Name & Stage'Image;
+   end Find;
+   function Has_Row (Key : String) return Boolean is
+     (for some N of Tree => Ada.Strings.Unbounded.To_String (N.Name) = Bare (Text (Key)));
+   --  What a setting's row shows: the label names its value, which it describes.
+   function Value (Key : String) return String is
+     (Ada.Strings.Unbounded.To_String (Find (Guikit.Draw.Role_Static_Text, Bare (Text (Key))).Description));
+   --  A press at the middle of the dialog's button named Name.
+   function Press (Name : String) return Viewer_Desktop.Input is
+      B : constant Guikit.Draw.Accessibility_Node := Find (Guikit.Draw.Role_Button, Name);
+   begin
+      return (Pointer => Viewer_Desktop.Down, X => B.X + B.Width / 2, Y => B.Y + B.Height / 2, others => <>);
+   end Press;
    --  The choices made, then the paper and orientation rows, the preview and Page Down.
    procedure Layout_Stage (Send : in out Viewer_Desktop.Input) is
    begin
       case Stage is
          when 7 =>
-            Assert (Shows (Text ("print_copies") & "  2") and then Shows (Text ("print_two_sided") & "  "
-                                                                          & Text ("on_state")), "choices shown");
+            Assert (Value ("print_copies") = "2" and then Value ("print_two_sided") = Text ("on_state"),
+                    "choices shown");
             Send.Key := K.Down;
             Stage := 8;
          when 8 | 10 =>
@@ -36,19 +62,33 @@ procedure Print_Check is
             Send.Key := K.Right;
             Stage := Stage + 1;
          when 12 =>
-            Assert (Shows (Text ("print_paper") & "  " & Text ("paper_a4"))
-                    and then Shows (Text ("print_orientation") & "  " & Text ("orientation_portrait")),
+            Assert (Value ("print_paper") = Text ("paper_a4")
+                    and then Value ("print_orientation") = Text ("orientation_portrait"),
                     "paper and orientation shown");
             Assert (Shows (Text ("print_sheet") & " 1 / 1"), "the preview of the one sheet side");
             Send.Key := K.Page_Down;
             Stage := 13;
          when 13 =>
             Assert (Shows (Text ("print_sheet") & " 1 / 1"), "Page Down stays on the last side");
-            Send.Key := K.Enter;
-            Stage := 14;
+            --  The copies' step buttons, then the Print button, as Files' dialog is used with the pointer.
+            Send := Press (Bare (Text ("print_copies")) & " +");
+            Stage := 16;
          when others => null;
       end case;
    end Layout_Stage;
+   --  The copies' step buttons, then the Print button.
+   procedure Click_Stage (Send : in out Viewer_Desktop.Input) is
+   begin
+      if Stage = 16 then
+         Assert (Value ("print_copies") = "3", "the + button adds a copy");
+         Send := Press (Bare (Text ("print_copies")) & " -");
+         Stage := 17;
+      else
+         Assert (Value ("print_copies") = "2", "the - button takes one away");
+         Send := Press (Text ("print_document"));
+         Stage := 14;
+      end if;
+   end Click_Stage;
    procedure Inspect
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -64,8 +104,10 @@ procedure Print_Check is
                Stage := 1;
             end if;
          when 1 =>
-            if Shows (Text ("print_hint")) then
-               Assert (Shows (Text ("print_printer") & "  home"), "the default printer chosen");
+            if Has_Row ("print_printer") then
+               Assert (Value ("print_printer") = "home", "the default printer chosen");
+               Assert (Find (Guikit.Draw.Role_Static_Text, Bare (Text ("print_printer"))).Focused,
+                       "the printer row ringed");
                Send.Key := K.Down;
                Stage := 2;
             end if;
@@ -80,6 +122,8 @@ procedure Print_Check is
             Stage := Stage + 1;
          when 7 .. 13 =>
             Layout_Stage (Send);
+         when 16 | 17 =>
+            Click_Stage (Send);
          when 14 =>
             if Shows (Text ("print_sent")) then
                Send.Stop := True;

@@ -1,3 +1,6 @@
+with Ada.Strings.Fixed;
+with Guikit.Layout;
+with Guikit.Widgets;
 with Hostkit.Printing;
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Dialog is
@@ -101,7 +104,7 @@ procedure Draw_Dialog is
    use type Hostkit.Printing.Paper_Size;
    use type Hostkit.Printing.Paper_Orientation;
 
-   procedure Print_Preview is separate;
+   procedure Print_Preview (Room : Box) is separate;
    --  How many of the tab's marks and annotation changes are on pages a page rewrite leaves out.
    function Marks_Lost return Natural is
       T : View renames Tabs (Current);
@@ -132,47 +135,135 @@ procedure Draw_Dialog is
             else "save_pages_in_place_signed_hint"),
          when others => "delete_hint");
 
+   --  The print dialog, as Files draws its own: a titled panel with its accent band and close button, the
+   --  document's name, a row per setting with guikit's stepper (the page list a field), the current row ringed, a
+   --  line for the preview's keys, and Print and Cancel; the sheet preview at its right.
    procedure Print_Rows is
+      P : constant Print_Places := Print_Places_Now;
+      Line : constant := Print_Line;
       function State (On : Boolean) return String is (Text (if On then "on_state" else "off_state"));
-      function Copies return String is
-         Image : constant String := Print_Choice.Copies'Image;
-      begin
-         return Image (Image'First + 1 .. Image'Last);
-      end Copies;
       function Lower (Value : String) return String renames Ada.Characters.Handling.To_Lower;
-      Per_Sheet : constant String := Viewer_Printing.Sheet_Count (Print_Choice)'Image;
-      Rows : constant array (1 .. 10) of Unbounded_String :=
-        [To_Unbounded_String (Text ("print_printer") & "  "
-                              & (if Length (Print_Choice.Printer) > 0 then To_String (Print_Choice.Printer)
-                                 else Text ("print_default"))),
-         To_Unbounded_String (Text ("print_pages") & "  "
-                              & (if Wide.Length (Field) > 0 then Display_Field (Field, CW) else Text ("print_all"))),
-         To_Unbounded_String (Text ("print_copies") & "  " & Copies),
-         To_Unbounded_String (Text ("print_two_sided") & "  " & State (Print_Choice.Two_Sided)),
-         To_Unbounded_String (Text ("print_marks") & "  " & State (Print_Choice.Marks)),
-         To_Unbounded_String (Text ("print_paper") & "  "
-                              & Text (if Print_Choice.Paper = Hostkit.Printing.Printer_Paper then "paper_printer"
-                                      else "paper_" & Lower (Print_Choice.Paper'Image))),
-         To_Unbounded_String (Text ("print_orientation") & "  "
-                              & Text (if Print_Choice.Orientation = Hostkit.Printing.Printer_Orientation
-                                      then "orientation_automatic"
-                                      else "orientation_" & Lower (Print_Choice.Orientation'Image))),
-         To_Unbounded_String (Text ("print_scaling") & "  "
-                              & Text (if Print_Choice.Actual_Size then "scaling_actual" else "scaling_fit")),
-         To_Unbounded_String (Text ("print_per_sheet") & Per_Sheet),
-         To_Unbounded_String (Text ("print_booklet") & "  " & State (Print_Choice.Booklet))];
-      --  The preview takes the right half when there is room for it.
-      Wide_Enough : constant Boolean := CW >= 700;
-      Row_Width : constant Positive := (if Wide_Enough then CW / 2 - 20 else CW);
+      function Trimmed (N : Integer) return String is
+        (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left));
+      function Printer_Text return String is
+        (if Length (Print_Choice.Printer) > 0 then To_String (Print_Choice.Printer) else Text ("print_default"));
+      function Paper_Text return String is
+        (Text (if Print_Choice.Paper = Hostkit.Printing.Printer_Paper then "paper_printer"
+               else "paper_" & Lower (Print_Choice.Paper'Image)));
+      function Orientation_Text return String is
+        (Text (if Print_Choice.Orientation = Hostkit.Printing.Printer_Orientation then "orientation_automatic"
+               else "orientation_" & Lower (Print_Choice.Orientation'Image)));
+      function Scaling_Text return String is
+        (Text (if Print_Choice.Actual_Size then "scaling_actual" else "scaling_fit"));
+      function Value_Of (I : Positive) return String is
+        (case I is
+            when 1 => Printer_Text,
+            when 3 => Trimmed (Print_Choice.Copies),
+            when 4 => State (Print_Choice.Two_Sided),
+            when 5 => State (Print_Choice.Marks),
+            when 6 => Paper_Text,
+            when 7 => Orientation_Text,
+            when 8 => Scaling_Text,
+            when 9 => Trimmed (Viewer_Printing.Sheet_Count (Print_Choice)),
+            when 10 => State (Print_Choice.Booklet),
+            when others => UTF.Encode (Wide.To_Wide_Wide_String (Field)));
+      function Over (B : Box) return Boolean is (B.Width > 0 and then Under_Pointer (B.X, B.Y, B.Width, B.Height));
+      procedure Node (Role : Accessibility_Role; B : Box; Name : String; Description : String := "";
+                      Selected, Focused : Boolean := False; Enabled : Boolean := True) is
+      begin
+         if B.Width > 0 and then B.Height > 0 then
+            Pane_Nodes.Append (Accessibility_Node'(Role => Role, X => B.X, Y => B.Y, Width => B.Width,
+                                                   Height => B.Height, Name => To_Unbounded_String (Clean (Name)),
+                                                   Description => To_Unbounded_String (Clean (Description)),
+                                                   Selected => Selected, Focused => Focused, Enabled => Enabled));
+         end if;
+      end Node;
+      procedure Button (B : Box; Label : String) is
+      begin
+         if B.Width > 0 and then B.Height > 0 then
+            Guikit.Widgets.Draw_Button (Background, Labels, Width, Height, B.X, B.Y, B.Width, B.Height,
+                                        To_Unbounded_String (Label), Line, Hovered => Over (B),
+                                        Pressed => Win.Pressed and then Over (B));
+            Node (Role_Button, B, Label);
+         end if;
+      end Button;
+      --  A setting's row: its label, then its value in a stepper, or the page list in a field.
+      procedure Setting (I : Positive) is
+         R : Print_Row_Places renames P.Rows (I);
+         Name : constant String := Bare (Text (Print_Keys (I).all));
+         Text_Y : constant Natural := R.Value.Y + (R.Value.Height - Natural'Min (Line, R.Value.Height)) / 2;
+         Here : constant Boolean := I = Print_Row;
+         S : constant Wide_Wide_String := Wide.To_Wide_Wide_String (Field);
+         function Bytes (N : Natural) return Natural is
+           (String'(UTF.Encode (S (S'First .. S'First + Natural'Min (N, S'Length) - 1)))'Length);
+      begin
+         if R.Value.Height = 0 or else R.Value.Width = 0 then
+            return;
+         end if;
+         Label (R.Label.X, Text_Y, R.Label.Width, Name);
+         if I = 2 then
+            Guikit.Widgets.Draw_Search_Field
+              (Background, Labels, Width, Height, R.Value.X, R.Value.Y, R.Value.Width, R.Value.Height,
+               Text_X => R.Value.X + 8, Text_Width => Integer'Max (0, R.Value.Width - 16), Count_Width => 0,
+               Content => UTF.Encode (S), Cursor => Bytes (Caret), Placeholder => Text ("print_all"), Count => "",
+               Line_Height => Line, Focused => Here, Hovered => Over (R.Value),
+               Selected_From => Bytes (Natural'Min (Caret, Origin)),
+               Selected_To => Bytes (Natural'Max (Caret, Origin)));
+            Node (Role_Text_Input, R.Value, Name, Value_Of (I), Focused => Here);
+            return;
+         end if;
+         Guikit.Widgets.Draw_Number_Stepper
+           (Background, Labels, Width, Height, Box_Y => R.Value.Y, Box_Height => R.Value.Height, Text_Y => Text_Y,
+            Text_Height => Line, Value_X => R.Value.X, Value_Width => R.Value.Width,
+            Value_Text => Guikit.Widgets.Fitted_Text
+              (To_Unbounded_String (Value_Of (I)),
+               Natural'Max (1, (R.Value.Width - Natural'Min (R.Value.Width, 16))
+                               / Guikit.Layout.Caret_Advance_Width (Line))),
+            Down_X => R.Back.X, Up_X => R.Forward.X, Button_Width => R.Back.Width,
+            Decrement_Label => To_Unbounded_String (if I = 3 then "-" else "<"),
+            Increment_Label => To_Unbounded_String (if I = 3 then "+" else ">"));
+         if Here then
+            Guikit.Widgets.Draw_Focus_Ring (Background, Width, Height, R.Value.X, R.Value.Y, R.Value.Width,
+                                            R.Value.Height);
+         end if;
+         Node (Role_Static_Text, R.Value, Name, Value_Of (I), Selected => Here, Focused => Here);
+         Node (Role_Button, R.Back, Name & " " & (if I = 3 then "-" else "<"));
+         Node (Role_Button, R.Forward, Name & " " & (if I = 3 then "+" else ">"));
+      end Setting;
    begin
-      Label (X, 92, CW, Text ("print_document"));
-      for I in Rows'Range loop
-         Label (X, 100 + 32 * I, Row_Width, (if I = Print_Row then "> " else "  ") & To_String (Rows (I)));
+      Pane_Nodes.Clear;
+      Pane_X := P.Panel.X;
+      Pane_Y := P.Panel.Y;
+      Pane_Width := P.Panel.Width;
+      Pane_Height := P.Panel.Height;
+      Guikit.Widgets.Draw_Drop_Shadow (Background, Width, Height, P.Panel.X, P.Panel.Y, P.Panel.Width,
+                                       P.Panel.Height, Line);
+      Guikit.Widgets.Draw_Menu_Panel (Background, Width, Height, P.Panel.X, P.Panel.Y, P.Panel.Width, P.Panel.Height);
+      Rect (P.Panel.X, P.Panel.Y, P.Panel.Width, Natural'Min (Guikit.Layout.Scaled (3, Line), P.Panel.Height),
+            Selection_Color);
+      Label (P.Title.X, P.Title.Y, P.Title.Width, Text ("print_document"));
+      Node (Role_Dialog, P.Panel, Text ("print_document"), To_String (Tab.Name));
+      if P.Close.Visible then
+         Guikit.Widgets.Draw_Close_Button
+           (Background, Labels, Width, Height, P.Close.X, P.Close.Y, P.Close.Width, P.Close.Height, Line,
+            Under_Pointer (P.Close.X, P.Close.Y, P.Close.Width, P.Close.Height),
+            Win.Pressed and then Under_Pointer (P.Close.X, P.Close.Y, P.Close.Width, P.Close.Height));
+         Node (Role_Button, (P.Close.X, P.Close.Y, P.Close.Width, P.Close.Height), Text ("cancel"));
+      end if;
+      if P.Name.Height > 0 then
+         Label (P.Name.X, P.Name.Y, P.Name.Width, To_String (Tab.Name));
+      end if;
+      for I in Print_Keys'Range loop
+         Setting (I);
       end loop;
-      Label (X, 100 + 32 * 11, Row_Width, Text ("print_hint"));
-      if Wide_Enough then
-         Label (X, 100 + 32 * 12, Row_Width, Text ("print_preview_hint"));
-         Print_Preview;
+      if P.Status.Height > 0 and then P.Preview.Width > 0 then
+         Label (P.Status.X, P.Status.Y, P.Status.Width, Text ("print_preview_hint"), Muted_Text_Color);
+         Node (Role_Static_Text, P.Status, Text ("print_preview_hint"));
+      end if;
+      Button (P.Print, Text ("print_document"));
+      Button (P.Cancel, Text ("cancel"));
+      if P.Preview.Width > 0 then
+         Print_Preview (P.Preview);
       end if;
    end Print_Rows;
 

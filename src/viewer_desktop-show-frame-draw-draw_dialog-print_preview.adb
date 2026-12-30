@@ -5,16 +5,23 @@ separate (Viewer_Desktop.Show.Frame.Draw.Draw_Dialog)
 --  Viewer_Print_Layout as the printed sheets are, with the pages' thumbnails in their boxes, or
 --  a plain box with the page's number while a thumbnail is not ready. Page Up and Page Down
 --  choose the side.
-procedure Print_Preview is
+procedure Print_Preview (Room : Box) is
    package Layout renames Viewer_Print_Layout;
-   Left : constant Natural := X + CW / 2;
-   Room_Width : constant Integer := CW / 2 - 20;
-   Room_Height : constant Integer := Height - 136 - 96;
+   Left : constant Natural := Room.X;
+   Room_Width : constant Integer := Room.Width;
+   Room_Height : constant Integer := Room.Height;
    Job : Viewer_Printing.Options := Print_Choice;
    Pages : Pdflib.Page_Copies.Choice_Vectors.Vector;
    --  The page each thumbnail slot was asked for on this side, so two pages never take turns in one.
    Asked : array (Thumbs'Range) of Natural := [others => 0];
 
+   --  A line under or in place of the preview, which a screen reader hears too.
+   procedure Line (At_Y : Natural; Value : String) is
+   begin
+      Label (Left, At_Y, Room_Width, Value);
+      Pane_Nodes.Append (Accessibility_Node'(Role => Role_Static_Text, X => Left, Y => At_Y, Width => Room_Width,
+                                             Height => 22, Name => To_Unbounded_String (Value), others => <>));
+   end Line;
    --  The cached thumbnail of Page, or 0.
    function Thumb_Of (Page : Positive) return Natural is
    begin
@@ -41,7 +48,7 @@ begin
    end if;
    Job.Pages := To_Unbounded_String (UTF.Encode (Wide.To_Wide_Wide_String (Field)));
    if not Viewer_Printing.Chosen (Job, Info.Pages, Pages) then
-      Label (Left, 136, Room_Width, Text ("print_no_preview"));
+      Line (Room.Y, Text ("print_no_preview"));
       return;
    end if;
    declare
@@ -57,7 +64,7 @@ begin
       Sheet_Width : constant Natural := Natural (Sheet.Width * Scale);
       Sheet_Height : constant Natural := Natural (Sheet.Height * Scale);
       Left_Edge : constant Natural := Left + (Room_Width - Sheet_Width) / 2;
-      Top_Edge : constant Natural := 136;
+      Top_Edge : constant Natural := Room.Y;
       Number : constant Positive := Integer'Min (Print_Sheet, Natural (Sides.Length));
       Clip : constant Guikit.Draw.Image_Rectangle := (Left_Edge, Top_Edge, Sheet_Width, Sheet_Height);
    begin
@@ -95,7 +102,6 @@ begin
             end;
          end if;
       end loop;
-      Label (Left, Top_Edge + Sheet_Height + 10, Room_Width,
-             Text ("print_sheet") & Number'Image & " /" & Natural (Sides.Length)'Image);
+      Line (Top_Edge + Sheet_Height + 10, Text ("print_sheet") & Number'Image & " /" & Natural (Sides.Length)'Image);
    end;
 end Print_Preview;
