@@ -216,7 +216,8 @@ procedure Publish is
       Y : constant Natural := L.Y;
       S : constant String := To_String (L.Text);
       function Is_Input return Boolean is
-        ((Searching and then Y = 140) or else (Entering and then Y = 124)
+        ((Searching and then Y = Search_Top + 5 and then L.X = Search_Places (0).X + 10)
+          or else (Entering and then Y = 124)
           or else (Info.Password /= None and then Y = 165)
           or else (Dialog in Edit_Note | Export_Path | Fill_Text | Pick_Input and then Y = 136));
       procedure Add_Field is
@@ -250,6 +251,21 @@ procedure Publish is
          end;
       end Add_Row;
 
+      --  The search field's text once, and each option's chip as a button, pressed while the option is on.
+      procedure Add_Search_Row is
+      begin
+         for I in 1 .. 3 loop
+            if L.X = Search_Places (I).X + 10 then
+               Add_Node (Role_Button, S, Search_Places (I).X, Search_Top, Search_Places (I).Width, Search_H,
+                         Active => (case I is when 1 => Draft.Literal, when 2 => Draft.Words,
+                                    when others => Draft.Invisible));
+            end if;
+         end loop;
+         if Is_Input then
+            Add_Field;
+         end if;
+      end Add_Search_Row;
+
       procedure Add_Content is
       begin
          if not Modal and then Info.Pages > 0 and then L.X < Side and then Y >= 114 then
@@ -271,6 +287,8 @@ procedure Publish is
          if Readable and then L.X = Width - Info_Room + Info_Pad then
             Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
          end if;
+      elsif Searching and then Y = Search_Top + 5 and then Dialog = Reading_Page then
+         Add_Search_Row;
       elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys and then Y >= 154 then
          declare
             I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;

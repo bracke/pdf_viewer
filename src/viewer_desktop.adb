@@ -597,6 +597,26 @@ package body Viewer_Desktop is
    begin
       return (X => (Width - W) / 2, Y => (Height - H) / 2, Width => W, Height => H);
    end Chooser_Box;
+   --  The search form, as Files' filter field: the field from Left, then a chip per option (literal, whole words,
+   --  hidden text) ending at Right. Each chip is as wide as the widest of the labels A, B and C, so the chips keep
+   --  their places whichever option is on. Index 0 is the field.
+   Search_Top : constant := 100;
+   Search_H : constant := 32;
+   type Search_Boxes is array (0 .. 3) of Box;
+   function Search_Layout (Left, Right : Natural; A, B, C : String) return Search_Boxes is
+      Cell : constant Positive := Guikit.Layout.Caret_Advance_Width (22);
+      Chip : constant Natural := 20 + Natural'Max (Guikit.Layout.Label_Pixel_Width (A, Cell),
+                                                   Natural'Max (Guikit.Layout.Label_Pixel_Width (B, Cell),
+                                                                Guikit.Layout.Label_Pixel_Width (C, Cell)));
+      Field : constant Natural := Integer'Max (120, Right - Left - 3 * (Chip + 8));
+      Result : Search_Boxes;
+   begin
+      Result (0) := (Left, Search_Top, Field, Search_H);
+      for I in 1 .. 3 loop
+         Result (I) := (Left + Field + 8 + (I - 1) * (Chip + 8), Search_Top, Chip, Search_H);
+      end loop;
+      return Result;
+   end Search_Layout;
    Chooser_Nav_Y : constant := 42;
    Chooser_Bar_H : constant := 30;
    Chooser_Head_Y : constant := 82;

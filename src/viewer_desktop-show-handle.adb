@@ -138,6 +138,24 @@ procedure Handle (E : Event) is
          Draft.Words := not Draft.Words;
       elsif Key = K.F4 then
          Draft.Invisible := not Draft.Invisible;
+      elsif E.Click then
+         --  A click on an option's chip turns it on or off, as its key does.
+         declare
+            Side : constant Natural := (if Sidebar_Shown then Side_Width else 0);
+            Boxes : constant Search_Boxes :=
+              Search_Layout (Side + 22, Width - Info_Room - 22, Text ("literal"), Text ("words"), Text ("invisible"));
+            function Hit (I : Positive) return Boolean is
+              (X in Boxes (I).X .. Boxes (I).X + Boxes (I).Width - 1
+               and then Y in Boxes (I).Y .. Boxes (I).Y + Boxes (I).Height - 1);
+         begin
+            if Hit (1) then
+               Draft.Literal := not Draft.Literal;
+            elsif Hit (2) then
+               Draft.Words := not Draft.Words;
+            elsif Hit (3) then
+               Draft.Invisible := not Draft.Invisible;
+            end if;
+         end;
       else
          Edit (Draft.Query, E, Search.Max_Query_Length);
       end if;

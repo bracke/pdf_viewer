@@ -19,6 +19,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    Whole_Left : constant Natural := (if RTL then Pane_Room else Side);
    Left_Edge : constant Natural := Whole_Left + (if Split and then Right_Pane then Half + 1 else 0);
    Clip : constant Image_Rectangle := (Left_Edge, Top, CW, CH);
+   function Search_Places return Search_Boxes is
+     (Search_Layout (Side + 22, Side + Whole_Width - 22, Text ("literal"), Text ("words"), Text ("invisible")));
    Incomplete : Boolean := False;
    procedure Rect (X, Y, DX, DY : Natural; Color : Render_Color) is
    begin
@@ -585,17 +587,43 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
              Text (if Can_Launch then "confirm" else "blocked"));
    end Link_Confirmation;
 
+   --  The search form, as Files' filter field: what is typed in guikit's search field, the options as chips beside it
+   --  that light up while on, and their keys under it. It spans the document once, split or not.
    procedure Search_Form is
+      Boxes : constant Search_Boxes := Search_Places;
+      F : Box renames Boxes (0);
+      S : constant Wide_Wide_String := Wide.To_Wide_Wide_String (Draft.Query);
+      function Bytes (N : Natural) return Natural is
+        (String'(UTF.Encode (S (S'First .. S'First + Natural'Min (N, S'Length) - 1)))'Length);
+      procedure Chip (I : Positive; Key : String; On : Boolean) is
+         C : Box renames Boxes (I);
+         Over : constant Boolean := Under_Pointer (C.X, C.Y, C.Width, C.Height);
+      begin
+         Rect (C.X, C.Y, C.Width, C.Height,
+               (if On then Selection_Color elsif Over and then Win.Pressed then Pressed_Color
+                elsif Over then Hover_Color else Pane_Color));
+         Rect (C.X, C.Y, C.Width, 1, Border_Color);
+         Rect (C.X, C.Y + C.Height - 1, C.Width, 1, Border_Color);
+         Rect (C.X, C.Y, 1, C.Height, Border_Color);
+         Rect (C.X + C.Width - 1, C.Y, 1, C.Height, Border_Color);
+         Label (C.X + 10, C.Y + 5, C.Width - 20, Text (Key), (if On then Text_Color else Muted_Text_Color));
+      end Chip;
    begin
-      Label (Side + 22, 104, CW, Text ("find_text") &
-             (if Hostkit.Host.Current = Hostkit.Host.MacOS then "   Cmd+F" else "   Ctrl+F"));
-      Label (Side + 22, 140, CW, Display_Field (Draft.Query, CW));
-      Label (Side + 22, 184, CW, "F2  " & Text ("literal") & "  "
-             & Text (if Draft.Literal then "on_state" else "off_state"));
-      Label (Side + 22, 214, CW, "F3  " & Text ("words") & "  "
-             & Text (if Draft.Words then "on_state" else "off_state"));
-      Label (Side + 22, 244, CW, "F4  " & Text ("invisible") & "  "
-             & Text (if Draft.Invisible then "on_state" else "off_state"));
+      if Split and then Right_Pane then
+         return;
+      end if;
+      Guikit.Widgets.Draw_Search_Field
+        (Background, Labels, Width, Height, F.X, F.Y, F.Width, F.Height,
+         Text_X => F.X + 10, Text_Width => Integer'Max (0, F.Width - 20), Count_Width => 0,
+         Content => UTF.Encode (S), Cursor => Bytes (Caret), Placeholder => Text ("find_text"), Count => "",
+         Line_Height => 22, Focused => True, Hovered => Under_Pointer (F.X, F.Y, F.Width, F.Height),
+         Selected_From => Bytes (Natural'Min (Caret, Origin)), Selected_To => Bytes (Natural'Max (Caret, Origin)));
+      Chip (1, "literal", Draft.Literal);
+      Chip (2, "words", Draft.Words);
+      Chip (3, "invisible", Draft.Invisible);
+      Label (F.X, F.Y + F.Height + 14, Boxes (3).X + Boxes (3).Width - F.X,
+             "F2  " & Text ("literal") & "    F3  " & Text ("words") & "    F4  " & Text ("invisible"),
+             Muted_Text_Color);
    end Search_Form;
 
    procedure Number_Form is

@@ -432,8 +432,10 @@ opening attachments and form submission are disabled.
 
 ## Find and select text
 
-Ctrl+F opens search. Use F2 for literal matching, F3 for whole words and F4
-to include or omit invisible text. Enter starts the search. Outside the
+Ctrl+F opens search, drawn as Files' filter field with a chip beside it for
+each option. Click a chip, or use F2 for literal matching, F3 for whole words
+and F4 to include or omit invisible text; a chip is lit while its option is
+on. Enter starts the search. Outside the
 dialog, Ctrl+J opens the results sidebar. F3 and Shift+F3 navigate results
 and Esc cancels. Search follows
 pdflib's heuristic reading order. Scans with no embedded text need OCR

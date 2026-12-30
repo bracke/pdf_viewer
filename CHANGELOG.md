@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* The search form, as Files' filter field: Ctrl+F shows guikit's search field with the caret and selection, and
+  after it a chip per option (literal, whole words, hidden text) in Files' scope chip look, lit while the option is
+  on. A click on a chip turns its option on or off, as F2, F3 and F4 still do, and the keys are listed under the
+  field. Screen readers hear the chips as buttons, pressed while on. It spans the document once in split view.
 * The information pane, as Files shows its own: Ctrl+I, the toolbar's information button or a new Info toggle at
   the right end of the bottom bar opens it at the window's end beside the page, which narrows to make room. It
   draws Files' band along its top and line along its edge, the document's name as a bold heading, then Files'
