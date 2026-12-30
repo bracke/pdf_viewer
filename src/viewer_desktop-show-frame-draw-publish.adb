@@ -264,12 +264,6 @@ procedure Publish is
                    (if Info.Pages > 0 and then not Readable and then Length (Message) = 0
                     then Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image else S),
                    L.X, Y, L.Width, 24);
-      elsif Choosing and then Y >= 114 and then not Folder.Names.Is_Empty then
-         declare
-            I : constant Positive := Viewer_Chooser.First (Folder, Height) + (Y - 114) / 28;
-         begin
-            Add_Node (Role_List_Item, S, L.X, Y, L.Width, 24, (Pick, I), Active => I = Folder.Selected);
-         end;
       elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys and then Y >= 154 then
          declare
             I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;
@@ -360,6 +354,30 @@ procedure Publish is
       end loop;
    end Add_Palette;
 
+   --  The file chooser's breadcrumbs and entries, as it drew them, and the labels around them. A breadcrumb's pick
+   --  number follows the entries', which tells them apart.
+   procedure Add_Chooser is
+      Crumb, Row : Natural := 0;
+      First : constant Positive := Viewer_Chooser.First (Folder, Chooser_Rows (Height));
+   begin
+      for N of Pane_Nodes loop
+         if N.Role = Role_Button then
+            Crumb := Crumb + 1;
+            Add_Node (Role_Button, To_String (N.Name), N.X, N.Y, N.Width, N.Height,
+                      (Pick, Folder.Names.Last_Index + Crumb), Description => To_String (N.Description));
+         else
+            Row := Row + 1;
+            Add_Node (Role_List_Item, To_String (N.Name), N.X, N.Y, N.Width, N.Height, (Pick, First + Row - 1),
+                      Active => N.Selected);
+         end if;
+      end loop;
+      for L of Labels loop
+         if not (for some N of Pane_Nodes => L.X in N.X .. N.X + N.Width and then L.Y in N.Y .. N.Y + N.Height) then
+            Add_Label (L);
+         end if;
+      end loop;
+   end Add_Chooser;
+
    --  The page overview is a list of its pages, the chosen one focused; its labels are the items' names.
    procedure Add_Overview is
    begin
@@ -405,6 +423,8 @@ begin
       Add_Pane;
    elsif Palette then
       Add_Palette;
+   elsif Choosing then
+      Add_Chooser;
    else
       for L of Labels loop
          Add_Label (L);

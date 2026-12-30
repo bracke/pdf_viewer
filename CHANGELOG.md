@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* File chooser, as Files lists a folder: a path bar of breadcrumbs with chevrons, each a button for its folder and
+  the first ones giving way to an ellipsis when they do not fit, above rows drawn with guikit's item grid: Files'
+  folder, PDF and parent icons in their colours, the chosen row selected, the one pointed at lit, every other one
+  shaded, and a scrollbar when not all fit. An empty folder says so. Screen readers hear the breadcrumbs as
+  buttons that open their folders.
 * Command palette, as Files has it: guikit's palette, centred near the top over the dimmed window, with a search
   field, the keys of each command beside it, a close button and a scrollbar. Typing finds commands by name or by
   their keys; a click outside closes it. Screen readers still hear each command as a menu item that runs it.

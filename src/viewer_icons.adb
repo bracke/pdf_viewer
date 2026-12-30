@@ -42,6 +42,13 @@ package body Viewer_Icons is
    procedure Draw
      (Into : in out Triangle_Command_Vectors.Vector; Icon : Icon_Asset; X, Y, Size : Natural; Color : Render_Color)
    is
+   begin
+      Draw (Into, Icon, X, Y, Size, Role_Colors'(others => Color));
+   end Draw;
+
+   procedure Draw
+     (Into : in out Triangle_Command_Vectors.Vector; Icon : Icon_Asset; X, Y, Size : Natural; Colors : Role_Colors)
+   is
       --  A grid coordinate on the frame, at sub-pixel precision, so small icons keep their proportions.
       function PX (G : Natural) return Float is (Float (X) + Float (Size) * Float (G) / Float (Icon.Grid));
       function PY (G : Natural) return Float is (Float (Y) + Float (Size) * Float (G) / Float (Icon.Grid));
@@ -56,12 +63,13 @@ package body Viewer_Icons is
             X2 : constant Float := PX (R.Grid_X + R.Grid_W);
             Y2 : constant Float := PY (R.Grid_Y + R.Grid_H);
          begin
-            Into.Append (Triangle_Command'(X1, Y1, X2, Y1, X2, Y2, Color));
-            Into.Append (Triangle_Command'(X1, Y1, X2, Y2, X1, Y2, Color));
+            Into.Append (Triangle_Command'(X1, Y1, X2, Y1, X2, Y2, Colors (R.Role)));
+            Into.Append (Triangle_Command'(X1, Y1, X2, Y2, X1, Y2, Colors (R.Role)));
          end;
       end loop;
       for T of Icon.Triangles loop
-         Into.Append (Triangle_Command'(PX (T.X1), PY (T.Y1), PX (T.X2), PY (T.Y2), PX (T.X3), PY (T.Y3), Color));
+         Into.Append (Triangle_Command'(PX (T.X1), PY (T.Y1), PX (T.X2), PY (T.Y2), PX (T.X3), PY (T.Y3),
+                                        Colors (T.Role)));
       end loop;
    end Draw;
 

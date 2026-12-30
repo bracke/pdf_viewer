@@ -22,4 +22,19 @@ package Viewer_Icons is
      (Into : in out Guikit.Draw.Triangle_Command_Vectors.Vector; Icon : Guikit.Draw.Icon_Asset; X, Y, Size : Natural;
       Color : Guikit.Draw.Render_Color);
 
+   --  The colour each of an icon's roles is drawn in, as Files colours its file icons.
+   type Role_Colors is array (Guikit.Draw.Icon_Asset_Color_Role) of Guikit.Draw.Render_Color;
+
+   --  Append an icon's shapes, fitted to a square, as triangles in their roles' colours.
+   --
+   --  @param Into The triangles of the frame.
+   --  @param Icon The icon; an invalid one adds nothing.
+   --  @param X The square's left edge in pixels.
+   --  @param Y The square's top edge in pixels.
+   --  @param Size The square's side in pixels.
+   --  @param Colors The colour of each role.
+   procedure Draw
+     (Into : in out Guikit.Draw.Triangle_Command_Vectors.Vector; Icon : Guikit.Draw.Icon_Asset; X, Y, Size : Natural;
+      Colors : Role_Colors);
+
 end Viewer_Icons;

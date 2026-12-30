@@ -179,15 +179,33 @@ procedure Handle (E : Event) is
       end if;
    end Menu_Input;
 
+   --  A click on a breadcrumb opens its folder; on a row it chooses the entry, which Enter then opens; both as the
+   --  last frame drew them.
+   procedure Chooser_Click is
+      Row : Natural := 0;
+   begin
+      for N of Pane_Nodes loop
+         Row := Row + (if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_List_Item) then 1 else 0);
+         if X in N.X .. N.X + N.Width - 1 and then Y in N.Y .. N.Y + N.Height - 1 then
+            if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Button) then
+               Browse (To_String (N.Description));
+            else
+               Folder.Selected := Viewer_Chooser.First (Folder, Chooser_Rows (Height)) + Row - 1;
+               Key := K.Enter;
+            end if;
+            return;
+         end if;
+      end loop;
+   end Chooser_Click;
    procedure Chooser_Input is
    begin
       if Key = K.Escape then
          Choosing := False;
+      elsif not Browsing and then E.Click and then Folder.Names.Is_Empty then
+         Chooser_Click;
       elsif not Browsing and then not Folder.Names.Is_Empty then
-         if E.Click and then Y >= 112 then
-            Folder.Selected := Integer'Min (Folder.Names.Last_Index, Viewer_Chooser.First (Folder, Height)
-                                            + (Y - 112) / 28);
-            Key := K.Enter;
+         if E.Click then
+            Chooser_Click;
          end if;
          if Key = K.Enter then
             declare

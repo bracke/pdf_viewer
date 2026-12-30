@@ -607,30 +607,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    --  The command palette, as Files shows its own: guikit's palette over the dimmed window.
    procedure Command_Menu is separate;
 
-   procedure File_Chooser is
-   begin
-      Label (16, 80, Width, (if Browsing then Text ("loading") else To_String (Folder.Folder)));
-      if Folder.Partial then
-         Label (Width / 2, 80, Width / 2, Text ("partial"));
-      end if;
-      if not Browsing then
-         if Folder.Failed then
-            Label (16, 112, Width, Text ("io_failure"), Error_Text_Color);
-         else
-            declare
-               First : constant Positive := Viewer_Chooser.First (Folder, Height);
-            begin
-               for I in First .. Folder.Names.Last_Index loop
-                  exit when 112 + (I - First) * 28 >= Height - 24;
-                  if Folder.Selected = I then
-                     Rect (12, 112 + (I - First) * 28, Width, 26, Selected_Item_Color);
-                  end if;
-                  Label (18, 114 + (I - First) * 28, Width, Folder.Names (I));
-               end loop;
-            end;
-         end if;
-      end if;
-   end File_Chooser;
+   --  The file chooser, as Files lists a folder: a path bar of breadcrumbs, then a row with an icon for each entry.
+   procedure File_Chooser is separate;
 
    procedure Welcome is
    begin

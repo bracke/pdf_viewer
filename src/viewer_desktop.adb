@@ -3,6 +3,7 @@ with Guikit.Mirroring;
 with Guikit.Layout;
 with Guikit.Segmented;
 with Guikit.Command_Palette;
+with Guikit.Item_Grid;
 with Guikit.Settings_Panel;
 with Glfw.Input.Keys.Codes;
 with Viewer_Settings_Form;
@@ -575,6 +576,15 @@ package body Viewer_Desktop is
          end if;
       end loop;
    end Pick_Command;
+
+   --  The file chooser, as Files lists a folder: its path bar below the toolbar, then a row for each entry.
+   Chooser_Path_Y : constant := 82;
+   Chooser_Path_H : constant := 30;
+   Chooser_Rows_Y : constant := 120;
+   Chooser_Line : constant := 22;
+   function Chooser_Step return Positive is (Guikit.Item_Grid.Row_Step (Guikit.Item_Grid.Details, 1_000, Chooser_Line));
+   function Chooser_Rows (Height : Natural) return Positive is
+     (Integer'Max (1, (Height - 32 - Chooser_Rows_Y) / Chooser_Step));
 
    --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
    function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is

@@ -32,7 +32,7 @@ package Viewer_Chooser is
    function Resolve (Value : Listing; Name : String) return String;
    --  Compute the first visible row for a selection.
    --  @param Value Current folder listing.
-   --  @param Height Available frame height.
-   --  @return One-based row index.
-   function First (Value : Listing; Height : Positive) return Positive;
+   --  @param Rows How many rows fit.
+   --  @return One-based row index, so the selection is among the rows shown.
+   function First (Value : Listing; Rows : Positive) return Positive;
 end Viewer_Chooser;

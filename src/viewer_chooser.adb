@@ -9,8 +9,8 @@ package body Viewer_Chooser is
    package D renames Ada.Directories;
    package Sorting is new Paths.Generic_Sorting;
 
-   function First (Value : Listing; Height : Positive) return Positive is
-     (Integer'Max (1, Value.Selected - Integer'Max (0, (Height - 164) / 28)));
+   function First (Value : Listing; Rows : Positive) return Positive is
+     (Integer'Max (1, Value.Selected - (Rows - 1)));
 
    function Is_Root (Folder : String) return Boolean is
       Length : constant Natural := Hostkit.Path_Text.Root_Length (Folder);
