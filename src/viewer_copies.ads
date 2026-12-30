@@ -69,13 +69,19 @@ package Viewer_Copies is
    --  @param Kind The change.
    --  @return True when allowed.
    function May (Doc : Pdflib.Documents.Document; Kind : Change) return Boolean;
+   --  The folder of the bundled URW base 35 fonts: beside the program, else under the working directory or its
+   --  parent, as the tests run; "" when none is there.
+   --  @return The folder.
+   function Standard_Fonts return String;
+
    --  May for a document whose encryption is Info.
    --  @param Info Its encryption.
    --  @param Kind The change.
    --  @return True when allowed.
    function May (Info : Pdflib.Security.Security_Info; Kind : Change) return Boolean;
    --  Open a source as pdflib reads it and check that it is still the file whose
-   --  fingerprint the state holds.
+   --  fingerprint the state holds. The document is given the bundled standard fonts (Standard_Fonts), as the
+   --  window's documents are, so pages in Helvetica, Times and the other base fonts draw as they do on screen.
    --  @param Source Original PDF path; a link is refused.
    --  @param Digest Expected fingerprint in hexadecimal.
    --  @param Input Receives the open file.

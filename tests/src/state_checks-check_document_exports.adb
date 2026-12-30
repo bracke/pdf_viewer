@@ -165,6 +165,16 @@ begin
          D.Delete_File (Temp & "/low.tif");
          D.Delete_File (Boxed);
       end;
+      --  Text in a base font the document does not embed, drawn from the bundled standard fonts.
+      declare
+         Reader : constant String := Temp & "/reader.png";
+      begin
+         Assert (Viewer_Page_Files.Save_Page (Store, Marked, Original, Reader, 1, False, True) = Ready,
+                 "the sample page as an image");
+         Assert (Dark (Decoded (Reader, Imagelib.PNG, "sample page")) > 20,
+                 "its Helvetica text drawn:" & Dark (Decoded (Reader, Imagelib.PNG, "sample page"))'Image);
+         D.Delete_File (Reader);
+      end;
       --  The text of every page.
       Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, Text_Path, False, False) = Refused,
               "text refused without the copy permission");

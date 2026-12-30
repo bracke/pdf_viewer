@@ -7,6 +7,7 @@ with CryptoLib.Secure_Wipe;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
+with Hostkit.Resources;
 with Hostkit.Metadata;
 with Viewer_Highlights;
 
@@ -220,6 +221,16 @@ package body Viewer_Copies is
       return Drawn = CryptoLib.Errors.Ok;
    end Keep;
 
+   function Standard_Fonts return String is
+      Folder : constant String := "share/fonts/urw-base35";
+      Beside : constant String := Hostkit.Resources.Beside_Executable (Folder);
+      function Here (Path : String) return Boolean is
+        (Hostkit.Fs."=" (Hostkit.Fs.Kind_Of (Path), Hostkit.Fs.Directory_Entry));
+   begin
+      return (if Here (Beside) then Beside elsif Here (Folder) then Folder
+              elsif Here ("../" & Folder) then "../" & Folder else "");
+   end Standard_Fonts;
+
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
@@ -267,6 +278,14 @@ package body Viewer_Copies is
       end if;
       if Result = Pdflib.Success then
          Doc.Fingerprint (Hash, Result);
+      end if;
+      if Result = Pdflib.Success and then Standard_Fonts /= "" then
+         declare
+            Fonts : Pdflib.Status;
+         begin
+            --  Without them text in a base font is left out; the document is still usable.
+            Doc.Set_Standard_Font_Directory (Standard_Fonts, Fonts);
+         end;
       end if;
       Outcome :=
         (if Unlock and then Result = Pdflib.Password_Required then Local.Needs_Password

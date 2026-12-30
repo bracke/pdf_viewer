@@ -601,3 +601,16 @@ at the resolution of the new Export setting (72, 150, 300 or 600 DPI).
 - Fault checks: with Helvetica always chosen, the text box check failed; with
   JPEG paths written as PNG, the JPEG check failed; with the TIFF's pixels left
   white, the TIFF check failed. All restored; the suite passed 13 of 13.
+
+## Standard fonts in exports, 30 December 2026
+
+At the user's request. Testing JPEG and TIFF showed that a page in Helvetica
+came out blank: Viewer_Copies.Open, which every export, print job and
+comparison uses, never gave the document the bundled URW fonts that the
+window's sessions get. Open now sets them (Viewer_Copies.Standard_Fonts: beside
+the program, else under the working directory or its parent).
+
+- State_Checks.Check_Document_Exports passed: the sample page saved as PNG has
+  its Helvetica text drawn.
+- Fault check: with the fonts not set, it failed ("its Helvetica text drawn: 0").
+  Restored; the suite passed 13 of 13.

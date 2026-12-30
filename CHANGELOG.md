@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Page images, printing and the other exports draw text in Helvetica, Times and the other base fonts a document
+  does not embed. They opened documents without the bundled standard fonts, so that text was left out; the
+  window always had them.
 * Comments and form values in other alphabets (pdflib D65): text boxes, stamps and filled-in fields written into
   a copy are shaped and drawn in an embedded font when their text is not Latin, as headers and footers are.
 * Page images as PNG, JPEG or TIFF, by the path's ending, at 72, 150, 300 or 600 DPI as the new Export setting
