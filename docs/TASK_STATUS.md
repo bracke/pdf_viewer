@@ -529,3 +529,29 @@ annotations as marks in one step to undo.
   desktop check failed at stage 4. Both restored.
 - Validation and development builds passed in all three roots; the 13 tests
   and 14 development checks passed. Live frame skipped.
+
+## Whole-document exports and the document's own comments, 30 December 2026
+
+At the user's request, a whole document exported as page images or text, and the
+document's own comments in exported comments files, on pdflib D63.
+"Save every page as PNG images" writes each page as the single-page export does,
+to the chosen name with "-N" before ".png", checking every name first. "Save the
+text as" writes every page's text to one UTF-8 file, a form feed between pages.
+"Export comments as" writes the document's own annotations, as the tab changed
+them, before the marks, and is offered for any document.
+
+- State_Checks.Check_Document_Exports passed: a page and a blank page are written
+  to every-1.png and every-2.png, both PNG, with no file under the chosen name;
+  refused without the copy permission or for another ending; a taken page file
+  stops the export before anything is written unless replacing is approved; the
+  text holds the first page's "Reader", then a form feed; the source is never
+  the text file's path. A PDF with a note and a rectangle exports both, and
+  removing either one leaves it out.
+- Fault checks: exported without the tab's edits, the removal check failed
+  ("each annotation left out when removed: 0"); with a line feed for the form
+  feed, the text check failed. Both restored; the suite passed 13 of 13.
+- Validation and development builds passed in all three roots; the 13 tests and
+  14 development checks passed. Live frame skipped.
+- pdflib's gate: everything passed except the dependency-link-closure lane and
+  the Linux lane with it, which fail on zlib's foreign imports as before. The
+  Windows and macOS lanes and the release dependencies are pending.

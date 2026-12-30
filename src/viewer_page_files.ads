@@ -47,6 +47,38 @@ package Viewer_Page_Files is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
       Replace, Permitted : Boolean) return Viewer_State.Outcome;
 
+   --  The most pages written as images at once.
+   Most_Page_Files : constant := 10_000;
+
+   --  Write every page as a PNG image, page N to Path with "-N" before its ".png", as a split names its parts.
+   --  Every path is checked before anything is written.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state of the document.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output ending in .png.
+   --  @param Replace Explicit overwrite approval, for every page's file.
+   --  @param Permitted Session export authorization.
+   --  @return Ready, Exists when a page's file exists without approval, Needs_Password for an encrypted
+   --  document no held password opens, Refused (path, permission, repaired document, more than
+   --  Most_Page_Files pages, a page that does not render or another file) or Failed.
+   function Save_Pages
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+
+   --  Write the document's text as UTF-8, page after page, a form feed between pages. Hidden text and the
+   --  text of annotations are left out; a page whose text cannot be read is left empty.
+   --  @param Store Private directory to protect.
+   --  @param Value Frozen state of the document.
+   --  @param Source Original PDF path.
+   --  @param Path User-selected output ending in .txt.
+   --  @param Replace Explicit overwrite approval.
+   --  @param Permitted Session export authorization.
+   --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
+   --  opens, Refused (path, permission, repaired document or another file) or Failed.
+   function Save_Text
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+
    --  Write an unchanged copy of the document.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.

@@ -39,6 +39,8 @@ package Viewer_Settings is
    --  @enum Export_MD Write Markdown.
    --  @enum Export_PDF Save a copy of the PDF with the marks as annotations.
    --  @enum Export_Page Save the current page as a PNG image.
+   --  @enum Export_All_Pages Save every page as a PNG image.
+   --  @enum Export_Text Save the document's text as a plain text file.
    --  @enum Save_Copy Save an unchanged copy of the PDF.
    --  @enum Save_Attachment Save the selected attached file.
    --  @enum Trust_Certificate Trust the certificates of a file for signature checks.
@@ -152,8 +154,8 @@ package Viewer_Settings is
    --  @enum Reset_Settings Put every setting the settings panel shows back to its default.
    --  @enum Show_Overview Show or hide the page overview, a grid of every page's thumbnail.
    type Action is (Unassigned, Open_File, Search, Bookmark, Add_Note, Highlight, Show_Marks,
-                   Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy, Save_Attachment, Trust_Certificate,
-                   Trusted_List, Forget_Trust, Information,
+                   Export_JSON, Export_MD, Export_PDF, Export_Page, Export_All_Pages, Export_Text, Save_Copy,
+                   Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Information,
                    Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results,
                    Show_Outline, Show_Annotations, Show_Local, Show_Thumbnails,
                    Fit_Page, Fit_Width, Larger, Smaller,

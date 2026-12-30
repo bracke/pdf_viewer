@@ -387,7 +387,8 @@ procedure Handle_Dialog (E : Event) is
       procedure Queue_Export is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
-                                    when Export_Page => Write_PNG, when Save_Copy => Write_Copy,
+                                    when Export_Page => Write_PNG, when Export_All_Pages => Write_All_PNG,
+                                    when Export_Text => Write_Text, when Save_Copy => Write_Copy,
                                     when Arrange_Pages | Merge_PDF | Split_PDF => Write_Pages,
                                     when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Whole documents exported: "Save every page as PNG images" writes each page to a file of its own (book-1.png,
+  book-2.png, ...), checking every name before it writes; "Save the text as" writes every page's text to one
+  UTF-8 file, a form feed between pages.
+* "Export comments as" includes the document's own comments, as the tab changed them (pdflib D63), so it is
+  offered for any document.
 * Copies with text on every page (pdflib D61): "Save a copy with a footer as", "with a header as", "with a
   watermark as" and "with Bates numbers as" ask for the text, or the first Bates number, then the new PDF's path.
   {page}, {pages} and {bates} become each page's number, the page count and its Bates number.

@@ -346,13 +346,14 @@ numbers in each page's lower right corner. The text is set in Helvetica and
 must use Latin letters; other text is refused. An encrypted document's copy
 keeps its protection, and its permissions must allow changes.
 
-"Export comments as" writes the highlights, notes and drawings to an XFDF file,
-or an FDF file when the path ends in .fdf, which Acrobat, Okular and other PDF
-readers import. "Import comments from" reads such a file, up to 16 MB, on a
+"Export comments as" writes the document's own comments, as the tab changed
+them (removed ones left out, new texts, colours and places taken), and the
+highlights, notes and drawings to an XFDF file, or an FDF file when the path
+ends in .fdf, which Acrobat, Okular and other PDF readers import. Pop-ups,
+links and form fields are not comments and are left out. "Import comments from" reads such a file, up to 16 MB, on a
 background task and adds its annotations as marks, as one step to undo; the
 message says how many were added and how many of other kinds, or on pages the
-document lacks, were left out. The document's own annotations stay where they
-are, and neither command writes the PDF.
+document lacks, were left out. Neither command writes the PDF.
 
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
@@ -410,6 +411,14 @@ of the PDF" writes the file's bytes unchanged. Both reopen the source and
 check that it is still the same file, asking for an encrypted document's
 password; the image follows the document's permission to copy text, and the
 copy of an encrypted document stays encrypted.
+
+"Save every page as PNG images" writes each page the same way to a file of
+its own: for book.png, page 1 goes to book-1.png, page 2 to book-2.png and so
+on. Every name is checked first, so a file already there stops the export
+before anything is written unless you agree to replace it. "Save the text as"
+writes the text of every page to one UTF-8 .txt file, a form feed between
+pages, without hidden text or the text of comments; a page whose text cannot
+be read is left empty. Both follow the document's permission to copy text.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux

@@ -9,7 +9,10 @@ with Pdflib.Diagnostics;
 with Pdflib.Display_Lists;
 with Pdflib.Pages;
 with Pdflib.Rendering;
+with Pdflib.Text;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Viewer_Copies;
+with Viewer_Page_Copies;
 with Viewer_Sources;
 
 package body Viewer_Page_Files is
@@ -176,6 +179,98 @@ package body Viewer_Page_Files is
       end if;
       return Write (Store, Value, Source, Path, Replace);
    end Save_Page;
+
+   function Save_Pages
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome
+   is
+      --  The path chosen names no file of its own, so only its form counts here.
+      Check : Local.Outcome := Local.Target (Store, Source, Path, "png", Replace => True);
+      Input : aliased Viewer_Sources.File;
+      Library : Pdflib.Contexts.Context;
+      Doc : Pdflib.Documents.Document;
+      Count : Natural;
+   begin
+      if not Permitted then
+         return Local.Refused;
+      elsif Check /= Local.Ready then
+         return Check;
+      end if;
+      Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
+      if Check /= Local.Ready then
+         return Check;
+      end if;
+      Count := Pdflib.Pages.Count (Doc);
+      if Count = 0 or else Count > Most_Page_Files then
+         return Local.Refused;
+      end if;
+      --  Every path first, so that a taken name stops the export before anything is written.
+      for Page in 1 .. Count loop
+         Check := Local.Target (Store, Source, Viewer_Page_Copies.Part_Path (Path, Page), "png", Replace);
+         if Check /= Local.Ready then
+            return Check;
+         end if;
+      end loop;
+      for Page in 1 .. Count loop
+         declare
+            Target : constant String := Viewer_Page_Copies.Part_Path (Path, Page);
+            Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Target);
+            Rendered : Boolean := True;
+            procedure Produce (Put : not null access procedure (Data : String); Ok : out Boolean) is
+               Picture : Imagelib.Image;
+            begin
+               Render (Doc, Page, Picture, Ok);
+               Rendered := Ok;
+               if Ok then
+                  Put_Bytes (Imagelib.Encoding.To_PNG (Picture), Put);
+               end if;
+            end Produce;
+         begin
+            if not Viewer_Files.Write_Parts (Target, Present and then Replace, Produce'Access) then
+               return (if Rendered then Local.Failed else Local.Refused);
+            end if;
+         end;
+      end loop;
+      return (if Input.Current then Local.Ready else Local.Refused);
+   end Save_Pages;
+
+   function Save_Text
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Replace, Permitted : Boolean) return Viewer_State.Outcome
+   is
+      procedure Fill
+        (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
+         Put : not null access procedure (Data : String); Ok : out Boolean)
+      is
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+         Code : Pdflib.Status;
+      begin
+         for Page in 1 .. Pdflib.Pages.Count (Doc) loop
+            declare
+               List : Pdflib.Display_Lists.Display_List;
+               Data : Pdflib.Text.Extracted_Text;
+            begin
+               if Page > 1 then
+                  Put ([1 => Character'Val (12)]);
+               end if;
+               List.Build (Doc, Page, Log, Code, Mode => Pdflib.Display_Lists.Best_Effort, Annotations => False);
+               if Code in Pdflib.Success | Pdflib.Incomplete_Rendering then
+                  Pdflib.Text.Extract (List, Data, Log, Code, (Include_Invisible => False, others => <>));
+                  if Code in Pdflib.Success | Pdflib.Incomplete_Rendering | Pdflib.Incomplete_Text then
+                     Put (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Pdflib.Text.Text (Data)));
+                  end if;
+               end if;
+            end;
+         end loop;
+         Ok := Input.Current;
+      end Fill;
+      function Write is new Write_Checked ("txt", Fill);
+   begin
+      if not Permitted then
+         return Local.Refused;
+      end if;
+      return Write (Store, Value, Source, Path, Replace);
+   end Save_Text;
 
    function Save_As
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;

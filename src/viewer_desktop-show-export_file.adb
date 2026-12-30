@@ -23,6 +23,10 @@ begin
       when Write_PNG =>
          return Viewer_Page_Files.Save_Page
            (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
+      when Write_All_PNG =>
+         return Viewer_Page_Files.Save_Pages (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
+      when Write_Text =>
+         return Viewer_Page_Files.Save_Text (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
       when Write_Copy =>
          return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
       when Write_In_Place | Write_Pages_In_Place =>

@@ -71,7 +71,9 @@ begin
       when Browse_Marks => Dialog := Mark_List;
       when Recent_Files => Dialog := Recent_List;
       when Clear_Recent | Reset_Marks | Forget_State | Forget_Trust => Dialog := Confirm_Action;
-      when Export_JSON | Export_MD | Export_PDF | Export_Page | Save_Copy | Trust_Certificate => Dialog := Export_Path;
+      when Export_JSON | Export_MD | Export_PDF | Export_Page | Export_All_Pages | Export_Text | Save_Copy
+         | Trust_Certificate =>
+         Dialog := Export_Path;
       when Save_Attachment => Save_File (Chosen_File, Chosen_Name);
       when Arrange_Pages | Merge_PDF | Split_PDF => Pick_Pages;
       when Save_In_Place => Save_Or_Ask;

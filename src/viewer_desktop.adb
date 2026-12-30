@@ -256,7 +256,8 @@ package body Viewer_Desktop is
    type Fit_Mode is (Whole, Across, Free);
    type Command is
      (Menu, Choose, Go_To, Go_Back, Go_Forward, Show_Info,
-      Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page, Save_Copy,
+      Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page,
+      Export_All_Pages, Export_Text, Save_Copy,
       Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
       Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
       Recolour_Annotation, Save_In_Place, Save_Pages_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry,
@@ -422,6 +423,8 @@ package body Viewer_Desktop is
       Config.Export_MD => Export_MD,
       Config.Export_PDF => Export_PDF,
       Config.Export_Page => Export_Page,
+      Config.Export_All_Pages => Export_All_Pages,
+      Config.Export_Text => Export_Text,
       Config.Save_Copy => Save_Copy,
       Config.Save_Attachment => Save_Attachment,
       Config.Trust_Certificate => Trust_Certificate,

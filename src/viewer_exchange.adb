@@ -34,7 +34,8 @@ package body Viewer_Exchange is
       return Viewer_State.Outcome
    is
       Kind : constant Exchange.Format := (if Ends_With (Path, ".fdf") then Exchange.FDF else Exchange.XFDF);
-      Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Value);
+      Marks : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Value);
+      Items : Copies.Markup_Vectors.Vector;
       Check : Local.Outcome :=
         Local.Target (Store, Source, Path, (if Kind = Exchange.FDF then "fdf" else "xfdf"), Replace);
       Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
@@ -59,12 +60,27 @@ package body Viewer_Exchange is
    begin
       if Check /= Local.Ready then
          return Check;
-      elsif Items.Is_Empty then
-         return Local.Refused;
       end if;
       Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
       if Check /= Local.Ready then
          return Check;
+      end if;
+      --  The document's own annotations as the tab changed them, then the marks.
+      declare
+         Left_Out : Natural;
+      begin
+         Exchange.Document_Markups (Doc, Viewer_Copies.Edits (Value), Items, Left_Out, Written);
+      end;
+      if Written /= Pdflib.Success then
+         return (if Written in Pdflib.Invalid_Document | Pdflib.Resource_Limit_Exceeded then Local.Refused
+                 else Local.Failed);
+      end if;
+      for M of Marks loop
+         exit when Natural (Items.Length) >= Copies.Max_Markups;
+         Items.Append (M);
+      end loop;
+      if Items.Is_Empty then
+         return Local.Refused;
       elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Fill'Access) then
          return Local.Ready;
       end if;

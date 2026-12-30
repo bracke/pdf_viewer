@@ -221,7 +221,8 @@ procedure Synchronize is
             end if;
          when Add_Trust | Remove_Trust | Clear_Trust =>
             Trust_Result;
-         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
+         when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_All_PNG | Write_Text
+            | Write_Copy | Write_Attachment | Write_Pages
             | Write_Redacted | Write_Smaller | Write_Signed | Write_Protected | Write_Unprotected | Write_In_Place
             | Write_Pages_In_Place | Print_Job | Write_Stamped | Write_Comments | Read_Comments =>
             Written (Item);

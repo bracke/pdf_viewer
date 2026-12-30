@@ -41,7 +41,8 @@ function Enabled (Op : Command) return Boolean is
    --  Whether a command that writes a file or the trusted certificates can run.
    function Saving_Enabled (Op : Command) return Boolean is
      (case Op is
-         when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
+         when Export_JSON | Export_MD | Export_PDF | Export_Page | Export_All_Pages | Export_Text =>
+            Export_Enabled (Op),
          when Save_Copy => Has_State,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
          when Arrange_Pages | Merge_PDF | Split_PDF => Change_Enabled (Viewer_Copies.Assemble),
@@ -52,8 +53,7 @@ function Enabled (Op : Command) return Boolean is
          when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)
            and then States (Tabs (Current).Slot).Data.Encrypted,
          when Stamp_Footer .. Stamp_Bates => Change_Enabled (Viewer_Copies.Modify),
-         when Export_Comments => Has_State and then Can_Write
-           and then (for some M of States (Tabs (Current).Slot).Data.Entries => M.Kind /= Local.Bookmark),
+         when Export_Comments => Has_State,
          when Import_Comments => Can_Edit,
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
          when Trust_Certificate => Can_Write,

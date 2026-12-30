@@ -73,7 +73,8 @@ is
       return Start;
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
-                         Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Pages_In_Place,
+                         Write_PNG, Write_All_PNG, Write_Text, Write_Copy, Write_Attachment,
+                         Write_Pages, Write_In_Place, Write_Pages_In_Place,
                          Write_Redacted, Write_Smaller, Write_Signed, Write_Protected, Write_Unprotected,
                          Write_Stamped, Write_Comments, Read_Comments, Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
@@ -249,6 +250,7 @@ is
          else Ada.Characters.Handling.To_Lower (Intent'Image) & "_hint")
       elsif Intent = Export_Comments then "export_comments_hint"
       elsif Intent = Import_Comments then "import_comments_hint"
+      elsif Intent = Export_All_Pages then "export_all_pages_hint" elsif Intent = Export_Text then "export_text_hint"
       else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;
