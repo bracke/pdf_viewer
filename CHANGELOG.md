@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Headers, footers and watermarks in other alphabets (pdflib D64): Arabic, Urdu, Hebrew, Greek and other text is
+  shaped, set right to left where it should be and drawn in an embedded TrueType font, the bundled DejaVu Sans or,
+  when it lacks a letter, a system font that has them all. Arabic, Hebrew, Farsi, Urdu and Yiddish offer footers
+  and watermarks in their own words.
 * Whole documents exported: "Save every page as PNG images" writes each page to a file of its own (book-1.png,
   book-2.png, ...), checking every name before it writes; "Save the text as" writes every page's text to one
   UTF-8 file, a form feed between pages.

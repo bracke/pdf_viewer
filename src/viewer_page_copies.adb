@@ -685,7 +685,9 @@ package body Viewer_Page_Copies is
 
    function Save_Stamped
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Stamp : Copies.Stamping;
-      Replace : Boolean) return Viewer_State.Outcome
+      Replace : Boolean;
+      Fonts : Viewer_Stamp_Text.Font_Lists.Vector := Viewer_Stamp_Text.Font_Lists.Empty_Vector)
+      return Viewer_State.Outcome
    is
       Check : constant Local.Outcome := Target (Store, Source, "", Path, Replace);
    begin
@@ -694,7 +696,8 @@ package body Viewer_Page_Copies is
       end if;
       return Write_Copy (Value, Source, "", Path, Copies.Choice_Vectors.Empty_Vector, Replace, "",
                          Copies.Choice_Vectors.Empty_Vector, Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False,
-                         Copies.Choice_Vectors.Empty_Vector, 8#600#, Need => Viewer_Copies.Modify, Stamp => Stamp);
+                         Copies.Choice_Vectors.Empty_Vector, 8#600#, Need => Viewer_Copies.Modify,
+                         Stamp => Viewer_Stamp_Text.Prepared (Stamp, Fonts));
    end Save_Stamped;
 
 end Viewer_Page_Copies;

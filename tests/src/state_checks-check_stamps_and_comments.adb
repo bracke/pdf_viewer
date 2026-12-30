@@ -1,4 +1,5 @@
 with Viewer_Exchange;
+with Viewer_Stamp_Text;
 separate (State_Checks)
 --  Copies with text on every page (pdflib D61) and comments exchanged as XFDF and FDF files (pdflib D62): a footer,
 --  a watermark and Bates numbers are written into new PDFs and text pdflib cannot draw is refused; the marks
@@ -56,6 +57,49 @@ begin
              (Store, Marked, Original, Stamped, Stamping ([1 => Wide_Wide_Character'Val (16#3A9#)],
                                                           Pdflib.Page_Copies.Top_Center), True) = Refused,
            "text Helvetica cannot draw refused");
+   --  Other alphabets, laid out for display and drawn in the bundled font (pdflib D64).
+   declare
+      function W (Code : Natural) return Wide_Wide_Character is (Wide_Wide_Character'Val (Code));
+      Font : constant Viewer_Stamp_Text.Font_Lists.Vector :=
+        Viewer_Stamp_Text.Font_Lists.To_Vector (Root & "share/fonts/DejaVuSans.ttf", 1);
+      Shalom : constant Wide_Wide_String := [W (16#5E9#), W (16#5DC#), W (16#5D5#), W (16#5DD#)];
+      Salam : constant Wide_Wide_String := [W (16#633#), W (16#644#), W (16#627#), W (16#645#)];
+      Greek : constant Wide_Wide_String := [W (16#3A9#), W (16#3A3#)];
+      Shown : constant Wide_Wide_String := Viewer_Stamp_Text.Display_Order (Salam);
+      Backwards : constant Wide_Wide_String := [W (16#5DD#), W (16#5D5#), W (16#5DC#), W (16#5E9#)];
+      Text_Path : constant String := Temp & "/stamped.txt";
+      Copy : Snapshot;
+   begin
+      Assert (Viewer_Stamp_Text.Display_Order (Shalom & " {page}") = "{page} " & Backwards,
+              "Hebrew shown right to left, the page number at its end");
+      Assert (Viewer_Stamp_Text.Display_Order ("{page} " & Shalom) = Backwards & " {page}",
+              "a line of Hebrew starting with the page number");
+      Assert (Shown'Length in 3 .. 4
+              and then (for all C of Shown => Wide_Wide_Character'Pos (C) in 16#FB50# .. 16#FEFF#),
+              "Arabic letters in their joined forms");
+      Assert (Viewer_Stamp_Text.Display_Order ("Page {page} of {pages}") = "Page {page} of {pages}", "Latin as it is");
+      Assert (Ada.Strings.Unbounded.Length
+                (Viewer_Stamp_Text.Prepared (Stamping ("Page {page}", Pdflib.Page_Copies.Top_Center), Font).Font_File)
+              = 0, "Latin text left for Helvetica");
+      Assert (Ada.Strings.Unbounded.To_String
+                (Viewer_Stamp_Text.Prepared
+                   (Stamping (Greek, Pdflib.Page_Copies.Top_Center),
+                    Viewer_Stamp_Text.Font_Lists."&"
+                      (Viewer_Stamp_Text.Font_Lists.To_Vector (Temp & "/no-such-font.ttf", 1), Font)).Font_File)
+              = Font.First_Element, "a missing font passed over for the next");
+      Assert (Viewer_Page_Copies.Save_Stamped
+                (Store, Marked, Original, Stamped,
+                 Stamping (Greek & " " & Shalom & " " & Salam & " {page}", Pdflib.Page_Copies.Bottom_Center), True,
+                 Font) = Ready, "a footer in Greek, Hebrew and Arabic");
+      Assert (Has (Stamped, "/FontFile2") and then Has (Stamped, "/Identity-H"), "the font embedded");
+      Copy := Inspect (Stamped);
+      Assert (Viewer_Page_Files.Save_Text (Store, Copy, Stamped, Text_Path, True, True) = Ready
+              and then Has (Text_Path, Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Greek)),
+              "the Greek read back from the copy");
+      Assert (Viewer_Page_Copies.Save_Stamped
+                (Store, Marked, Original, Stamped, Stamping ([1 => W (16#4E00#)], Pdflib.Page_Copies.Across), True,
+                 Font) = Refused, "a character the font lacks refused");
+   end;
    Assert (Viewer_Page_Copies.Save_Stamped
              (Store, Marked, Original, Stamped, Stamping ("x", Pdflib.Page_Copies.Top_Center), False) = Exists,
            "an existing copy kept without approval");

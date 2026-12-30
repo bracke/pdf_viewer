@@ -1,3 +1,4 @@
+with Viewer_Stamp_Text;
 separate (Viewer_Desktop.Show)
 function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is
    Source : constant String := To_String (Item.Source);
@@ -55,7 +56,9 @@ begin
          return Viewer_Page_Copies.Save_Protected
            (Store, Item.Data, Source, Target, Item.Replace, Remove => Item.Kind = Write_Unprotected);
       when Write_Stamped =>
-         return Viewer_Page_Copies.Save_Stamped (Store, Item.Data, Source, Target, Item.Stamp, Item.Replace);
+         return Viewer_Page_Copies.Save_Stamped
+           (Store, Item.Data, Source, Target, Item.Stamp, Item.Replace,
+            Viewer_Stamp_Text.Stamp_Fonts (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf")));
       when Write_Comments =>
          return Viewer_Exchange.Save (Store, Item.Data, Source, Target, Item.Replace);
       when Write_Attachment =>

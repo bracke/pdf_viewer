@@ -555,3 +555,24 @@ them, before the marks, and is offered for any document.
 - pdflib's gate: everything passed except the dependency-link-closure lane and
   the Linux lane with it, which fail on zlib's foreign imports as before. The
   Windows and macOS lanes and the release dependencies are pending.
+
+## Stamps in other alphabets, 30 December 2026
+
+At the user's request, headers, footers and watermarks in any script, on pdflib
+D64, which embeds a TrueType font the caller names. Viewer_Stamp_Text leaves
+Latin text to Helvetica; other text is laid out with Guikit.Bidi (Arabic joined,
+mirrored, right-to-left runs reversed), {page}, {pages} and {bates} held as
+superscript digits meanwhile so that they sit as the numbers they become, and
+drawn in the first of the bundled DejaVu Sans and common system fonts that has
+every character. The hints no longer ask for Latin letters, and Arabic, Hebrew,
+Farsi, Urdu and Yiddish have footers and watermarks in their own words.
+
+- State_Checks.Check_Stamps_And_Comments passed: Hebrew is shown right to left
+  with the page number at the line's end, also when the line starts with it;
+  Arabic is in joined forms; Latin text is left as it is and for Helvetica; a
+  missing font is passed over for the next; a footer in Greek, Hebrew and Arabic
+  is written with the font embedded and its Greek read back from the copy; a
+  CJK character the font lacks is refused.
+- Fault checks: with no font passed, the footer check failed ("a footer in
+  Greek, Hebrew and Arabic"); with the placeholders left as their stand-ins,
+  the Hebrew check failed. Both restored; the suite passed 13 of 13.

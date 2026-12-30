@@ -342,9 +342,13 @@ faint and grey across each page; then each asks for the new PDF's path. In the
 text, {page} becomes each page's number, {pages} the page count and {bates} its
 Bates number. "Save a copy with Bates numbers as" asks for the first page's
 number, such as 000001, whose digits give every number's width, and puts the
-numbers in each page's lower right corner. The text is set in Helvetica and
-must use Latin letters; other text is refused. An encrypted document's copy
-keeps its protection, and its permissions must allow changes.
+numbers in each page's lower right corner. Latin text is set in Helvetica. Text
+in other alphabets, such as Arabic, Urdu, Hebrew or Greek, is shaped and set
+right to left where it should be, in the bundled DejaVu Sans, which is embedded
+in the copy; when DejaVu Sans lacks a letter (Urdu's ہ, for one), the first of
+Noto Sans Arabic, FreeSerif, Arial or Segoe UI found that has every letter is
+used instead, and the copy is refused when none has. An encrypted document's
+copy keeps its protection, and its permissions must allow changes.
 
 "Export comments as" writes the document's own comments, as the tab changed
 them (removed ones left out, new texts, colours and places taken), and the

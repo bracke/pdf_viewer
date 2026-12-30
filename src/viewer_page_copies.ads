@@ -2,6 +2,7 @@ with Ada.Containers.Ordered_Maps;
 with Ada.Containers.Ordered_Sets;
 with Ada.Containers.Vectors;
 with Pdflib.Page_Copies;
+with Viewer_Stamp_Text;
 with Viewer_Files;
 with Viewer_Outline_Edits;
 with Viewer_State;
@@ -192,19 +193,24 @@ package Viewer_Page_Copies is
       return Viewer_State.Outcome;
 
    --  Writes a copy of every page with text stamped on each: a header, a footer, page or Bates numbers, or a
-   --  watermark across the page. The copy keeps an encrypted source's protection.
+   --  watermark across the page. Text in another script than Latin is laid out and drawn in Font
+   --  (Viewer_Stamp_Text). The copy keeps an encrypted source's protection.
    --  @param Store Private directory the path may not be in.
    --  @param Value The source's state, for its fingerprint.
    --  @param Source The open document's path.
    --  @param Path The new file, ending in .pdf.
    --  @param Stamp The text and where it goes, as pdflib takes it.
    --  @param Replace Whether an existing file may be replaced.
+   --  @param Fonts TrueType fonts for text Helvetica cannot draw, the first that has every character used;
+   --  none to refuse such text.
    --  @return Ready when written; Exists when Path exists and Replace is False; Needs_Password for an
-   --  encrypted source no held password opens; Refused for text pdflib cannot draw or a document whose
+   --  encrypted source no held password opens; Refused for text the font cannot draw or a document whose
    --  permissions forbid changes; Failed otherwise.
    function Save_Stamped
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Stamp : Pdflib.Page_Copies.Stamping; Replace : Boolean) return Viewer_State.Outcome;
+      Stamp : Pdflib.Page_Copies.Stamping; Replace : Boolean;
+      Fonts : Viewer_Stamp_Text.Font_Lists.Vector := Viewer_Stamp_Text.Font_Lists.Empty_Vector)
+      return Viewer_State.Outcome;
 
    --  Writes each part of a split to its own new PDF, Part_Path (Path, I) for part I, in order; a part is
    --  written only once every part's path has passed the checks, and the parts before a failed one stay.
