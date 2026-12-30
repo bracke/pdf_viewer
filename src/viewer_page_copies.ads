@@ -140,8 +140,12 @@ package Viewer_Page_Copies is
    --  @param Outline The edited outline that replaces the documents' when Edited.
    --  @param Edited Whether the outline was edited.
    --  @param Replace Whether an existing file may be replaced.
-   --  @return Ready when written; Exists when Path exists and Replace is False; Refused for an encrypted,
-   --  changed or unsuitable source or path; Failed otherwise.
+   --  An encrypted source is opened with the password Viewer_Copies.Save_Key holds and the copy keeps its
+   --  protection (Viewer_Copies.Open); a document to append that is encrypted is refused unless it opens with
+   --  owner access, since its own protection would be lost.
+   --  @return Ready when written; Exists when Path exists and Replace is False; Needs_Password for an
+   --  encrypted source no held password opens; Refused for a source whose permissions do not allow assembling
+   --  it, a changed or unsuitable source or path; Failed otherwise.
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Other, Path : String;
       Pages : Pdflib.Page_Copies.Choice_Vectors.Vector; Replace : Boolean; List : String := "";
@@ -162,11 +166,30 @@ package Viewer_Page_Copies is
    --  @param Outline The edited outline that replaces the document's when Edited.
    --  @param Edited Whether the outline was edited.
    --  @return Ready when replaced; Refused for no pages, an encrypted, changed or unsuitable source; Failed
-   --  otherwise, the source then unchanged.
+   --  otherwise, the source then unchanged. An encrypted source is refused because rewriting it would give it
+   --  an owner password nobody knows.
    function Save_In_Place
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source : String;
       Pages, Crops : Pdflib.Page_Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Edited : Boolean) return Viewer_State.Outcome;
+
+   --  Writes every page of Source to Path as a new document protected with the passwords Viewer_Copies.New_Key
+   --  and Viewer_Copies.New_Owner_Key hold, or, with Remove, without a password. With a permissions password
+   --  the copy may be printed, filled in, annotated and read aloud, not copied from, changed or assembled;
+   --  without one, whoever opens it may do everything. An encrypted source needs owner access, as changing its
+   --  protection does.
+   --  @param Store Private directory the path may not be in.
+   --  @param Value The source's state, for its fingerprint.
+   --  @param Source The open document's path.
+   --  @param Path The new file, ending in .pdf.
+   --  @param Replace Whether an existing file may be replaced.
+   --  @param Remove Write the copy without a password.
+   --  @return Ready when written; Exists when Path exists and Replace is False; Needs_Password for an
+   --  encrypted source no held password opens, the new passwords then held again; Refused without owner
+   --  access to an encrypted source or without a new password; Failed otherwise.
+   function Save_Protected
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Replace, Remove : Boolean)
+      return Viewer_State.Outcome;
 
    --  Writes each part of a split to its own new PDF, Part_Path (Path, I) for part I, in order; a part is
    --  written only once every part's path has passed the checks, and the parts before a failed one stay.

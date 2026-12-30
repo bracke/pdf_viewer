@@ -45,20 +45,47 @@ package body Viewer_Signing is
    is
       Check : Local.Outcome;
       Password : Viewer_Sessions.Secret;
-      Found : Boolean;
+      Opening : aliased Viewer_Sessions.Secret;
+      Found, Held : Boolean;
+
+      --  Whether Opening opens the encrypted document; it is wiped when it does not.
+      function Opens return Local.Outcome is
+         Input   : aliased Viewer_Sources.File;
+         Library : Pdflib.Contexts.Context;
+         Doc     : Pdflib.Documents.Document;
+         Result  : Local.Outcome;
+      begin
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Result, Repair => Value.Repair,
+                             Unlock => True, Key => Opening'Access);
+         if Result /= Local.Ready then
+            Viewer_Sessions.Clear (Opening);
+         end if;
+         return Result;
+      end Opens;
    begin
-      if Value.Encrypted or else Key_File'Length = 0 or else Hostkit.Fs.Is_Link (Key_File)
+      if Key_File'Length = 0 or else Hostkit.Fs.Is_Link (Key_File)
         or else Hostkit.Fs.Kind_Of (Key_File) /= Hostkit.Fs.Ordinary_File_Entry
       then
          Viewer_Copies.Save_Key.Drop;
+         Viewer_Copies.Document_Key.Drop;
          return Local.Refused;
       end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
       if Check /= Local.Ready then
          return Check;
       end if;
+      --  An encrypted document's password is asked for first and the key bundle's then, so the document's is
+      --  held again once it is known to open the document.
+      Viewer_Copies.Document_Key.Take (Opening, Held);
       Viewer_Copies.Save_Key.Take (Password, Found);
       if not Found then
+         if Value.Encrypted then
+            Check := Opens;
+            if Check /= Local.Ready then
+               return Check;
+            end if;
+            Viewer_Copies.Document_Key.Hold (Opening);
+         end if;
          return Local.Needs_Password;
       end if;
       declare
@@ -101,9 +128,15 @@ package body Viewer_Signing is
       begin
          if Length (Bundle) = 0 then
             Viewer_Sessions.Clear (Password);
+            Viewer_Sessions.Clear (Opening);
             return Local.Refused;
          end if;
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair,
+                             Unlock => Value.Encrypted, Key => Opening'Access);
+         Viewer_Sessions.Clear (Opening);
+         if Check = Local.Ready and then not Viewer_Copies.May (Doc, Viewer_Copies.Fill_Forms) then
+            Check := Local.Refused;
+         end if;
          if Check = Local.Ready then
             Viewer_Sessions.Use_Text (Password, Sign'Access);
          end if;
@@ -119,6 +152,7 @@ package body Viewer_Signing is
       exception
          when others =>  --  AQ: audited exception boundary. Wipe the password and key before the error goes on.
             Viewer_Sessions.Clear (Password);
+            Viewer_Sessions.Clear (Opening);
             Scrub (Bundle);
             raise;
       end;

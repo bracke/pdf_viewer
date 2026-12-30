@@ -9,6 +9,7 @@ with Pdflib.Contexts;
 with Pdflib.Documents;
 with Pdflib.Geometry;
 with Pdflib.Pages;
+with Pdflib.Security;
 with Viewer_Copies;
 with Viewer_Sources;
 
@@ -336,7 +337,8 @@ package body Viewer_Page_Copies is
      (Value : Viewer_State.Snapshot; Source, Other, Path : String;
       Pages : Copies.Choice_Vectors.Vector; Replace : Boolean; List : String;
       Crops : Copies.Choice_Vectors.Vector; Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
-      Edited : Boolean; Other_Crops : Copies.Choice_Vectors.Vector; Mode : Natural)
+      Edited : Boolean; Other_Crops : Copies.Choice_Vectors.Vector; Mode : Natural;
+      Need : Viewer_Copies.Change := Viewer_Copies.Assemble; Given : access constant Pdflib.Security.Protection := null)
       return Viewer_State.Outcome
    is
       Check : Local.Outcome;
@@ -346,6 +348,8 @@ package body Viewer_Page_Copies is
       Written : Pdflib.Status := Pdflib.Success;
       Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
       Chosen : Copies.Choice_Vectors.Vector := (if Other = "" then Pages else Copies.Choice_Vectors.Empty_Vector);
+      Lock : aliased Pdflib.Security.Protection;
+      Sealed : constant access constant Pdflib.Security.Protection := (if Given = null then Lock'Access else Given);
 
       --  The document to append, from its real path, repaired when the open document was.
       procedure Open_Other is
@@ -361,6 +365,12 @@ package body Viewer_Page_Copies is
          end if;
          if Result = Pdflib.Success then
             Appended.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => Value.Repair);
+         end if;
+         --  An encrypted document that opens without a password would lose its protection in the copy.
+         if Result = Pdflib.Success and then Pdflib.Security.Info (Appended).Encrypted
+           and then not Pdflib.Security.Info (Appended).Owner_Access
+         then
+            Result := Pdflib.Password_Required;
          end if;
          Check :=
            (if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
@@ -382,7 +392,7 @@ package body Viewer_Page_Copies is
          Copies.Write (Doc, (if Other = "" then Doc else Appended), Chosen, Emit'Access, Written,
                        Outline => (if Edited then Viewer_Outline_Edits.For_Copy (Outline, Chosen)
                                    else Copies.Outline_Vectors.Empty_Vector),
-                       Replace_Outline => Edited);
+                       Replace_Outline => Edited, Protect => Sealed);
          Ok := Written = Pdflib.Success;
       end Fill;
       --  The pages List names of the source and the other document, or every page of both without a list.
@@ -398,7 +408,16 @@ package body Viewer_Page_Copies is
          end if;
       end Choose_Listed;
    begin
-      Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+      Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True,
+                          Lock => Lock'Access);
+      if Check = Local.Ready and then not Viewer_Copies.May (Doc, Need) then
+         Check := Local.Refused;
+      end if;
+      if Check = Local.Ready and then Other = "" and then Chosen.Is_Empty then
+         for I in 1 .. Pdflib.Pages.Count (Doc) loop
+            Chosen.Append (Copies.Page_Choice'(Source => 1, Page => I, others => <>));
+         end loop;
+      end if;
       if Check = Local.Ready and then Other /= "" then
          Open_Other;
          if Check = Local.Ready then
@@ -430,7 +449,7 @@ package body Viewer_Page_Copies is
    is
       Check : Local.Outcome;
    begin
-      if Value.Encrypted or else (Other = "" and then Pages.Is_Empty) then
+      if Other = "" and then Pages.Is_Empty then
          return Local.Refused;
       end if;
       Check := Target (Store, Source, Other, Path, Replace);
@@ -586,7 +605,7 @@ package body Viewer_Page_Copies is
       Parts : Part_Vectors.Vector; Replace : Boolean; Crops : Copies.Choice_Vectors.Vector)
       return Viewer_State.Outcome
    is
-      Check : Local.Outcome := (if Value.Encrypted or else Parts.Is_Empty then Local.Refused else Local.Ready);
+      Check : Local.Outcome := (if Parts.Is_Empty then Local.Refused else Local.Ready);
    begin
       --  Every path first, so that a taken name stops the split before anything is written.
       for I in 1 .. Parts.Last_Index loop
@@ -601,5 +620,66 @@ package body Viewer_Page_Copies is
       end loop;
       return Check;
    end Split;
+
+   function Save_Protected
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Replace, Remove : Boolean)
+      return Viewer_State.Outcome
+   is
+      --  What a permissions password leaves the user: printing, forms, annotations and reading aloud.
+      Restricted : constant Pdflib.Security.Permissions :=
+        (Modify | Copy | Assemble => False, others => True);
+      Check : Local.Outcome := Target (Store, Source, "", Path, Replace);
+      Lock : aliased Pdflib.Security.Protection;
+      Opening, Owner : Viewer_Sessions.Secret;
+      Has_Opening, Has_Owner : Boolean := False;
+
+      --  The protection, while the passwords are lent.
+      procedure With_Opening (User : String) is
+         procedure With_Owner (Own : String) is
+         begin
+            if User /= "" or else Own /= "" then
+               Pdflib.Security.Protect (Lock, User, Own, (if Own = "" then (others => True) else Restricted));
+            end if;
+         end With_Owner;
+      begin
+         if Has_Owner then
+            Viewer_Sessions.Use_Text (Owner, With_Owner'Access);
+         else
+            With_Owner ("");
+         end if;
+      end With_Opening;
+   begin
+      if Check /= Local.Ready then
+         return Check;
+      end if;
+      if not Remove then
+         Viewer_Copies.New_Key.Take (Opening, Has_Opening);
+         Viewer_Copies.New_Owner_Key.Take (Owner, Has_Owner);
+         if Has_Opening then
+            Viewer_Sessions.Use_Text (Opening, With_Opening'Access);
+         else
+            With_Opening ("");
+         end if;
+         if not Pdflib.Security.Is_Set (Lock) then
+            Viewer_Sessions.Clear (Opening);
+            Viewer_Sessions.Clear (Owner);
+            return Local.Refused;
+         end if;
+      end if;
+      Check := Write_Copy (Value, Source, "", Path, Copies.Choice_Vectors.Empty_Vector, Replace, "",
+                           Copies.Choice_Vectors.Empty_Vector, Viewer_Outline_Edits.Item_Vectors.Empty_Vector, False,
+                           Copies.Choice_Vectors.Empty_Vector, 8#600#, Need => Viewer_Copies.Protection,
+                           Given => Lock'Access);
+      --  Asked for the source's password, the new ones are kept for the write that follows.
+      if Check = Local.Needs_Password and then Has_Opening then
+         Viewer_Copies.New_Key.Hold (Opening);
+      end if;
+      if Check = Local.Needs_Password and then Has_Owner then
+         Viewer_Copies.New_Owner_Key.Hold (Owner);
+      end if;
+      Viewer_Sessions.Clear (Opening);
+      Viewer_Sessions.Clear (Owner);
+      return Check;
+   end Save_Protected;
 
 end Viewer_Page_Copies;

@@ -2,6 +2,7 @@ with Hostkit.Fs;
 with Pdflib.Contexts;
 with Pdflib.Documents;
 with Pdflib.Page_Copies.Compactions;
+with Pdflib.Security;
 with Viewer_Copies;
 with Viewer_Sources;
 
@@ -18,9 +19,6 @@ package body Viewer_Compactions is
    is
       Check : Local.Outcome;
    begin
-      if Value.Encrypted then
-         return Local.Refused;
-      end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
       if Check /= Local.Ready then
          return Check;
@@ -33,6 +31,7 @@ package body Viewer_Compactions is
          Ignored : Pdflib.Status;
          Done    : Small.Report;
          Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
+         Lock    : aliased Pdflib.Security.Protection;
          Choice  : constant Small.Options :=
            (Images => (if Keep_Images then Small.Keep_Images else Small.Reduce_Images), others => <>);
 
@@ -46,11 +45,12 @@ package body Viewer_Compactions is
                Put (Text);
             end Emit;
          begin
-            Small.Write (Doc, Choice, Emit'Access, Written, Done);
+            Small.Write (Doc, Choice, Emit'Access, Written, Done, Protect => Lock'Access);
             Ok := Written = Pdflib.Success;
          end Fill;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True,
+                             Lock => Lock'Access);
          if Check /= Local.Ready then
             return Check;
          end if;

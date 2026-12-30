@@ -2,6 +2,7 @@ with Ada.Containers.Indefinite_Ordered_Sets;
 with Pdflib.Annotation_Copies;
 with Pdflib.Contexts;
 with Pdflib.Documents;
+with Pdflib.Security;
 with Viewer_Files;
 with Viewer_Sessions;
 with Viewer_Sources;
@@ -26,9 +27,9 @@ package Viewer_Copies is
    --  @param Value Local state.
    --  @return The changes.
    function Edits (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Edit_Vectors.Vector;
-   --  The password a save into an encrypted document opens it with, held from the moment the user
-   --  enters it until that save takes it, and never anywhere else. It is wiped when taken or dropped.
-   protected Save_Key is
+   --  A password held from the moment the user enters it until a write takes it, and never anywhere else.
+   --  It is wiped when taken or dropped.
+   protected type Key_Holder is
       --  Hold From's text, clearing From; any key held before is wiped.
       --  @param From The entry.
       procedure Hold (From : in out Viewer_Sessions.Secret);
@@ -38,10 +39,41 @@ package Viewer_Copies is
       procedure Take (Into : in out Viewer_Sessions.Secret; Found : out Boolean);
       --  Wipe the held key.
       procedure Drop;
+      --  Whether a key is held.
+      --  @return True when one is.
+      function Is_Held return Boolean;
    private
+      --  The key.
       Key : Viewer_Sessions.Secret;
+      --  Whether Key holds one.
       Held : Boolean := False;
-   end Save_Key;
+   end Key_Holder;
+   --  The password a write from an encrypted document opens it with.
+   Save_Key : Key_Holder;
+   --  The password of an encrypted document to sign, Save_Key then holding the key bundle's.
+   Document_Key : Key_Holder;
+   --  For a copy with new passwords, the password that opens it.
+   New_Key : Key_Holder;
+   --  For a copy with new passwords, the password that changes its permissions; none for the opening one.
+   New_Owner_Key : Key_Holder;
+   --  What a write from an encrypted document changes, as its permissions name it.
+   --  @enum Nothing A copy that changes nothing, such as a smaller one.
+   --  @enum Assemble Pages left out, added, turned or reordered.
+   --  @enum Modify The contents changed.
+   --  @enum Fill_Forms A signature added.
+   --  @enum Protection The copy's passwords and permissions changed, which only owner access allows.
+   type Change is (Nothing, Assemble, Modify, Fill_Forms, Protection);
+   --  Whether Doc lets a write make Kind of change: it is not encrypted, it was opened with owner access, or
+   --  its permissions allow it (ISO 32000-2 Table 22: Modify allows assembling, Annotate allows signing).
+   --  @param Doc An open document.
+   --  @param Kind The change.
+   --  @return True when allowed.
+   function May (Doc : Pdflib.Documents.Document; Kind : Change) return Boolean;
+   --  May for a document whose encryption is Info.
+   --  @param Info Its encryption.
+   --  @param Kind The change.
+   --  @return True when allowed.
+   function May (Info : Pdflib.Security.Security_Info; Kind : Change) return Boolean;
    --  Open a source as pdflib reads it and check that it is still the file whose
    --  fingerprint the state holds.
    --  @param Source Original PDF path; a link is refused.
@@ -54,11 +86,16 @@ package Viewer_Copies is
    --  @param Repair Repair the file as pdflib would when opening it for reading.
    --  @param Unlock Open an encrypted file with the empty password, or with the key Save_Key holds.
    --  @param Key With Unlock, the password to use instead of Save_Key's; the caller keeps and wipes it.
+   --  @param Lock With Unlock, receives the protection a new document written from an encrypted one keeps:
+   --  the password it opened with, its permissions, and as its owner password the same one when it opened
+   --  with owner access, else a random one nobody knows, so whoever opens the copy can do what they could.
+   --  Cleared for a document that is not encrypted, or one with owner access and no password. Failed when
+   --  no random bytes can be had.
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
       Outcome : out Viewer_State.Outcome; Repair : Boolean := False; Unlock : Boolean := False;
-      Key : access constant Viewer_Sessions.Secret := null);
+      Key : access constant Viewer_Sessions.Secret := null; Lock : access Pdflib.Security.Protection := null);
    --  Whether the state has anything a copy with marks would add.
    --  @param Value The document's state.
    --  @param Fills Field values entered in the tab.

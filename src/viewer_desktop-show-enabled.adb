@@ -42,11 +42,15 @@ function Enabled (Op : Command) return Boolean is
    function Saving_Enabled (Op : Command) return Boolean is
      (case Op is
          when Export_JSON | Export_MD | Export_PDF | Export_Page => Export_Enabled (Op),
-         when Save_Copy => Has_State and then not States (Tabs (Current).Slot).Data.Encrypted,
+         when Save_Copy => Has_State,
          when Save_Attachment => Chosen_File > 0 and then Export_Enabled (Save_Copy),
-         when Arrange_Pages | Merge_PDF | Split_PDF => Export_Enabled (Save_Copy),
-         when Save_Redacted => Export_Enabled (Save_Copy) and then not Tabs (Current).Redactions.Is_Empty,
-         when Save_Smaller | Save_Smaller_Lossless | Sign_Copy => Export_Enabled (Save_Copy),
+         when Arrange_Pages | Merge_PDF | Split_PDF => Change_Enabled (Viewer_Copies.Assemble),
+         when Save_Redacted => Change_Enabled (Viewer_Copies.Modify) and then not Tabs (Current).Redactions.Is_Empty,
+         when Save_Smaller | Save_Smaller_Lossless => Change_Enabled (Viewer_Copies.Nothing),
+         when Sign_Copy => Change_Enabled (Viewer_Copies.Fill_Forms),
+         when Protect_Copy => Change_Enabled (Viewer_Copies.Protection),
+         when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)
+           and then States (Tabs (Current).Slot).Data.Encrypted,
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
          when Trust_Certificate => Can_Write,
          when Trusted_List => Persistent,
@@ -100,7 +104,7 @@ begin
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
-      when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Sign_Copy => Saving_Enabled (Op),
+      when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Unprotect_Copy => Saving_Enabled (Op),
       when Save_Pages_In_Place .. Remove_Redactions => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

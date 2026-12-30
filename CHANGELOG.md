@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+* Encrypted documents can be arranged, merged, split, redacted, made smaller, signed and saved as page images
+  (pdflib D60). Each asks for the document's password and checks its permissions, and a new PDF written from one
+  keeps its protection: the same opening password and permissions, AES-256, and an owner password nobody knows.
+  Rewriting the pages of an encrypted file in place is still refused.
+* "Save a copy with a password as" protects a copy with an opening password and, optionally, a permissions
+  password that leaves printing, forms and notes allowed; "Save a copy without a password as" writes an
+  encrypted document's pages unprotected. Both need the owner password of an encrypted document.
 * The interface's text is set in the font Files uses: the host's preferred monospaced font, found as Files finds
   its own (Noto Sans Mono or DejaVu Sans Mono on Linux), else the bundled DejaVu Sans Mono. guikit lays text out
   in fixed cells, so the proportional DejaVu Sans showed letters unevenly spaced.

@@ -74,7 +74,8 @@ is
    end First_Tab;
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Pages_In_Place,
-                         Write_Redacted, Write_Smaller, Write_Signed, Add_Trust, Remove_Trust,
+                         Write_Redacted, Write_Smaller, Write_Signed, Write_Protected, Write_Unprotected,
+                         Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -192,7 +193,10 @@ is
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
                         Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password,
-                        Print_Setup, Settings_Pane, Page_Grid);
+                        Print_Setup, Settings_Pane, Page_Grid, New_Password);
+   --  In the dialog for a protected copy's passwords, whether the permissions password is asked for, and
+   --  whether the opening password was left empty.
+   Owner_Step, Opening_Blank : Boolean := False;
    --  The print dialog: the printers found, what is chosen, and the row the keys change.
    Printer_Names : Hostkit.String_Vectors.Vector;
    Print_Choice : Viewer_Printing.Options;
@@ -234,6 +238,7 @@ is
       elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
       elsif Intent in Save_Smaller | Save_Smaller_Lossless then "smaller_hint"
       elsif Intent = Sign_Copy then (if Length (Pending_Other) = 0 then "sign_key_hint" else "sign_target_hint")
+      elsif Intent = Protect_Copy then "protect_hint" elsif Intent = Unprotect_Copy then "unprotect_hint"
       else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;
@@ -246,6 +251,11 @@ is
    Caret, Origin : Natural := 0;
    Field : Wide.Unbounded_Wide_Wide_String;
    Pending_Write : Transfer;
+   --  Whether the password dialog asks for the document's own password while signing an encrypted document,
+   --  which comes before the key bundle's.
+   function Asks_Document_Password return Boolean is
+     (Pending_Write.Kind = Write_Signed and then Pending_Write.Data.Encrypted
+      and then not Viewer_Copies.Document_Key.Is_Held);
    --  The sources the user has agreed, this session, to have the marks written into.
    Agreed_Sources : Viewer_Chooser.Paths.Vector;
    Pending_Recent : Unbounded_String;
@@ -394,10 +404,17 @@ is
    Slider_X, Slider_Width, Layout_X, Layout_Width : Natural := 0;
    Resize_Side, Slider_Held : Boolean := False;
    Folder : Viewer_Chooser.Listing;
-   --  Exports need state and the document's permission; a page image also an unprotected document.
+   --  Exports need state and the document's permission to copy its contents.
    function Export_Enabled (Op : Command) return Boolean is
-     (Has_State and then Allowed (App, Tabs (Current).Id, Export_Text)
-      and then (Op in Export_JSON | Export_MD | Export_PDF or else not States (Tabs (Current).Slot).Data.Encrypted));
+      pragma Unreferenced (Op);
+   begin
+      return Has_State and then Allowed (App, Tabs (Current).Id, Export_Text);
+   end Export_Enabled;
+   --  A new document made from the current one needs state and, for an encrypted document, its permission
+   --  for Kind of change, as the write checks again once it opens it (Viewer_Copies.May).
+   function Change_Enabled (Kind : Viewer_Copies.Change) return Boolean is
+     (Has_State and then Allowed (App, Tabs (Current).Id, Read_Page)
+      and then Viewer_Copies.May (Viewer_Sessions.Inspect (App, Tabs (Current).Id).Security, Kind));
    --  The attachment of the selected Details row, or 0.
    function Chosen_File return Natural;
    --  Ask where to save an attachment, proposing its safe file name.

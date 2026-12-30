@@ -261,7 +261,7 @@ package body Viewer_Desktop is
       Recolour_Annotation, Save_In_Place, Save_Pages_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry,
       Rename_Outline_Entry, Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
       Insert_Blank_Page, Remove_Blank_Pages, Redact_Areas, Remove_Redactions, Split_PDF, Save_Redacted, Save_Smaller,
-      Save_Smaller_Lossless, Sign_Copy, Change_Theme,
+      Save_Smaller_Lossless, Sign_Copy, Protect_Copy, Unprotect_Copy, Change_Theme,
       Change_Language, Shortcuts, Show_Settings, Reset_Settings,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
@@ -496,6 +496,7 @@ package body Viewer_Desktop is
       Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
       Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
       Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy,
+      Config.Protect_Copy => Protect_Copy, Config.Unprotect_Copy => Unprotect_Copy,
       Config.Switch_Pane => Switch_Pane];
    --  The fixed keys: with Ctrl, or Cmd on macOS, and alone.
    type Key_Binding is record

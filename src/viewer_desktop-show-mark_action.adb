@@ -81,6 +81,13 @@ begin
          --  The key file first, then the new PDF; a password held from before is not the key file's.
          Pending_Other := Null_Unbounded_String;
          Viewer_Copies.Save_Key.Drop;
+         Viewer_Copies.Document_Key.Drop;
+         Dialog := Export_Path;
+      when Protect_Copy | Unprotect_Copy =>
+         --  The new PDF first, then, for a protected one, its passwords.
+         Pending_Other := Null_Unbounded_String;
+         Viewer_Copies.New_Key.Drop;
+         Viewer_Copies.New_Owner_Key.Drop;
          Dialog := Export_Path;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);

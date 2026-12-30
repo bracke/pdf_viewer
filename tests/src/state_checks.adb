@@ -242,6 +242,9 @@ procedure State_Checks is
    procedure Check_Compare is separate;
    procedure Check_Media is separate;
    procedure Check_Repaired_Copies is separate;
+
+   --  New documents written from encrypted ones, and copies with new passwords (pdflib D60).
+   procedure Check_Encrypted_Writes is separate;
    procedure Check_Pages_In_Place is separate;
    procedure Check_Page_Moves is separate;
    procedure Check_Blanks_And_Split is separate;
@@ -347,7 +350,9 @@ procedure State_Checks is
          Assert (Viewer_Page_Files.Save_As (Store, Other, Original, Copy, True) = Refused, "save as another file");
          Other := Value;
          Other.Encrypted := True;
-         Assert (Viewer_Page_Files.Save_Page (Store, Other, Original, Image, 1, True, True) = Refused, "png protected");
+         --  An encrypted document's page image is written since pdflib D60 (Check_Encrypted_Writes).
+         Assert (Viewer_Page_Files.Save_Page (Store, Other, Original, Image, 1, True, True) = Ready,
+                 "png of a document marked encrypted");
       end;
       Assert (Viewer_Page_Files.Resolution (612.0, 792.0) = Viewer_Page_Files.Export_DPI, "letter at full resolution");
       Assert (Viewer_Page_Files.Resolution (14_400.0, 14_400.0) * 200.0 <= Long_Float (4_096 + 1)
@@ -751,6 +756,7 @@ begin
    Check_Media;
    Check_Page_Files;
    Check_Repaired_Copies;
+   Check_Encrypted_Writes;
    Check_Pages_In_Place;
    Check_Page_Moves;
    Check_Blanks_And_Split;

@@ -109,9 +109,6 @@ package body Viewer_Page_Files is
    is
       Check : Local.Outcome;
    begin
-      if Value.Encrypted then
-         return Local.Refused;
-      end if;
       Check := Local.Target (Store, Source, Path, Extension, Replace);
       if Check /= Local.Ready then
          return Check;
@@ -128,7 +125,7 @@ package body Viewer_Page_Files is
             Usable := Ok;
          end Produce;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True);
          if Check /= Local.Ready then
             return Check;
          elsif Viewer_Files.Write_Parts (Path, Present and then Replace, Produce'Access) then

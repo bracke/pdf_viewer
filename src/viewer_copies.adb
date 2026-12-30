@@ -1,4 +1,8 @@
 with Pdflib.Geometry;
+with Ada.Streams;
+with CryptoLib.Errors;
+with CryptoLib.Random;
+with CryptoLib.Secure_Wipe;
 with Ada.Strings.Fixed;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
@@ -145,7 +149,7 @@ package body Viewer_Copies is
       return Result;
    end Edits;
 
-   protected body Save_Key is
+   protected body Key_Holder is
       procedure Hold (From : in out Viewer_Sessions.Secret) is
       begin
          Viewer_Sessions.Move (From, Key);
@@ -164,13 +168,62 @@ package body Viewer_Copies is
          Viewer_Sessions.Clear (Key);
          Held := False;
       end Drop;
-   end Save_Key;
+      function Is_Held return Boolean is (Held);
+   end Key_Holder;
+
+   function May (Doc : Pdflib.Documents.Document; Kind : Change) return Boolean is
+     (May (Pdflib.Security.Info (Doc), Kind));
+
+   function May (Info : Pdflib.Security.Security_Info; Kind : Change) return Boolean is
+      Can : Pdflib.Security.Permissions renames Info.Allowed;
+   begin
+      return not Info.Encrypted or else Info.Owner_Access
+        or else (case Kind is
+                    when Nothing => True,
+                    when Assemble => Can.Assemble or else Can.Modify,
+                    when Modify => Can.Modify,
+                    when Fill_Forms => Can.Fill_Forms or else Can.Annotate,
+                    when Protection => False);
+   end May;
+
+   --  The protection a copy of Doc, opened with Password, keeps; False when no random bytes could be had.
+   function Keep (Doc : Pdflib.Documents.Document; Password : String; Lock : in out Pdflib.Security.Protection)
+      return Boolean
+   is
+      use type CryptoLib.Errors.Status;
+      Info : constant Pdflib.Security.Security_Info := Pdflib.Security.Info (Doc);
+      Hex : constant String := "0123456789abcdef";
+      Rng : CryptoLib.Random.Random_Source;
+      Raw : Ada.Streams.Stream_Element_Array (1 .. 16);
+      Owner : String (1 .. 32);
+      Drawn : CryptoLib.Errors.Status;
+   begin
+      Pdflib.Security.Clear (Lock);
+      if not Info.Encrypted or else (Info.Owner_Access and then Password = "") then
+         return True;
+      elsif Info.Owner_Access then
+         Pdflib.Security.Protect (Lock, Password, Password, Info.Allowed);
+         return True;
+      end if;
+      CryptoLib.Random.Initialize_Production (Rng);
+      Drawn := CryptoLib.Random.Fill (Rng, Raw);
+      if Drawn = CryptoLib.Errors.Ok then
+         for I in Raw'Range loop
+            Owner (2 * Natural (I) - 1) := Hex (1 + Natural (Raw (I)) / 16);
+            Owner (2 * Natural (I)) := Hex (1 + Natural (Raw (I)) mod 16);
+         end loop;
+         Pdflib.Security.Protect (Lock, Password, Owner, Info.Allowed);
+      end if;
+      CryptoLib.Secure_Wipe.Wipe (Raw'Address, Raw'Length);
+      CryptoLib.Secure_Wipe.Wipe (Owner'Address, Owner'Length);
+      return Drawn = CryptoLib.Errors.Ok;
+   end Keep;
 
    procedure Open
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Input : aliased in out Viewer_Sources.File;
       Library : in out Pdflib.Contexts.Context; Doc : in out Pdflib.Documents.Document;
       Outcome : out Local.Outcome; Repair : Boolean := False; Unlock : Boolean := False;
-      Key : access constant Viewer_Sessions.Secret := null)
+      Key : access constant Viewer_Sessions.Secret := null; Lock : access Pdflib.Security.Protection := null)
    is
       Canonical : constant String := (if Hostkit.Fs.Is_Link (Source) then "" else Hostkit.Fs.Canonical_Path (Source));
       Hash : Pdflib.Documents.Source_Digest;
@@ -191,6 +244,9 @@ package body Viewer_Copies is
                procedure Open_With (Password : String) is
                begin
                   Doc.Open_Source (Input'Unchecked_Access, Library, Result, Password => Password, Repair => Repair);
+                  if Result = Pdflib.Success and then Lock /= null and then not Keep (Doc, Password, Lock.all) then
+                     Result := Pdflib.IO_Error;
+                  end if;
                end Open_With;
             begin
                if Key /= null then

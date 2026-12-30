@@ -1,6 +1,7 @@
 with Hostkit.Fs;
 with Pdflib.Contexts;
 with Pdflib.Documents;
+with Pdflib.Security;
 with Viewer_Copies;
 with Viewer_Sources;
 
@@ -17,7 +18,7 @@ package body Viewer_Redactions is
    is
       Check : Local.Outcome;
    begin
-      if Value.Encrypted or else Areas.Is_Empty then
+      if Areas.Is_Empty then
          return Local.Refused;
       end if;
       Check := Local.Target (Store, Source, Path, "pdf", Replace);
@@ -32,6 +33,7 @@ package body Viewer_Redactions is
          Ignored : Pdflib.Status;
          Removed : Red.Report;
          Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
+         Lock    : aliased Pdflib.Security.Protection;
 
          procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
             procedure Emit (Data : Pdflib.Byte_Array) is
@@ -43,13 +45,16 @@ package body Viewer_Redactions is
                Put (Text);
             end Emit;
          begin
-            Red.Write (Doc, Areas, Emit'Access, Written, Removed);
+            Red.Write (Doc, Areas, Emit'Access, Written, Removed, Protect => Lock'Access);
             Ok := Written = Pdflib.Success;
          end Fill;
       begin
-         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair);
+         Viewer_Copies.Open (Source, Value.Digest, Input, Library, Doc, Check, Repair => Value.Repair, Unlock => True,
+                             Lock => Lock'Access);
          if Check /= Local.Ready then
             return Check;
+         elsif not Viewer_Copies.May (Doc, Viewer_Copies.Modify) then
+            return Local.Refused;
          end if;
          --  Without the standard fonts a page drawing with them cannot be read in full, and is refused.
          Doc.Set_Standard_Font_Directory (Fonts, Ignored);

@@ -41,8 +41,8 @@ package Viewer_Page_Files is
    --  @param Page Page number.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
-   --  @return Ready, Exists without approval, Refused (path, permission, encrypted
-   --  or repaired document, a missing page or another file) or Failed.
+   --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
+   --  opens, Refused (path, permission, repaired document, a missing page or another file) or Failed.
    function Save_Page
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
       Replace, Permitted : Boolean) return Viewer_State.Outcome;
@@ -53,8 +53,8 @@ package Viewer_Page_Files is
    --  @param Source Original PDF path.
    --  @param Path User-selected output ending in .pdf.
    --  @param Replace Explicit overwrite approval.
-   --  @return Ready, Exists without approval, Refused (path, encrypted or repaired
-   --  document or another file) or Failed.
+   --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
+   --  opens, Refused (path, repaired document or another file) or Failed.
    function Save_As
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace : Boolean) return Viewer_State.Outcome;
@@ -68,8 +68,8 @@ package Viewer_Page_Files is
    --  @param Extension The attachment's extension.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
-   --  @return Ready, Exists without approval, Refused (path, permission, encrypted
-   --  or repaired document, a missing attachment or another file) or Failed.
+   --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
+   --  opens, Refused (path, permission, repaired document, a missing attachment or another file) or Failed.
    function Save_Attachment
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Index : Positive;
       Extension : String; Replace, Permitted : Boolean) return Viewer_State.Outcome;

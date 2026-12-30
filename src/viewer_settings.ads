@@ -139,6 +139,8 @@ package Viewer_Settings is
    --  @enum Save_Smaller Save a smaller copy, with pictures scaled down to what the pages need.
    --  @enum Save_Smaller_Lossless Save a smaller copy whose pictures keep every pixel.
    --  @enum Sign_Copy Save a copy signed with the key of a PKCS#12 file.
+   --  @enum Protect_Copy Save a copy that opens with a new password and keeps its permissions with another.
+   --  @enum Unprotect_Copy Save a copy of an encrypted document without its password.
    --  @enum Switch_Pane Work in the other pane of a split view.
    --  @enum Show_Settings Show the settings panel.
    --  @enum Reset_Settings Put every setting the settings panel shows back to its default.
@@ -165,7 +167,7 @@ package Viewer_Settings is
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
-                   Remove_Blank_Pages, Split_PDF);
+                   Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

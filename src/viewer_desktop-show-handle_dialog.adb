@@ -25,6 +25,9 @@ procedure Handle_Dialog (E : Event) is
       else
          Pending_Write := (others => <>);
          Viewer_Copies.Save_Key.Drop;
+         Viewer_Copies.Document_Key.Drop;
+         Viewer_Copies.New_Key.Drop;
+         Viewer_Copies.New_Owner_Key.Drop;
          Clear (Entry_Text);
          Finish;
       end if;
@@ -38,7 +41,11 @@ procedure Handle_Dialog (E : Event) is
       case Key is
          when K.Escape => Leave_Dialog;
          when K.Enter =>
-            Viewer_Copies.Save_Key.Hold (Entry_Text);
+            if Asks_Document_Password then
+               Viewer_Copies.Document_Key.Hold (Entry_Text);
+            else
+               Viewer_Copies.Save_Key.Hold (Entry_Text);
+            end if;
             Pending_Write.Result := Local.Missing;
             Queued := True;
             Finish;
@@ -46,6 +53,33 @@ procedure Handle_Dialog (E : Event) is
          when others => Type_Character (Entry_Text, E.Char);
       end case;
    end Password_Key;
+   --  The passwords of a protected copy: the one that opens it, then the one that changes its permissions.
+   --  Either may be empty, not both; Enter on the second writes the copy.
+   procedure New_Password_Key is
+   begin
+      case Key is
+         when K.Escape => Leave_Dialog;
+         when K.Enter =>
+            if not Owner_Step then
+               Opening_Blank := Length (Entry_Text) = 0;
+               Viewer_Copies.New_Key.Hold (Entry_Text);
+               Owner_Step := True;
+            elsif Opening_Blank and then Length (Entry_Text) = 0 then
+               Message := To_Unbounded_String (Text ("protect_empty"));
+               Viewer_Copies.New_Key.Drop;
+               Owner_Step := False;
+            else
+               Viewer_Copies.New_Owner_Key.Hold (Entry_Text);
+               Pending_Write := (Kind => Write_Protected, Slot => Tabs (Current).Slot, Source => Tabs (Current).Source,
+                                 Target => Pending_Other, Data => States (Tabs (Current).Slot).Data, others => <>);
+               Owner_Step := False;
+               Queued := True;
+               Finish;
+            end if;
+         when K.Backspace => Backspace (Entry_Text);
+         when others => Type_Character (Entry_Text, E.Char);
+      end case;
+   end New_Password_Key;
    --  Trust a certificate file, or stop trusting all, on the writer task.
    procedure Trust_Dialog is
    begin
@@ -331,7 +365,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Arrange_Pages | Merge_PDF | Split_PDF => Write_Pages,
                                     when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
-                                    when Sign_Copy => Write_Signed,
+                                    when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            Fills => Fill_List (T), Source => T.Source,
@@ -399,6 +433,12 @@ procedure Handle_Dialog (E : Event) is
                Field := Wide.Null_Unbounded_Wide_Wide_String;
                Caret := 0;
                Origin := 0;
+            elsif Dialog = Export_Path and then Intent = Protect_Copy then
+               --  The new PDF is chosen; now its passwords.
+               Pending_Other := To_Unbounded_String (Input_Value);
+               Clear (Entry_Text);
+               Owner_Step := False;
+               Dialog := New_Password;
             elsif Dialog = Export_Path then
                Queue_Export;
             end if;
@@ -454,6 +494,7 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
               and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller | Write_Signed
+                          | Write_Protected | Write_Unprotected
                         or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;
@@ -469,11 +510,12 @@ procedure Handle_Dialog (E : Event) is
       case Dialog is
          when Save_Error => Resolve_Save;
          when Save_Password => Password_Key;
+         when New_Password => New_Password_Key;
          when others => Print_Key;
       end case;
    end Write_Dialog;
 begin
-   if Dialog in Save_Error | Save_Password | Print_Setup then
+   if Dialog in Save_Error | Save_Password | Print_Setup | New_Password then
       Write_Dialog;
    elsif Key = K.Escape then
       Leave_Dialog;

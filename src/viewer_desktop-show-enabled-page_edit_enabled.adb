@@ -7,7 +7,8 @@ function Page_Edit_Enabled (Op : Command) return Boolean is
       or else not Tabs (Current).Crops.Is_Empty or else Tabs (Current).Outline_Edited);
 begin
    return (case Op is
-      when Save_Pages_In_Place => Export_Enabled (Save_Copy) and then Pages_Changed,
+      when Save_Pages_In_Place => Change_Enabled (Viewer_Copies.Assemble) and then Pages_Changed
+        and then not States (Tabs (Current).Slot).Data.Encrypted,
       when Crop_Pages | Leave_Out_Page | Turn_Page_In_Copies | Redact_Areas | Insert_Blank_Page =>
         Inspect (App, Tabs (Current).Id).Pages > 0,
       when Remove_Blank_Pages => Tabs (Current).Blanks.Contains (Tabs (Current).Page),

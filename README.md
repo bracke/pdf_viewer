@@ -232,7 +232,8 @@ original has not changed; no backup is kept. The document then reopens at
 its first page. The tab's marks and annotation changes follow their pages to
 their new numbers, and to where they now show on a turned or cropped page;
 those on pages left out are removed, and the question says how many. Filled-in
-fields keep their values. Encrypted documents are refused; the button is dimmed until a page has been dragged,
+fields keep their values. Encrypted documents are refused here, since rewriting one would give it an owner
+password nobody knows; save their pages as a new PDF instead. The button is dimmed until a page has been dragged,
 turned, left out or cropped, or the outline edited.
 
 Digital signatures are checked when a signed document opens, offline and
@@ -294,16 +295,17 @@ removed, not only covered, and each area is painted black: the words (the
 text around them stays in place), the pixels of pictures on the page, hidden
 objects, alternate text and the notes over an area. The open document is not
 changed. The areas last until the tab is closed, and "Remove areas to redact"
-forgets them. Encrypted documents, and pages that cannot be read in full, are
-refused; a repaired document is redacted as it was repaired. Check the copy before sharing it: vector drawings under
-an area are covered, not removed.
+forgets them. Pages that cannot be read in full are refused, as are encrypted
+documents whose permissions forbid changing them; a repaired document is
+redacted as it was repaired. Check the copy before sharing it: vector drawings
+under an area are covered, not removed.
 
 "Save smaller copy as" from the commands writes a new PDF of every page that
 takes less space: what the document does not use is left out, its data is
 compressed again, and pictures shown finer than 150 pixels per inch are scaled
 down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
-every pixel of the pictures. The open document is not changed. Encrypted
-documents are refused; a repaired one is copied as it was repaired.
+every pixel of the pictures. The open document is not changed. A repaired
+document is copied as it was repaired.
 
 "Sign a copy as" from the commands signs a new PDF with your key: it asks for
 the path of your key file (PKCS#12, .p12 or .pfx), the path of the new PDF and
@@ -311,8 +313,27 @@ the key file's password. The copy gets your marks and an invisible signature
 on page 1 over the whole file; readers such as Acrobat or pdfsig can check it.
 The password is used for that one signature and never kept. RSA, ECDSA and
 Ed25519 keys are accepted; Ed25519 signatures follow ISO/TS 32002, which many
-readers cannot check yet. The open document is not changed. Encrypted documents
-are refused.
+readers cannot check yet. The open document is not changed. An encrypted
+document is signed if its permissions allow filling in forms or adding notes:
+the viewer asks for its password first, then the key file's, and the copy stays
+encrypted with the document's own key.
+
+New PDFs written from an encrypted document, by arranging, merging, splitting,
+redacting or making a smaller copy, ask for its password and stay protected:
+the copy opens with the same password, has the same permissions, and gets
+AES-256 encryption and an owner password nobody knows, so nobody can lift its
+restrictions with the copy. With the document's owner password the copy's owner
+password is that one. A command its permissions forbid is dimmed, such as
+arranging pages when assembling is not allowed. A document to merge in that is
+encrypted is refused unless it opens with owner access.
+
+"Save a copy with a password as" writes every page to a new PDF that opens only
+with a password you give. A second password, for changing permissions, is
+optional: with one, the copy can be printed, filled in and annotated but not
+copied from, changed or rearranged; without one, whoever opens it may do
+everything. "Save a copy without a password as" writes an encrypted document's
+pages to a PDF that opens without one. Both need the owner password when the
+document is encrypted. The passwords are used for that one copy and never kept.
 
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
@@ -367,8 +388,9 @@ text inputs and can activate them.
 for a page that would exceed 16 megapixels), without the local marks and as
 the PDF draws it, whatever the view's rotation or dark mode. "Save a copy
 of the PDF" writes the file's bytes unchanged. Both reopen the source and
-check that it is still the same file; encrypted documents are refused, and
-the image follows the document's permission to copy text.
+check that it is still the same file, asking for an encrypted document's
+password; the image follows the document's permission to copy text, and the
+copy of an encrypted document stays encrypted.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux

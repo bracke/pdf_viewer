@@ -473,3 +473,33 @@ leading comment documents a library procedure rather than a package. The
 earlier lists of 33 to 40 complex files and 28 to 38 handlers predate the
 refactor recorded in obj/evidence/refactor-quality.json. Validation builds,
 the 13 tests and 14 development checks passed again. Live frame skipped.
+
+## Encrypted documents and passwords, 30 December 2026
+
+At the user's request, writes from encrypted documents and copies with new
+passwords, on pdflib D60 (uncommitted in pdflib when this was recorded).
+Arranging, merging, splitting, redacting, smaller copies, signing, page images
+and unchanged copies of encrypted documents ask for the password and check the
+permissions; new PDFs keep the opening password and permissions under AES-256
+with an owner password nobody knows. Rewriting an encrypted file's pages in
+place stays refused. "Save a copy with a password as" and "Save a copy without
+a password as" need owner access to an encrypted document.
+
+- State_Checks.Check_Encrypted_Writes passed: the password is asked for; the
+  arranged copy needs a password, opens with the same one at revision 6
+  without owner access, and not with the old owner password; arranging and
+  redaction are refused where the permissions forbid them and allowed with the
+  owner password, whose copy opens with owner access and the same
+  permissions; smaller and redacted copies keep the protection; a page image is
+  written; pages are not rewritten into the encrypted file; a protected copy of
+  a plain document needs its password, gives print and forms but not copy,
+  change or assembly, and its permissions password gives owner access; a new
+  password for an encrypted document is kept while its own is asked for; the
+  user password neither changes nor removes the protection and the owner
+  password does both.
+- Fault checks: without the permission check the test failed at "arranging
+  refused when assembling is not allowed"; with the opening password as owner
+  password it failed at "without owner access". Both restored.
+- The 13 tests and 14 development checks passed. Validation builds passed in
+  all three roots; the tests' first validation link failed while the root's
+  validation build ran and passed when rebuilt. Live frame skipped.

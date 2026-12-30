@@ -273,11 +273,16 @@ procedure Draw_Dialog is
       if Dialog = Confirm_Overwrite then
          Label (X, 92, CW, Text ("overwrite"));
          Label (X, 136, CW, To_String (Pending_Write.Target));
-      elsif Dialog = Save_Password then
-         Label (X, 92, CW, Text (if Pending_Write.Kind = Write_Signed then "sign_password" else "save_password"));
+      elsif Dialog = New_Password then
+         Label (X, 92, CW, Text (if Owner_Step then "new_owner_password" else "new_password"));
          Label (X, 136, CW, Mask (Entry_Text) & "|");
-         Label (X, 172, CW, Text (if Pending_Write.Kind = Write_Signed then "sign_password_hint"
-                                  else "save_password_hint"));
+         Label (X, 172, CW, Text (if Owner_Step then "new_owner_password_hint" else "new_password_hint"));
+      elsif Dialog = Save_Password then
+         Label (X, 92, CW, Text (if Pending_Write.Kind = Write_Signed and then not Asks_Document_Password
+                                 then "sign_password" else "save_password"));
+         Label (X, 136, CW, Mask (Entry_Text) & "|");
+         Label (X, 172, CW, Text (if Pending_Write.Kind = Write_Signed and then not Asks_Document_Password
+                                  then "sign_password_hint" else "save_password_hint"));
       else
          Label (X, 92, CW, Text ("save_failed"), Error_Text_Color);
          Label (X, 136, CW, Text ("save_hint"));
@@ -308,7 +313,7 @@ begin
          end if;
       when Fill_Text | Fill_Choice =>
          Fill_Rows;
-      when Confirm_Overwrite | Save_Password | Save_Error =>
+      when Confirm_Overwrite | Save_Password | Save_Error | New_Password =>
          Save_Rows;
       when Print_Setup =>
          Print_Rows;

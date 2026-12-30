@@ -47,6 +47,9 @@ begin
          return Viewer_Redactions.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
             Item.Areas, Item.Replace);
+      when Write_Protected | Write_Unprotected =>
+         return Viewer_Page_Copies.Save_Protected
+           (Store, Item.Data, Source, Target, Item.Replace, Remove => Item.Kind = Write_Unprotected);
       when Write_Attachment =>
          return Viewer_Page_Files.Save_Attachment
            (Store, Item.Data, Source, Target, Item.Page, To_String (Item.Extension), Item.Replace,
