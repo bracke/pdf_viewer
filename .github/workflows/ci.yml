@@ -1,0 +1,429 @@
+name: CI
+
+# Builds the PDF viewer and runs its AUnit suite on Linux, macOS and Windows,
+# as Files' CI does.
+#
+# PREREQUISITE: the viewer pins its sibling crates by local path in its three
+# manifests (alire.toml, tests/alire.toml and tools/alire.toml). The checkout
+# step clones every sibling next to the checkout at a reviewed commit, so a
+# historical viewer revision never changes underneath a moving default
+# branch. They must exist as fetchable GitHub repos under the same owner, and
+# the revisions below must stay fetchable.
+#
+# Every job runs the shipped binary's headless GUI smoke (pdf_viewer
+# --headless-gui on tests/fixtures/basic.pdf): the document opened, laid out
+# and drawn into frame commands, with no window or GPU. Linux also runs the
+# live smoke (pdf_viewer --live-smoke): the GLFW + Vulkan path with Mesa's
+# lavapipe software ICD under Xvfb, where a SKIP (exit 77) fails the job, and
+# the development gate (tools/bin/check_all) under the same display.
+#
+# On main, on a v* tag and on a manual run each job also packages the release
+# build: the Linux prefix package (tools/bin/package_release), the Windows
+# installer and the macOS disk images (tools/bin/package_installers). A v* tag
+# then publishes them as a GitHub release, once every job has passed.
+#
+# The viewer's own steps are single commands to its Ada tools; only setting
+# up the runners (system libraries, the sibling checkouts and the caches) is
+# shell, as in Files' CI.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: build-and-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # Fail in minutes rather than hours when something hangs. The macOS Intel
+    # runner compiles slowly; the release build compiles everything again.
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        # As Files: macos-15-intel is the x86_64 macOS job, and macos-latest
+        # (Apple silicon) builds with 15.3.1, since gnat_native 15.2.1 ships
+        # no aarch64-darwin binary; that job rewrites the =15.2.1 pins in its
+        # own checkouts. Every other job stays on 15.2.1.
+        os: [ubuntu-24.04, macos-15-intel, windows-latest, macos-latest]
+        include:
+          - toolchain: gnat_native=15.2.1
+          - os: ubuntu-24.04
+            platform: linux-x86_64
+          - os: macos-15-intel
+            platform: macos-x86_64
+          - os: windows-latest
+            platform: windows-x86_64
+          - os: macos-latest
+            toolchain: gnat_native=15.3.1
+            platform: macos-arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pdf_viewer
+
+      - name: Install system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libvulkan-dev \
+            libglib2.0-dev \
+            libgtk-3-dev \
+            fonts-dejavu-core \
+            fonts-noto-core \
+            mesa-vulkan-drivers \
+            xvfb \
+            at-spi2-core \
+            libxcursor-dev \
+            libxxf86vm-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxi-dev \
+            binutils \
+            colord-data \
+            desktop-file-utils
+          # OpenSSL for httpclient's TLS bridge (i18n's download_tzdb links it).
+          sudo apt-get install -y libssl-dev
+
+      - name: Install system libraries (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          # As Files: keep the runner's Homebrew snapshot, and clear the Intel
+          # image's dangling openssl@1.1 link before installing openssl@3.
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          brew unlink openssl@1.1 || true
+          if [ -L /usr/local/bin/openssl ] &&
+             [[ "$(readlink /usr/local/bin/openssl)" == *openssl@1.1* ]]; then
+            unlink /usr/local/bin/openssl
+          fi
+          # MoltenVK provides the Vulkan loader and ICD on macOS.
+          # openssl@3: httpclient's TLS bridge (i18n's download_tzdb links it).
+          brew install vulkan-headers vulkan-loader molten-vk glfw openssl@3
+          echo "LIBRARY_PATH=$(brew --prefix)/lib:$(brew --prefix openssl@3)/lib" >> "$GITHUB_ENV"
+
+      - name: Install system libraries (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          # As Files: Alire's gnat_native is a mingw-w64 toolchain, so every
+          # library comes from the runner's MSYS2, glfw from UCRT64.
+          pacman() { /c/msys64/usr/bin/pacman "$@"; }
+          pacman-key() { /c/msys64/usr/bin/pacman-key "$@"; }
+          pacman-key --init || true
+          pacman-key --populate msys2 || true
+          packages="mingw-w64-x86_64-vulkan-loader
+                    mingw-w64-ucrt-x86_64-glfw
+                    mingw-w64-x86_64-openssl"
+          sync() {
+            pacman -Sy --noconfirm --needed --disable-download-timeout "$@" $packages
+          }
+          synced=""
+          for attempt in 1 2 3; do
+            if sync; then synced=yes; break; fi
+            echo "::warning::pacman sync attempt ${attempt} failed"
+            sleep 15
+          done
+          [ -n "$synced" ] || { echo "::error::could not install signed MSYS2 packages"; exit 1; }
+          echo "CPATH=C:/msys64/mingw64/include" >> "$GITHUB_ENV"
+          echo "LIBRARY_PATH=C:/msys64/mingw64/lib;C:/msys64/ucrt64/lib" >> "$GITHUB_ENV"
+          echo "C:\msys64\ucrt64\bin" >> "$GITHUB_PATH"
+          echo "C:\msys64\mingw64\bin" >> "$GITHUB_PATH"
+
+      - name: Clone sibling crate dependencies
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          owner="${{ github.repository_owner }}"
+          clone_at() {
+            name="$1"
+            revision="$2"
+            git init "$name"
+            git -C "$name" remote add origin "https://github.com/${owner}/${name}.git"
+            git -C "$name" fetch --depth 1 origin "$revision"
+            git -C "$name" checkout --detach FETCH_HEAD
+          }
+          # The tools crate's gate and packaging library.
+          clone_at project_tools e2e873676fca4be4dcd9b847a91af4e15c6ab2e7
+          # The interface: text, layout, accessibility and the host.
+          clone_at i18n 220d6e5d8a1268fa3321baf5f0202a645b432086
+          clone_at messages f668ce19fbd4a1264130585d5c9f340343d5f656
+          clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
+          clone_at textrender c9b7cc165e5dfb0522cd8afe59c3c03d34c7ac68
+          clone_at guikit 9dc23e974bd4b0dbd1631115551759ea4434b69f
+          clone_at regexp da252cface76b32991eb4bb7f0f8c82aa65192e6
+          clone_at hostkit 0f1dfe8683775074973ac15e15609ad0ad778364
+          # The a11y crate keeps the historical a11ykit repository name.
+          clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
+          # Documents: pdflib and its codecs, and the files the viewer writes.
+          clone_at pdflib 45d549c1edfaecc0cba6b6687c7e08ba5cfbcb57
+          clone_at zlib 46fb5585bfbdadaaf160a0ca68938e01b285f126
+          clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
+          clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd
+          clone_at giflib 5e32483138acb54cfe2c1e54c01e698ef38d8ff3
+          clone_at cryptolib cce3c24dd3e338008980a5f8b7536d454eb57cc5
+          clone_at jsonlib 24a1b18a7be19bb65725d8114c4f069658ced614
+          clone_at tomllib e79115f9a823e14435e8bee077cec7fa68f5c1be
+          # Media in documents: videolib and its audiolib.
+          clone_at videolib bcca58ac1a4ea2d6963ea7bf6f63f5e2f2099efd
+          clone_at audiolib e2673d7ce66d0a3e51c3be6ea1c6bb1b91fd1636
+          # Revocation checks, and i18n's pre-build tools (download_tzdb:
+          # httpclient with ssllib and truststores, tarlib, awklib on regexp).
+          clone_at httpclient f18937757194b441d92f50cdd2e4c609b57c0741
+          clone_at ssllib d710181622c34124b637be6a44aa2d39bed3f57d
+          clone_at truststores 90ce36a625ce8687685e0bf98ce279ee0f39c697
+          clone_at tarlib 1a6f22ae04e89a2e634d00f283527d337e3d3b1b
+          clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
+
+      - name: Compute an OS-stable i18n upstream cache key
+        id: cldr_key
+        if: hashFiles('i18n/cldr/upstream/source_manifest.txt') != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          # As Files: i18n's regeneration fetches cldr-json, tzdb and the
+          # Unicode data, which reach the runners only now and then; the next
+          # step caches them. CR is stripped so every OS has one key.
+          h=$(cat \
+                "$GITHUB_WORKSPACE/i18n/cldr/upstream/source_manifest.txt" \
+                "$GITHUB_WORKSPACE/i18n/cldr/src/download_cldr_upstream.adb" \
+                "$GITHUB_WORKSPACE/i18n/cldr/src/download_tzdb.adb" \
+                "$GITHUB_WORKSPACE/i18n/cldr/src/fetch_ucd.adb" \
+              | tr -d '\r' | git hash-object --stdin)
+          echo "key=i18n-upstream-$h" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the i18n upstream download trees
+        if: steps.cldr_key.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            i18n/cldr/upstream/cldr-json
+            i18n/cldr/upstream/tzdb
+            i18n/cldr/upstream/ucd
+            i18n/cldr/upstream/ucd16
+            i18n/cldr/upstream/uca
+            i18n/cldr/upstream/collation
+            i18n/cldr/upstream/transforms
+            i18n/cldr/upstream/transforms_test
+          key: ${{ steps.cldr_key.outputs.key }}
+          enableCrossOsArchive: true
+
+      - name: Compute the i18n generated-data cache key
+        id: i18n_generated_key
+        if: steps.cldr_key.outputs.key != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Per OS, as the generators write text the host's way.
+          sha=$(git -C "$GITHUB_WORKSPACE/i18n" rev-parse HEAD)
+          echo "key=i18n-generated-${{ matrix.os }}-$sha-${{ steps.cldr_key.outputs.key }}" >> "$GITHUB_OUTPUT"
+
+      - name: Cache i18n's generated runtime data
+        if: steps.i18n_generated_key.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: i18n/share/i18n
+          key: ${{ steps.i18n_generated_key.outputs.key }}
+
+      - name: Set up Alire
+        uses: alire-project/setup-alire@fc4c8ce471aa30b3af0d39ce15add1ee9eaf28f2 # v6.0.0
+        with:
+          toolchain: ${{ matrix.toolchain }} gprbuild
+
+      - name: Pin the Apple silicon toolchain in this checkout (macos-latest)
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          find . -name alire.toml -not -path "*/alire/*" -print0 |
+            xargs -0 grep -l 'gnat_native = "=15.2.1"' |
+            while read -r manifest; do
+              sed -i '' 's/gnat_native = "=15.2.1"/gnat_native = "=15.3.1"/' "$manifest"
+              echo "pinned 15.3.1 in $manifest"
+            done
+          # The selected Xcode's SDK, which matches its ld.
+          echo "SDKROOT=$(xcrun --sdk macosx --show-sdk-path)" >> "$GITHUB_ENV"
+
+      - name: Give Alire's dependency solver room to finish
+        # As Files: the default 5 s solve does not finish on the slower
+        # runners, which then build an incomplete solution.
+        shell: bash
+        run: alr settings --global --set solver.timeout 600
+
+      - name: Build the application
+        # The development profile carries the style switches, so on a fresh
+        # checkout this compiles every unit and is also the style check.
+        shell: bash
+        working-directory: pdf_viewer
+        run: alr --non-interactive build --profiles=*=development
+
+      - name: Build the test suite
+        shell: bash
+        working-directory: pdf_viewer/tests
+        run: alr --non-interactive build --profiles=*=development
+
+      - name: Build the tools
+        shell: bash
+        working-directory: pdf_viewer/tools
+        run: alr --non-interactive build --profiles=*=development
+
+      - name: Headless GUI smoke (all platforms)
+        # The shipped binary opens basic.pdf and draws it into frame commands,
+        # with no window or GPU; a missing DLL or dylib fails here too.
+        timeout-minutes: 10
+        shell: bash
+        working-directory: pdf_viewer
+        run: ./bin/pdf_viewer --headless-gui tests/fixtures/basic.pdf
+
+      - name: Run the test suite
+        timeout-minutes: 60
+        shell: bash
+        working-directory: pdf_viewer
+        run: alr --non-interactive test
+
+      - name: Live GPU smoke (Linux, software Vulkan)
+        # The full GLFW + Vulkan path under Xvfb with Mesa's lavapipe. The job
+        # provides both, so the smoke's SKIP (exit 77) fails the step.
+        timeout-minutes: 15
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: pdf_viewer
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: xvfb-run -a ./bin/pdf_viewer --live-smoke
+
+      - name: Development gate (check_all, Linux)
+        # Link audit, soak, the Vulkan image probe, the live checks and the
+        # suite, under the same display and software Vulkan. OS-independent
+        # source checks run once, here.
+        timeout-minutes: 60
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: pdf_viewer
+        env:
+          VK_ICD_FILENAMES: /usr/share/vulkan/icd.d/lvp_icd.json
+        run: xvfb-run -a tools/bin/check_all
+
+      - name: Validate the desktop entry (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        working-directory: pdf_viewer
+        run: desktop-file-validate share/applications/pdf_viewer.desktop
+
+      # The downloadable packages: built last, so a package exists only for a
+      # commit that passed everything above; only on main, v* tags and manual
+      # runs. The release build compiles everything again.
+      - name: Release build of the application
+        id: release_build
+        if: >-
+          github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/tags/v')
+        timeout-minutes: 75
+        shell: bash
+        working-directory: pdf_viewer
+        run: alr --non-interactive build --profiles=*=release
+
+      - name: Release build of the test suite
+        if: steps.release_build.outcome == 'success'
+        timeout-minutes: 45
+        shell: bash
+        working-directory: pdf_viewer/tests
+        run: alr --non-interactive build --profiles=*=release
+
+      - name: Release build of the tools
+        if: steps.release_build.outcome == 'success'
+        timeout-minutes: 45
+        shell: bash
+        working-directory: pdf_viewer/tools
+        run: alr --non-interactive build --profiles=*=release
+
+      - name: Package the prefix installer (Linux)
+        # Stages obj/package/pdf_viewer-VERSION-linux, installs it into a
+        # private prefix, opens basic.pdf from outside it and removes it.
+        id: package_linux
+        if: steps.release_build.outcome == 'success' && runner.os == 'Linux'
+        timeout-minutes: 20
+        shell: bash
+        working-directory: pdf_viewer
+        run: tools/bin/package_release
+
+      - name: Check the staged Linux package
+        if: steps.package_linux.outcome == 'success'
+        shell: bash
+        working-directory: pdf_viewer
+        run: tools/bin/package_release --check
+
+      - name: Archive the Linux package
+        if: steps.package_linux.outcome == 'success'
+        shell: bash
+        working-directory: pdf_viewer/obj/package
+        run: tar -czf pdf_viewer-${{ matrix.platform }}.tar.gz .
+
+      - name: Install Inno Setup (Windows)
+        if: steps.release_build.outcome == 'success' && runner.os == 'Windows'
+        run: choco install innosetup --no-progress -y
+
+      - name: Package the installer or disk image (Windows and macOS)
+        id: package_native
+        if: steps.release_build.outcome == 'success' && runner.os != 'Linux'
+        timeout-minutes: 30
+        shell: bash
+        working-directory: pdf_viewer
+        run: alr --non-interactive exec -- tools/bin/package_installers ${{ matrix.platform }} obj/installers
+
+      - name: Upload the Linux package
+        if: steps.package_linux.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdf_viewer-${{ matrix.platform }}
+          path: pdf_viewer/obj/package/pdf_viewer-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Upload the installer or disk image
+        if: steps.package_native.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pdf_viewer-${{ matrix.platform }}
+          path: |
+            pdf_viewer/obj/installers/*.dmg
+            pdf_viewer/obj/installers/*.exe
+          if-no-files-found: error
+          compression-level: 0
+
+  # A v* tag publishes the packages from every platform as a GitHub release,
+  # once all four jobs have built and passed; one failure publishes nothing.
+  release:
+    name: publish release
+    needs: build-and-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download the packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pdf_viewer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Publish the GitHub release
+        shell: bash
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l
+          sha256sum pdf_viewer-* > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" pdf_viewer-* SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "PDF Viewer $GITHUB_REF_NAME"
