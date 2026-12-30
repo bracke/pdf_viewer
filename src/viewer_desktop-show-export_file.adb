@@ -50,6 +50,10 @@ begin
       when Write_Protected | Write_Unprotected =>
          return Viewer_Page_Copies.Save_Protected
            (Store, Item.Data, Source, Target, Item.Replace, Remove => Item.Kind = Write_Unprotected);
+      when Write_Stamped =>
+         return Viewer_Page_Copies.Save_Stamped (Store, Item.Data, Source, Target, Item.Stamp, Item.Replace);
+      when Write_Comments =>
+         return Viewer_Exchange.Save (Store, Item.Data, Source, Target, Item.Replace);
       when Write_Attachment =>
          return Viewer_Page_Files.Save_Attachment
            (Store, Item.Data, Source, Target, Item.Page, To_String (Item.Extension), Item.Replace,

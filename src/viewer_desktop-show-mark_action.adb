@@ -89,6 +89,18 @@ begin
          Viewer_Copies.New_Key.Drop;
          Viewer_Copies.New_Owner_Key.Drop;
          Dialog := Export_Path;
+      when Stamp_Footer .. Stamp_Bates =>
+         --  The text first, then the new PDF.
+         Pending_Other := Null_Unbounded_String;
+         Field := Wide.To_Unbounded_Wide_Wide_String
+           (UTF.Decode (case Op is
+                           when Stamp_Footer => Text ("stamp_footer_default"),
+                           when Stamp_Header => Ada.Directories.Base_Name (To_String (Tabs (Current).Source)),
+                           when Stamp_Watermark => Text ("stamp_watermark_default"),
+                           when others => "000001"));
+         Caret := Wide.Length (Field);
+         Dialog := Export_Path;
+      when Export_Comments | Import_Comments => Dialog := Export_Path;
       when Trusted_List => Dialog := Trust_List;
       when Edit_Annotation .. Recolour_Annotation => Annotation_Action (Op);
       when others => raise Program_Error;

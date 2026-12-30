@@ -358,6 +358,32 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Pick_Key;
 
+      --  What a stamped copy puts on its pages: the text chosen first, or for Bates numbers the first number,
+      --  whose digits give the numbers' width.
+      function Stamp_Of return Pdflib.Page_Copies.Stamping is
+         Chosen : constant Wide.Unbounded_Wide_Wide_String :=
+           Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (To_String (Pending_Other)));
+         Copy : Pdflib.Page_Copies.Stamping;
+         subtype Stamp is Pdflib.Page_Copies.Page_Stamp;
+         package P renames Pdflib.Page_Copies;
+      begin
+         case Intent is
+            when Stamp_Footer => Copy.Stamps.Append (Stamp'(Text => Chosen, others => <>));
+            when Stamp_Header => Copy.Stamps.Append (Stamp'(Text => Chosen, Place => P.Top_Center, others => <>));
+            when Stamp_Watermark =>
+               Copy.Stamps.Append (Stamp'(Text => Chosen, Place => P.Across, Size => 0.0, Gray => 0.5, Opacity => 0.3));
+            when Stamp_Bates =>
+               Copy.Stamps.Append (Stamp'(Text => Wide.To_Unbounded_Wide_Wide_String ("{bates}"),
+                                          Place => P.Bottom_Right, others => <>));
+               Copy.Bates_Start := Long_Long_Integer'Value (To_String (Pending_Other));
+               Copy.Bates_Digits := Length (Pending_Other);
+            when others => null;
+         end case;
+         return Copy;
+      end Stamp_Of;
+      --  A Bates number of digits only, as many as a Bates number has at most.
+      function Is_Bates_Number (Item : String) return Boolean is
+        (Item'Length in Pdflib.Page_Copies.Bates_Width and then (for all C of Item => C in '0' .. '9'));
       procedure Queue_Export is
       begin
          Pending_Write := (Kind => (case Intent is when Export_JSON => Write_JSON, when Export_PDF => Write_PDF,
@@ -366,6 +392,8 @@ procedure Handle_Dialog (E : Event) is
                                     when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
                                     when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
+                                    when Stamp_Footer .. Stamp_Bates => Write_Stamped,
+                                    when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            Fills => Fill_List (T), Source => T.Source,
@@ -380,7 +408,7 @@ procedure Handle_Dialog (E : Event) is
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
                            Other_Crops => Crops_Of (To_String (Pending_Other)),
                            Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, Areas => T.Redactions,
-                           Keep_Images => Intent = Save_Smaller_Lossless, others => <>);
+                           Keep_Images => Intent = Save_Smaller_Lossless, Stamp => Stamp_Of, others => <>);
          Queued := True;
          Finish;
       end Queue_Export;
@@ -433,6 +461,18 @@ procedure Handle_Dialog (E : Event) is
                Field := Wide.Null_Unbounded_Wide_Wide_String;
                Caret := 0;
                Origin := 0;
+            elsif Dialog = Export_Path and then Intent in Stamp_Footer .. Stamp_Bates
+              and then Length (Pending_Other) = 0
+            then
+               --  The text is chosen; now the new PDF.
+               if Intent = Stamp_Bates and then not Is_Bates_Number (Input_Value) then
+                  Message := To_Unbounded_String (Text ("stamp_bates_refused"));
+               else
+                  Pending_Other := To_Unbounded_String (Input_Value);
+                  Field := Wide.Null_Unbounded_Wide_Wide_String;
+                  Caret := 0;
+                  Origin := 0;
+               end if;
             elsif Dialog = Export_Path and then Intent = Protect_Copy then
                --  The new PDF is chosen; now its passwords.
                Pending_Other := To_Unbounded_String (Input_Value);
@@ -494,7 +534,7 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
               and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller | Write_Signed
-                          | Write_Protected | Write_Unprotected
+                          | Write_Protected | Write_Unprotected | Write_Stamped | Write_Comments
                         or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;

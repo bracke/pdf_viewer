@@ -75,7 +75,7 @@ is
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_Copy, Write_Attachment, Write_Pages, Write_In_Place, Write_Pages_In_Place,
                          Write_Redacted, Write_Smaller, Write_Signed, Write_Protected, Write_Unprotected,
-                         Add_Trust, Remove_Trust,
+                         Write_Stamped, Write_Comments, Read_Comments, Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
@@ -91,6 +91,11 @@ is
       Crops, Other_Crops : Pdflib.Page_Copies.Choice_Vectors.Vector;
       --  The areas of a redacted copy.
       Areas : Pdflib.Page_Copies.Redactions.Area_Vectors.Vector;
+      --  The text a stamped copy puts on its pages.
+      Stamp : Pdflib.Page_Copies.Stamping;
+      --  Marks read from a comments file, and how many of its annotations became none.
+      Imported : Local.Marks.Vector;
+      Skipped : Natural := 0;
       --  Whether a smaller copy keeps every pixel of its pictures.
       Keep_Images : Boolean := False;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
@@ -239,6 +244,11 @@ is
       elsif Intent in Save_Smaller | Save_Smaller_Lossless then "smaller_hint"
       elsif Intent = Sign_Copy then (if Length (Pending_Other) = 0 then "sign_key_hint" else "sign_target_hint")
       elsif Intent = Protect_Copy then "protect_hint" elsif Intent = Unprotect_Copy then "unprotect_hint"
+      elsif Intent in Stamp_Footer .. Stamp_Bates then
+        (if Length (Pending_Other) > 0 then "stamp_target_hint"
+         else Ada.Characters.Handling.To_Lower (Intent'Image) & "_hint")
+      elsif Intent = Export_Comments then "export_comments_hint"
+      elsif Intent = Import_Comments then "import_comments_hint"
       else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;

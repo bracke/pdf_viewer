@@ -51,6 +51,10 @@ function Enabled (Op : Command) return Boolean is
          when Protect_Copy => Change_Enabled (Viewer_Copies.Protection),
          when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)
            and then States (Tabs (Current).Slot).Data.Encrypted,
+         when Stamp_Footer .. Stamp_Bates => Change_Enabled (Viewer_Copies.Modify),
+         when Export_Comments => Has_State and then Can_Write
+           and then (for some M of States (Tabs (Current).Slot).Data.Entries => M.Kind /= Local.Bookmark),
+         when Import_Comments => Can_Edit,
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
          when Trust_Certificate => Can_Write,
          when Trusted_List => Persistent,
@@ -104,7 +108,7 @@ begin
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
-      when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Unprotect_Copy => Saving_Enabled (Op),
+      when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Import_Comments => Saving_Enabled (Op),
       when Save_Pages_In_Place .. Remove_Redactions => Page_Edit_Enabled (Op),
       when others => Document_Enabled (Op));
 end Enabled;

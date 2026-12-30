@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+* Copies with text on every page (pdflib D61): "Save a copy with a footer as", "with a header as", "with a
+  watermark as" and "with Bates numbers as" ask for the text, or the first Bates number, then the new PDF's path.
+  {page}, {pages} and {bates} become each page's number, the page count and its Bates number.
+* Comments travel to and from other PDF readers (pdflib D62): "Export comments as" writes the marks to an XFDF or
+  FDF file, and "Import comments from" adds such a file's annotations as marks, as one step to undo, saying how
+  many were left out.
 * Encrypted documents can be arranged, merged, split, redacted, made smaller, signed and saved as page images
   (pdflib D60). Each asks for the document's password and checks its permissions, and a new PDF written from one
   keeps its protection: the same opening password and permissions, AES-256, and an owner password nobody knows.

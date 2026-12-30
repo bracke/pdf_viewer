@@ -503,3 +503,29 @@ a password as" need owner access to an encrypted document.
 - The 13 tests and 14 development checks passed. Validation builds passed in
   all three roots; the tests' first validation link failed while the root's
   validation build ran and passed when rebuilt. Live frame skipped.
+
+## Stamped copies and comment exchange, 30 December 2026
+
+At the user's request, copies with text on every page and comments exchanged
+with other PDF readers, on pdflib D61 and D62 (pdflib 05fb4b8). Four commands
+write a copy with a footer, a header, a watermark or Bates numbers, asking for
+the text (offered ready to use) or the first number, then the path. "Export
+comments as" writes the marks to XFDF, or FDF for a path ending in .fdf;
+"Import comments from" reads such a file on the writer task and adds its
+annotations as marks in one step to undo.
+
+- State_Checks.Check_Stamps_And_Comments passed: a footer, a watermark and
+  Bates numbers from 0041 are written; text Helvetica cannot draw, an existing
+  path without approval and the source itself are refused; a note, a
+  rectangle, an arrow and a stamp go to XFDF and FDF and come back with their
+  kinds, texts, colours, widths and points; Put_All adds them with new
+  identities as one step to undo; a PDF and a missing file are refused.
+- Desktop_Checks.Stamp_Comment_Check passed: the footer command offers
+  "Page {page} of {pages}", asks for the path and writes "(Page 1 of 1)"; an
+  XFDF file's note is added and its caret left out ("Marks added: 1  left
+  out: 1"); the marks are exported to FDF with the note.
+- Fault checks: with every colour imported as the first slot the state check
+  failed at "the note, its text and colour"; with the stamp text not kept the
+  desktop check failed at stage 4. Both restored.
+- Validation and development builds passed in all three roots; the 13 tests
+  and 14 development checks passed. Live frame skipped.

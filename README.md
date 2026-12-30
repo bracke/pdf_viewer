@@ -335,6 +335,25 @@ everything. "Save a copy without a password as" writes an encrypted document's
 pages to a PDF that opens without one. Both need the owner password when the
 document is encrypted. The passwords are used for that one copy and never kept.
 
+Four commands write a copy with text on every page. "Save a copy with a footer
+as" first offers "Page {page} of {pages}" to change or keep, "Save a copy with a
+header as" the file's name, and "Save a copy with a watermark as" DRAFT, set
+faint and grey across each page; then each asks for the new PDF's path. In the
+text, {page} becomes each page's number, {pages} the page count and {bates} its
+Bates number. "Save a copy with Bates numbers as" asks for the first page's
+number, such as 000001, whose digits give every number's width, and puts the
+numbers in each page's lower right corner. The text is set in Helvetica and
+must use Latin letters; other text is refused. An encrypted document's copy
+keeps its protection, and its permissions must allow changes.
+
+"Export comments as" writes the highlights, notes and drawings to an XFDF file,
+or an FDF file when the path ends in .fdf, which Acrobat, Okular and other PDF
+readers import. "Import comments from" reads such a file, up to 16 MB, on a
+background task and adds its annotations as marks, as one step to undo; the
+message says how many were added and how many of other kinds, or on pages the
+document lacks, were left out. The document's own annotations stay where they
+are, and neither command writes the PDF.
+
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
 words on a background task; neither file is written. The changes appear in

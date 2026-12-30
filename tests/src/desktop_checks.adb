@@ -737,6 +737,7 @@ procedure Desktop_Checks is
    procedure Redact_Check is separate;
    --  Saves a smaller copy and checks its picture was scaled down and its text kept.
    procedure Smaller_Check is separate;
+   procedure Stamp_Comment_Check is separate;
    --  Sign a copy with a key file and its password, which no kept file holds.
    procedure Sign_Check is separate;
    --  Ctrl+Comma opens the settings panel; its changes are saved at once, and Reset settings puts them back.
@@ -979,6 +980,7 @@ begin
    Media_Check;
    Redact_Check;
    Smaller_Check;
+   Stamp_Comment_Check;
    Sign_Check;
    Settings_Check;
    Bottom_Bar_Check;

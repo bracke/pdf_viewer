@@ -191,6 +191,21 @@ package Viewer_Page_Copies is
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Replace, Remove : Boolean)
       return Viewer_State.Outcome;
 
+   --  Writes a copy of every page with text stamped on each: a header, a footer, page or Bates numbers, or a
+   --  watermark across the page. The copy keeps an encrypted source's protection.
+   --  @param Store Private directory the path may not be in.
+   --  @param Value The source's state, for its fingerprint.
+   --  @param Source The open document's path.
+   --  @param Path The new file, ending in .pdf.
+   --  @param Stamp The text and where it goes, as pdflib takes it.
+   --  @param Replace Whether an existing file may be replaced.
+   --  @return Ready when written; Exists when Path exists and Replace is False; Needs_Password for an
+   --  encrypted source no held password opens; Refused for text pdflib cannot draw or a document whose
+   --  permissions forbid changes; Failed otherwise.
+   function Save_Stamped
+     (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
+      Stamp : Pdflib.Page_Copies.Stamping; Replace : Boolean) return Viewer_State.Outcome;
+
    --  Writes each part of a split to its own new PDF, Part_Path (Path, I) for part I, in order; a part is
    --  written only once every part's path has passed the checks, and the parts before a failed one stay.
    --  @param Store Private directory the paths may not be in.

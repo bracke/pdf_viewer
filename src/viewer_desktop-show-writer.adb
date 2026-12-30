@@ -23,8 +23,12 @@ begin
             when Erase => Request.Result := Local.Delete (Store, Request.Data);
             when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
                | Write_Redacted | Write_Smaller | Write_Signed | Write_Protected | Write_Unprotected | Write_In_Place
-               | Write_Pages_In_Place =>
+               | Write_Pages_In_Place | Write_Stamped | Write_Comments =>
                Request.Result := Export_File (Store, Request);
+            when Read_Comments =>
+               Request.Result := Viewer_Exchange.Load
+                 (Request.Data, To_String (Request.Source), To_String (Request.Target), Request.Imported,
+                  Request.Skipped);
             when Add_Trust =>
                Request.Result := Viewer_Trust.Add (Store, To_String (Request.Source), Request.Anchors);
             when Remove_Trust =>

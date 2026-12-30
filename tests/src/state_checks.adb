@@ -245,6 +245,7 @@ procedure State_Checks is
 
    --  New documents written from encrypted ones, and copies with new passwords (pdflib D60).
    procedure Check_Encrypted_Writes is separate;
+   procedure Check_Stamps_And_Comments is separate;
    procedure Check_Pages_In_Place is separate;
    procedure Check_Page_Moves is separate;
    procedure Check_Blanks_And_Split is separate;
@@ -757,6 +758,7 @@ begin
    Check_Page_Files;
    Check_Repaired_Copies;
    Check_Encrypted_Writes;
+   Check_Stamps_And_Comments;
    Check_Pages_In_Place;
    Check_Page_Moves;
    Check_Blanks_And_Split;

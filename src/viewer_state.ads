@@ -210,6 +210,12 @@ package Viewer_State is
    --  @return Whether committed in memory; False for more than Most_Crops runs, runs out of order or beyond
    --  the pages, and boxes that are not finite or smaller than a point either way.
    function Put_Crops (Value : in out Snapshot; Crops : Page_Crops.Vector) return Boolean;
+   --  Adds marks, each with a new identity and the time now, as one step to undo; a mark that is not valid,
+   --  or one past the document's limit, is left out.
+   --  @param Value The document's state.
+   --  @param Items The marks to add.
+   --  @return How many were added.
+   function Put_All (Value : in out Snapshot; Items : Marks.Vector) return Natural;
    --  Remove one mark.
    --  @param Value State to edit.
    --  @param Index Existing mark.

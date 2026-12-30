@@ -141,6 +141,12 @@ package Viewer_Settings is
    --  @enum Sign_Copy Save a copy signed with the key of a PKCS#12 file.
    --  @enum Protect_Copy Save a copy that opens with a new password and keeps its permissions with another.
    --  @enum Unprotect_Copy Save a copy of an encrypted document without its password.
+   --  @enum Stamp_Footer Save a copy with a footer, such as page numbers, on every page.
+   --  @enum Stamp_Header Save a copy with a header on every page.
+   --  @enum Stamp_Watermark Save a copy with a faint watermark across every page.
+   --  @enum Stamp_Bates Save a copy with Bates numbers in the corner of every page.
+   --  @enum Export_Comments Save the marks as an XFDF or FDF file other PDF readers import.
+   --  @enum Import_Comments Add the annotations of an XFDF or FDF file as marks.
    --  @enum Switch_Pane Work in the other pane of a split view.
    --  @enum Show_Settings Show the settings panel.
    --  @enum Reset_Settings Put every setting the settings panel shows back to its default.
@@ -167,7 +173,8 @@ package Viewer_Settings is
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
-                   Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy);
+                   Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
+                   Stamp_Watermark, Stamp_Bates, Export_Comments, Import_Comments);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

@@ -271,6 +271,37 @@ package body Viewer_State is
       Value.Revision := Value.Revision + 1;
       return True;
    end Put;
+   function Put_All (Value : in out Snapshot; Items : Marks.Vector) return Natural is
+      Before : constant Marks.Vector := Value.Entries;
+      Now : constant String := Ada.Calendar.Formatting.Image (Ada.Calendar.Clock);
+      Added : Natural := 0;
+   begin
+      for Item of Items loop
+         exit when Value.Entries.Last_Index = 256;
+         declare
+            M : Mark := Item;
+         begin
+            M.Modified := Now;
+            M.Created := Now;
+            M.Id := Files.Random_ID;
+            if Value.Encrypted then
+               M.Quote := Null_Unbounded_String;
+               M.Label := Null_Unbounded_String;
+            end if;
+            Value.Entries.Append (M);
+            if Valid_Mark (M, Value, Value.Entries.Last_Index) then
+               Added := Added + 1;
+            else
+               Value.Entries.Delete_Last;
+            end if;
+         end;
+      end loop;
+      if Added > 0 then
+         Remember (Value, Before);
+         Value.Revision := Value.Revision + 1;
+      end if;
+      return Added;
+   end Put_All;
    procedure Remove (Value : in out Snapshot; Index : Positive) is
    begin
       if Index <= Value.Entries.Last_Index then

@@ -117,6 +117,23 @@ procedure Synchronize is
                                                else "media_failed"));
       end if;
    end Media_Ready;
+   --  Marks read from a comments file join the document's, as one step to undo, if it is still the same one.
+   procedure Comments_Read (Item : Transfer) is
+      S : Record_State renames States (Item.Slot);
+      Added : Natural := 0;
+   begin
+      if Item.Result = Local.Ready and then S.Loaded and then S.Data.Digest = Item.Data.Digest then
+         Added := Local.Put_All (S.Data, Item.Imported);
+         S.Due := Time_First;
+      end if;
+      Message := To_Unbounded_String
+        (if Item.Result /= Local.Ready then Text (if Item.Result = Local.Refused then "comments_import_refused"
+                                                  else "export_failed")
+         else Text ("comments_imported") & Natural'Image (Added)
+              & (if Item.Skipped + (Natural (Item.Imported.Length) - Added) > 0
+                 then "  " & Text ("comments_skipped")
+                      & Natural'Image (Item.Skipped + Natural (Item.Imported.Length) - Added) else ""));
+   end Comments_Read;
    --  A user's write: done, or waiting for an overwrite approval or the document's password.
    procedure Written (Item : Transfer) is
    begin
@@ -132,6 +149,16 @@ procedure Synchronize is
            (Text (if Item.Result = Local.Ready
                   then (if Item.Kind = Write_Protected then "protected_saved" else "unprotected_saved")
                   elsif Item.Result = Local.Refused then "protect_refused" else "export_failed"));
+      elsif Item.Kind = Write_Stamped then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "stamped_saved"
+                  elsif Item.Result = Local.Refused then "stamp_refused" else "export_failed"));
+      elsif Item.Kind = Write_Comments then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "comments_exported"
+                  elsif Item.Result = Local.Refused then "comments_export_refused" else "export_failed"));
+      elsif Item.Kind = Read_Comments then
+         Comments_Read (Item);
       elsif Item.Kind = Write_Signed then
          Message := To_Unbounded_String
            (Text (if Item.Result = Local.Ready then "signed"
@@ -196,7 +223,7 @@ procedure Synchronize is
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_Copy | Write_Attachment | Write_Pages
             | Write_Redacted | Write_Smaller | Write_Signed | Write_Protected | Write_Unprotected | Write_In_Place
-            | Write_Pages_In_Place | Print_Job =>
+            | Write_Pages_In_Place | Print_Job | Write_Stamped | Write_Comments | Read_Comments =>
             Written (Item);
          when List_Printers => Printers_Found (Item);
          when Compare_Job => Compared (Item);
