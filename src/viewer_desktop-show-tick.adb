@@ -35,12 +35,16 @@ procedure Tick is
       end if;
    end Drain_Opens;
    procedure Collect_Input is
+      --  The chooser's history and sort, which the listing read for it does not know.
+      Kept : constant Viewer_Chooser.Navigation := Folder.Nav;
    begin
       if Browsing and then Browser_Window = This then
          select
             Browser.Collect (Folder);
             Browsing := False;
             Browser_Window := 0;
+            Folder.Nav := Kept;
+            Viewer_Chooser.Sort (Folder);
             Folder.Selected := Integer'Min (1, Folder.Names.Last_Index);
             Win.Dirty := True;
          else

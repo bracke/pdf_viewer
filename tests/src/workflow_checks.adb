@@ -57,7 +57,7 @@ procedure Workflow_Checks is
    begin
       Plan.Append (Step'(Send => (Key => Key, Alt => True, others => <>), others => <>));
    end Alt;
-   --  Where the command palette's first row was pressed.
+   --  Where the first row of the command palette or the file chooser was pressed.
    Row_X, Row_Y : Natural := 0;
    procedure Pointer (Kind : Pointer_Action; X, Y : Integer; Shift : Boolean := False) is
    begin
@@ -68,7 +68,7 @@ procedure Workflow_Checks is
       Pointer (Down, X, Y);
       Pointer (Up, X, Y);
    end Click;
-   --  Press and release on the command palette's first row, wherever the palette draws it.
+   --  Press and release on the first row of the command palette or the file chooser, wherever it is drawn.
    procedure Click_Row is
    begin
       Plan.Append (Step'(Send => (Pointer => Down, others => <>), Name => To_Unbounded_String ("@row"), others => <>));
@@ -92,19 +92,20 @@ procedure Workflow_Checks is
    begin
       Tree := Nodes;
    end Capture;
-   --  Point at the command palette's first row: found when pressing, the same place when releasing.
+   --  Point at the first row of the command palette or the file chooser: found when pressing, the same place when
+   --  releasing.
    procedure At_Row (Send : in out Input) is
    begin
       if Send.Pointer = Down then
          Row_X := 0;
          for N of Tree loop
-            if N.Role = Role_Menu_Item then
+            if N.Role in Role_Menu_Item | Role_List_Item then
                Row_X := N.X + N.Width / 2;
                Row_Y := N.Y + N.Height / 2;
                exit;
             end if;
          end loop;
-         Assert (Row_X > 0, "command palette row");
+         Assert (Row_X > 0, "a row of the command palette or the file chooser");
       end if;
       Send.X := Row_X;
       Send.Y := Row_Y;
@@ -362,7 +363,7 @@ begin
    Press (K.F11);
    Press (K.F1);
    Press (K.Enter);
-   Click (24, 117);
+   Click_Row;
    Press (K.Escape);
    Menu ("recent_files");
    Press (K.Delete, Expected => "recent_hint");

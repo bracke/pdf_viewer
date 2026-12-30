@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* The file chooser is a dialog over the document, as Files lists a folder in its Details view: Back, Forward and
+  Up with Files' glyphs beside the path bar, Name, Modified and Size headings that sort the list and mark its
+  direction, each entry's time and size, and a name field beside Cancel and Open. Typing chooses the first entry
+  the name begins; a typed path opens from the folder shown. Its icons come from guikit's own file icons and
+  glyphs, drawn over the backdrop.
 * File chooser, as Files lists a folder: a path bar of breadcrumbs with chevrons, each a button for its folder and
   the first ones giving way to an ellipsis when they do not fit, above rows drawn with guikit's item grid: Files'
   folder, PDF and parent icons in their colours, the chosen row selected, the one pointed at lit, every other one

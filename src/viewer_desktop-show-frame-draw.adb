@@ -563,7 +563,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    begin
       if Side > 0 then
          Rect (0, Top, Side, CH, Pane_Color);
-         if not (Searching or else Choosing or else Palette or else Information or else Entering)
+         if not (Searching or else Palette or else Information or else Entering)
            and then Dialog = Reading_Page and then Info.Pages > 0
          then
             Draw_Sidebar;
@@ -607,7 +607,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    --  The command palette, as Files shows its own: guikit's palette over the dimmed window.
    procedure Command_Menu is separate;
 
-   --  The file chooser, as Files lists a folder: a path bar of breadcrumbs, then a row with an icon for each entry.
+   --  The file chooser, a dialog over the document in which Files' list of a folder is drawn.
    procedure File_Chooser is separate;
 
    procedure Welcome is
@@ -750,12 +750,12 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Number_Form;
       elsif Information then
          Draw_Info;
-      elsif Choosing then
-         File_Chooser;
       else
          Document_Content;
       end if;
-      if Palette then
+      if Choosing then
+         File_Chooser;
+      elsif Palette then
          Command_Menu;
       end if;
    end Content;
@@ -807,6 +807,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Guikit.Mirroring.Mirror (Labels, Width);
          Guikit.Mirroring.Mirror (Front, Width);
          Guikit.Mirroring.Mirror (Front_Labels, Width);
+         Guikit.Mirroring.Mirror (Front_Icons, Width);
       end if;
    end Finish_Frame;
    --  The pages of the other pane, leaving the focused tab's page state alone.

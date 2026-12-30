@@ -8,6 +8,8 @@ function Frame return GPU.Submission_Batch is
    --  What lies over the whole frame, as Files draws its settings pane: the backdrop and the pane, with its text.
    Front : Rectangle_Command_Vectors.Vector;
    Front_Labels : Text_Command_Vectors.Vector;
+   --  The overlay's icons, from guikit's icon atlas: the file chooser's.
+   Front_Icons : Icon_Command_Vectors.Vector;
    --  @enum Main The focused tab: controls, its page and dialogs.
    --  @enum Other The other pane of a split view: only its pages.
    --  @enum Finish What covers both panes, then accessibility and mirroring.
@@ -29,7 +31,7 @@ begin
    end if;
    Draw (Current, Finish, Split and then Current = Right_Tab);
    return GPU.Build_Submission
-     (Background, Shapes, Icon_Command_Vectors.Empty_Vector, Front,
+     (Background, Shapes, Front_Icons, Front,
       (Width => Width, Height => Height, Main_Width => Width, Main_Height => Height, others => <>),
       Settings.Theme, Guikit.Text.Build_Glyphs (Font, Labels, Front_Labels), Images);
 end Frame;

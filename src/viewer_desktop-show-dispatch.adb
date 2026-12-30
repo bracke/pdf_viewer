@@ -1,29 +1,20 @@
 separate (Viewer_Desktop.Show)
 procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
    T : View renames Tabs (Current);
-   --  The Nth breadcrumb of the chooser's path bar, as the last frame drew it, opens its folder.
-   procedure Open_Crumb (N : Positive) is
-      Seen : Natural := 0;
-   begin
-      for Node of Pane_Nodes loop
-         if Guikit.Draw."=" (Node.Role, Guikit.Draw.Role_Button) then
-            Seen := Seen + 1;
-            if Seen = N and then Kind = A11y.Hosts.Activate_Request then
-               Browse (To_String (Node.Description));
-               return;
-            end if;
-         end if;
-      end loop;
-   end Open_Crumb;
    procedure Pick_Item (A : Binding) is
    begin
       if Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys then
          Mark_Index := A.Index;
       elsif Choosing and then A.Index > Folder.Names.Last_Index then
-         Open_Crumb (A.Index - Folder.Names.Last_Index);
+         --  A part of the chooser other than an entry: its node in Pane_Nodes follows the entries' numbers.
+         if Kind = A11y.Hosts.Activate_Request and then A.Index - Folder.Names.Last_Index <= Chooser_Parts.Last_Index
+         then
+            Chooser_Press (Chooser_Parts (A.Index - Folder.Names.Last_Index), A.Index - Folder.Names.Last_Index);
+         end if;
          return;
       elsif Choosing then
          Folder.Selected := A.Index;
+         Folder.Nav.Typed := Null_Unbounded_String;
       elsif Dialog = Page_Grid then
          T.Grid_Pick := A.Index;
       else

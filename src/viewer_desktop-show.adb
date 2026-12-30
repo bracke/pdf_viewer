@@ -202,6 +202,7 @@ is
    --  Where the last frame drew the settings panel or command palette, for clicks, and what screen readers hear.
    Pane_X, Pane_Y, Pane_Width, Pane_Height : Natural := 0;
    Pane_Nodes : Accessibility_Node_Vectors.Vector;
+   Chooser_Parts : Part_Vectors.Vector;
    --  The sheet side the print dialog's preview shows.
    Print_Sheet : Positive := 1;
    --  The widget whose field the fill dialog changes.
@@ -763,15 +764,10 @@ is
    end Keep_Field;
    procedure Change_Field (T : in out View; Item : Viewer_Details.Row) is separate;
 
-   procedure Browse (Path : String) is
-   begin
-      if not Browsing and then Browser_Window = 0 then
-         Browser.Start (Path);
-         Choosing := True;
-         Browsing := True;
-         Browser_Window := This;
-      end if;
-   end Browse;
+   --  Show the folder at Path in the chooser, read off the GUI thread; with Visit, Back returns to the one shown.
+   procedure Browse (Path : String; Visit : Boolean := False) is separate;
+   --  What a press on a part of the chooser does, from a click, a key or a screen reader; N is its node, if any.
+   procedure Chooser_Press (Part : Chooser_Part; N : Natural := 0) is separate;
 
    procedure Receive_Text (Version : Stamp; Value : VT.Reply) is separate;
    procedure Select_Text (First, Last : VT.Caret; Center : Boolean := False) is

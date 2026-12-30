@@ -1,6 +1,8 @@
 with Ada.Containers.Indefinite_Hashed_Maps;
 with Ada.Strings.Hash;
 with Ada.Strings.Unbounded;
+with Guikit.File_Icons;
+with Guikit.Glyph_Icons;
 with Hostkit.Resources;
 with Viewer_Files;
 
@@ -42,13 +44,6 @@ package body Viewer_Icons is
    procedure Draw
      (Into : in out Triangle_Command_Vectors.Vector; Icon : Icon_Asset; X, Y, Size : Natural; Color : Render_Color)
    is
-   begin
-      Draw (Into, Icon, X, Y, Size, Role_Colors'(others => Color));
-   end Draw;
-
-   procedure Draw
-     (Into : in out Triangle_Command_Vectors.Vector; Icon : Icon_Asset; X, Y, Size : Natural; Colors : Role_Colors)
-   is
       --  A grid coordinate on the frame, at sub-pixel precision, so small icons keep their proportions.
       function PX (G : Natural) return Float is (Float (X) + Float (Size) * Float (G) / Float (Icon.Grid));
       function PY (G : Natural) return Float is (Float (Y) + Float (Size) * Float (G) / Float (Icon.Grid));
@@ -63,14 +58,23 @@ package body Viewer_Icons is
             X2 : constant Float := PX (R.Grid_X + R.Grid_W);
             Y2 : constant Float := PY (R.Grid_Y + R.Grid_H);
          begin
-            Into.Append (Triangle_Command'(X1, Y1, X2, Y1, X2, Y2, Colors (R.Role)));
-            Into.Append (Triangle_Command'(X1, Y1, X2, Y2, X1, Y2, Colors (R.Role)));
+            Into.Append (Triangle_Command'(X1, Y1, X2, Y1, X2, Y2, Color));
+            Into.Append (Triangle_Command'(X1, Y1, X2, Y2, X1, Y2, Color));
          end;
       end loop;
       for T of Icon.Triangles loop
-         Into.Append (Triangle_Command'(PX (T.X1), PY (T.Y1), PX (T.X2), PY (T.Y2), PX (T.X3), PY (T.Y3),
-                                        Colors (T.Role)));
+         Into.Append (Triangle_Command'(PX (T.X1), PY (T.Y1), PX (T.X2), PY (T.Y2), PX (T.X3), PY (T.Y3), Color));
       end loop;
    end Draw;
 
+   --  The definitions guikit's icon atlas rasterizes: the file icons and the toolbar glyphs it holds itself.
+   function Atlas_Icon (Icon_Id, Theme_Name : String) return String is
+     (if Icon_Id in Folder_Icon | Pdf_Icon
+      then Guikit.File_Icons.Definition (Icon_Id, Theme_Name = High_Contrast_Theme, Producer => "pdf_viewer-")
+      elsif Icon_Id in Back_Icon | Forward_Icon | Parent_Icon
+      then Guikit.Glyph_Icons.Definition (Icon_Id, Producer => "pdf_viewer-")
+      else "");
+
+begin
+   Set_Icon_Asset_Source (Atlas_Icon'Access);
 end Viewer_Icons;

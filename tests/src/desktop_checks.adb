@@ -287,7 +287,7 @@ procedure Desktop_Checks is
                Assert (Active.Security.Encrypted and then Active.Pages > 0 and then Quads > 0, "authenticated reader");
                Press (K.O, True);
             when 13 =>
-               Assert (Quads = 0, "chooser frame");
+               Assert (Quads > 0, "the chooser dialog over the document");
                Press (K.Escape);
             when 14 =>
                Assert (Quads > 0, "reader restored");

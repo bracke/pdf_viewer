@@ -574,6 +574,8 @@ begin
       when Show_Info => Information := not Information;
       when Go_Back | Go_Forward => History_Move;
       when Choose =>
+         Folder.Nav.Back.Clear;
+         Folder.Nav.Forward.Clear;
          Browse (if Length (Folder.Folder) > 0 then To_String (Folder.Folder) else ".");
       when Quit =>
          Request_Quit;

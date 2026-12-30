@@ -22,19 +22,14 @@ package Viewer_Icons is
      (Into : in out Guikit.Draw.Triangle_Command_Vectors.Vector; Icon : Guikit.Draw.Icon_Asset; X, Y, Size : Natural;
       Color : Guikit.Draw.Render_Color);
 
-   --  The colour each of an icon's roles is drawn in, as Files colours its file icons.
-   type Role_Colors is array (Guikit.Draw.Icon_Asset_Color_Role) of Guikit.Draw.Render_Color;
-
-   --  Append an icon's shapes, fitted to a square, as triangles in their roles' colours.
-   --
-   --  @param Into The triangles of the frame.
-   --  @param Icon The icon; an invalid one adds nothing.
-   --  @param X The square's left edge in pixels.
-   --  @param Y The square's top edge in pixels.
-   --  @param Size The square's side in pixels.
-   --  @param Colors The colour of each role.
-   procedure Draw
-     (Into : in out Guikit.Draw.Triangle_Command_Vectors.Vector; Icon : Guikit.Draw.Icon_Asset; X, Y, Size : Natural;
-      Colors : Role_Colors);
+   --  The icons drawn over the frame, such as the file chooser's, come from guikit's icon atlas: Files' file icons and
+   --  toolbar glyphs, which every program that lists files draws. Their names, as an icon command's Icon_Id.
+   Folder_Icon : constant String := "folder";
+   Pdf_Icon : constant String := "pdf";
+   Back_Icon : constant String := "toolbar-back";
+   Forward_Icon : constant String := "toolbar-forward";
+   Parent_Icon : constant String := "toolbar-parent";
+   --  The theme name an icon command passes for the high-contrast set, which outlines a file icon.
+   High_Contrast_Theme : constant String := "high-contrast";
 
 end Viewer_Icons;

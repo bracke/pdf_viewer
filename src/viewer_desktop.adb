@@ -1,4 +1,5 @@
 with Ada.Containers.Ordered_Maps;
+with Ada.Containers.Vectors;
 with Guikit.Mirroring;
 with Guikit.Layout;
 with Guikit.Segmented;
@@ -577,14 +578,33 @@ package body Viewer_Desktop is
       end loop;
    end Pick_Command;
 
-   --  The file chooser, as Files lists a folder: its path bar below the toolbar, then a row for each entry.
-   Chooser_Path_Y : constant := 82;
-   Chooser_Path_H : constant := 30;
-   Chooser_Rows_Y : constant := 120;
+   --  The file chooser: a dialog centred over the window, as Files lists a folder in it. Inside, from the top: its
+   --  title; Back, Forward and Up beside the path bar; the column headings; a row per entry; and the name field
+   --  beside Cancel and Open. Offsets are from the dialog's top.
+   type Box is record
+      X, Y, Width, Height : Natural := 0;
+   end record;
+   function Chooser_Box (Width, Height : Natural) return Box is
+      W : constant Natural := Natural'Min (Integer'Max (1, Width - 48), 880);
+      H : constant Natural := Natural'Min (Integer'Max (1, Height - 48), 620);
+   begin
+      return (X => (Width - W) / 2, Y => (Height - H) / 2, Width => W, Height => H);
+   end Chooser_Box;
+   Chooser_Nav_Y : constant := 42;
+   Chooser_Bar_H : constant := 30;
+   Chooser_Head_Y : constant := 82;
+   Chooser_Head_H : constant := 28;
+   Chooser_Rows_Y : constant := 112;
+   Chooser_Foot_H : constant := 56;
    Chooser_Line : constant := 22;
+   --  What each part of the chooser does, kept beside the node a screen reader hears of it.
+   type Chooser_Part is
+     (Panel_Part, Crumb_Part, Back_Part, Forward_Part, Up_Part, Name_Head, Modified_Head, Size_Head, Name_Field,
+      Cancel_Part, Open_Part, Entry_Part);
+   package Part_Vectors is new Ada.Containers.Vectors (Positive, Chooser_Part);
    function Chooser_Step return Positive is (Guikit.Item_Grid.Row_Step (Guikit.Item_Grid.Details, 1_000, Chooser_Line));
-   function Chooser_Rows (Height : Natural) return Positive is
-     (Integer'Max (1, (Height - 32 - Chooser_Rows_Y) / Chooser_Step));
+   function Chooser_Rows (Width, Height : Natural) return Positive is
+     (Integer'Max (1, (Chooser_Box (Width, Height).Height - Chooser_Rows_Y - Chooser_Foot_H) / Chooser_Step));
 
    --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
    function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is

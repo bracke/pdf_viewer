@@ -4,7 +4,7 @@ procedure Handle (E : Event) is
    Tab : View renames Tabs (Current);
    Info : constant Snapshot := Inspect (App, Tab.Id);
    R : Reading renames Tab.Reader;
-   Key : K.Key := E.Key;
+   Key : constant K.Key := E.Key;
    Page_X : constant Integer := Integer (Long_Float (E.X) * Scale);
    X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
    Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
@@ -179,51 +179,67 @@ procedure Handle (E : Event) is
       end if;
    end Menu_Input;
 
-   --  A click on a breadcrumb opens its folder; on a row it chooses the entry, which Enter then opens; both as the
-   --  last frame drew them.
+   --  A click on a part of the chooser presses it, as the last frame drew them; outside the dialog it closes it.
    procedure Chooser_Click is
-      Row : Natural := 0;
    begin
-      for N of Pane_Nodes loop
-         Row := Row + (if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_List_Item) then 1 else 0);
-         if X in N.X .. N.X + N.Width - 1 and then Y in N.Y .. N.Y + N.Height - 1 then
-            if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Button) then
-               Browse (To_String (N.Description));
-            else
-               Folder.Selected := Viewer_Chooser.First (Folder, Chooser_Rows (Height)) + Row - 1;
-               Key := K.Enter;
+      for N in reverse 1 .. Natural'Min (Pane_Nodes.Last_Index, Chooser_Parts.Last_Index) loop
+         declare
+            Node : constant Guikit.Draw.Accessibility_Node := Pane_Nodes (N);
+         begin
+            if X in Node.X .. Node.X + Node.Width - 1 and then Y in Node.Y .. Node.Y + Node.Height - 1 then
+               Chooser_Press (Chooser_Parts (N), N);
+               return;
             end if;
-            return;
-         end if;
+         end;
       end loop;
+      Choosing := False;
    end Chooser_Click;
+   --  What is typed in the chooser's name field, or taken back with Backspace, choosing the first entry it begins.
+   procedure Chooser_Type is
+      Typed : Unbounded_String renames Folder.Nav.Typed;
+   begin
+      if Key = K.Backspace then
+         --  A whole character: its continuation bytes, then its first.
+         while Length (Typed) > 1 and then Character'Pos (Element (Typed, Length (Typed))) in 16#80# .. 16#BF# loop
+            Delete (Typed, Length (Typed), Length (Typed));
+         end loop;
+         if Length (Typed) > 0 then
+            Delete (Typed, Length (Typed), Length (Typed));
+         end if;
+      else
+         Append (Typed, UTF.Encode ([1 => E.Char]));
+      end if;
+      Viewer_Chooser.Seek_Typed (Folder);
+   end Chooser_Type;
+   --  The entry an arrow, the wheel, Page Up or Down, Home or End chooses.
+   function Chooser_Moved return Natural is
+      Count : constant Natural := Folder.Names.Last_Index;
+      Page : constant Positive := Chooser_Rows (Width, Height);
+   begin
+      return (if Key = K.Up or else E.DY > 0 then Integer'Max (1, Folder.Selected - 1)
+              elsif Key = K.Down or else E.DY < 0 then Integer'Min (Count, Folder.Selected + 1)
+              elsif Key = K.Page_Up then Integer'Max (1, Folder.Selected - Page)
+              elsif Key = K.Page_Down then Integer'Min (Count, Folder.Selected + Page)
+              elsif Key = K.Home then 1 elsif Key = K.Key_End then Count else Folder.Selected);
+   end Chooser_Moved;
+   --  The chooser's keys, as Files': the arrows choose an entry, Enter opens it, Alt and the arrows go back, forward
+   --  and up, and what is typed goes into the name field.
    procedure Chooser_Input is
    begin
       if Key = K.Escape then
          Choosing := False;
-      elsif not Browsing and then E.Click and then Folder.Names.Is_Empty then
+      elsif Browsing then
+         null;
+      elsif E.Click then
          Chooser_Click;
-      elsif not Browsing and then not Folder.Names.Is_Empty then
-         if E.Click then
-            Chooser_Click;
-         end if;
-         if Key = K.Enter then
-            declare
-               Name : constant String := Folder.Names (Folder.Selected);
-               Path : constant String := Viewer_Chooser.Resolve (Folder, Name);
-            begin
-               if Name (Name'Last) = '/' then
-                  Browse (Path);
-               else
-                  Choosing := False;
-                  Add (Path);
-               end if;
-            end;
-         elsif Key = K.Up or else E.DY > 0 then
-            Folder.Selected := Integer'Max (1, Folder.Selected - 1);
-         elsif Key = K.Down or else E.DY < 0 then
-            Folder.Selected := Integer'Min (Folder.Names.Last_Index, Folder.Selected + 1);
-         end if;
+      elsif Key = K.Enter then
+         Chooser_Press (Open_Part);
+      elsif E.Alt and then Key in K.Left | K.Right | K.Up then
+         Chooser_Press (if Key = K.Left then Back_Part elsif Key = K.Right then Forward_Part else Up_Part);
+      elsif Key = K.Backspace or else (E.Char >= ' ' and then not E.Primary) then
+         Chooser_Type;
+      elsif Folder.Names.Last_Index > 0 then
+         Folder.Selected := Chooser_Moved;
       end if;
    end Chooser_Input;
 

@@ -203,7 +203,7 @@ procedure Publish is
          if Side > 0 then
             Add_Node (Role_List, Text (Section_Key), 0, Top, Side, CH);
          end if;
-      elsif not Palette then
+      elsif not (Palette or else Choosing) then
          Add_Node (Role_Dialog, Text (if Info.Password /= None then "password"
                    elsif Searching then "find_text" else "title"), 0, Top, Width, CH);
       end if;
@@ -354,25 +354,30 @@ procedure Publish is
       end loop;
    end Add_Palette;
 
-   --  The file chooser's breadcrumbs and entries, as it drew them, and the labels around them. A breadcrumb's pick
-   --  number follows the entries', which tells them apart.
+   --  The file chooser, as it drew itself: the dialog, its buttons, headings and name field, and its entries, the
+   --  chosen one last so it has the focus. A part's pick number follows the entries', which tells them apart.
    procedure Add_Chooser is
-      Crumb, Row : Natural := 0;
-      First : constant Positive := Viewer_Chooser.First (Folder, Chooser_Rows (Height));
+      Row : Natural := 0;
+      First : constant Positive := Viewer_Chooser.First (Folder, Chooser_Rows (Width, Height));
    begin
-      for N of Pane_Nodes loop
-         if N.Role = Role_Button then
-            Crumb := Crumb + 1;
-            Add_Node (Role_Button, To_String (N.Name), N.X, N.Y, N.Width, N.Height,
-                      (Pick, Folder.Names.Last_Index + Crumb), Description => To_String (N.Description));
-         else
-            Row := Row + 1;
-            Add_Node (Role_List_Item, To_String (N.Name), N.X, N.Y, N.Width, N.Height, (Pick, First + Row - 1),
-                      Active => N.Selected);
-         end if;
+      for I in 1 .. Natural'Min (Pane_Nodes.Last_Index, Chooser_Parts.Last_Index) loop
+         declare
+            N : constant Accessibility_Node := Pane_Nodes (I);
+         begin
+            if Chooser_Parts (I) = Entry_Part then
+               Row := Row + 1;
+               Add_Node (Role_List_Item, To_String (N.Name), N.X, N.Y, N.Width, N.Height, (Pick, First + Row - 1),
+                         Active => N.Selected);
+            else
+               Add_Node (N.Role, To_String (N.Name), N.X, N.Y, N.Width, N.Height,
+                         (if Chooser_Parts (I) = Panel_Part then (others => <>)
+                          else (Pick, Folder.Names.Last_Index + I)),
+                         Description => To_String (N.Description), Available => N.Enabled);
+            end if;
+         end;
       end loop;
       for L of Labels loop
-         if not (for some N of Pane_Nodes => L.X in N.X .. N.X + N.Width and then L.Y in N.Y .. N.Y + N.Height) then
+         if L.Y not in Pane_Y .. Pane_Y + Pane_Height or else L.X not in Pane_X .. Pane_X + Pane_Width then
             Add_Label (L);
          end if;
       end loop;
