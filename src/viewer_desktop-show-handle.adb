@@ -1,3 +1,4 @@
+with Guikit.Input;
 separate (Viewer_Desktop.Show)
 procedure Handle (E : Event) is
    Tab : View renames Tabs (Current);
@@ -8,99 +9,10 @@ procedure Handle (E : Event) is
    X : constant Integer := (if RTL then Width - Page_X - 1 else Page_X);
    Y : constant Integer := Integer (Long_Float (E.Y) * Scale);
    procedure Shortcut (Slot : Positive) is
-      Commands : constant array (Config.Action) of Command :=
-        [Config.Unassigned => Menu,
-         Config.Open_File => Choose,
-         Config.Search => Find_Text,
-         Config.Bookmark => Bookmark_Page,
-         Config.Add_Note => Add_Note,
-         Config.Highlight => Mark_Text,
-         Config.Show_Marks => Browse_Marks,
-         Config.Export_JSON => Export_JSON,
-         Config.Export_MD => Export_MD,
-         Config.Export_PDF => Export_PDF,
-         Config.Export_Page => Export_Page,
-         Config.Save_Copy => Save_Copy,
-         Config.Save_Attachment => Save_Attachment,
-         Config.Trust_Certificate => Trust_Certificate,
-         Config.Trusted_List => Trusted_List,
-         Config.Forget_Trust => Forget_Trust,
-         Config.Information => Show_Info,
-         Config.Actual_Size => Actual_Size,
-         Config.Zoom_Percent => Zoom_Percent,
-         Config.Toggle_Cover => Toggle_Cover,
-         Config.Show_Results => Show_Results,
-         Config.Show_Outline => Show_Outline,
-         Config.Show_Annotations => Show_Annotations,
-         Config.Show_Local => Show_Local,
-         Config.Show_Thumbnails => Show_Thumbnails,
-         Config.Fit_Page => Fit_Page,
-         Config.Fit_Width => Fit_Width,
-         Config.Larger => Larger,
-         Config.Smaller => Smaller,
-         Config.Rotate_Left => Rotate_Left,
-         Config.Rotate_Right => Rotate_Right,
-         Config.Go_To => Go_To,
-         Config.Go_Back => Go_Back,
-         Config.Go_Forward => Go_Forward,
-         Config.Next_Page => Next_Page,
-         Config.Previous_Page => Previous_Page,
-         Config.Next_Tab => Next_Tab,
-         Config.Previous_Tab => Previous_Tab,
-         Config.Close_Tab => Close_Tab,
-         Config.Switch_Mode => Switch_Mode,
-         Config.Toggle_Sidebar => Toggle_Sidebar,
-         Config.Full_Screen => Full_Screen,
-         Config.Focus => Focus,
-         Config.Next_Match => Next_Match,
-         Config.Previous_Match => Previous_Match,
-         Config.Copy_Selection => Copy_Selection,
-         Config.Select_Page => Select_Page,
-         Config.Change_Theme => Change_Theme,
-         Config.Change_Language => Change_Language,
-         Config.Show_Settings => Show_Settings, Config.Reset_Settings => Reset_Settings,
-         Config.Show_Overview => Show_Overview,
-         Config.Recent_Files => Recent_Files,
-         Config.Reload => Reload,
-         Config.Toggle_Reload => Toggle_Reload,
-         Config.Toggle_Dark => Toggle_Dark,
-         Config.Toggle_System_Trust => Toggle_System_Trust,
-         Config.Check_Online => Check_Online,
-         Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
-         Config.Print_Document => Print_Document,
-         Config.Compare_Documents => Compare_Documents,
-         Config.Play_Media => Play_Media, Config.Pause_Media => Pause_Media, Config.Stop_Media => Stop_Media,
-         Config.Present => Present,
-         Config.Measure => Measure,
-         Config.Magnify => Magnify,
-         Config.Read_Aloud => Read_Aloud,
-         Config.Copy_Region => Copy_Region,
-         Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
-         Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
-         Config.Draw_Arrow => Draw_Arrow, Config.Draw_Highlighter => Draw_Highlighter,
-         Config.Draw_Polygon => Draw_Polygon, Config.Add_Stamp => Add_Stamp,
-         Config.Adjust_Drawings => Adjust_Drawings,
-         Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
-         Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark, Config.Edit_Annotation => Edit_Annotation,
-         Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation,
-         Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
-         Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
-         Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation,
-         Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF, Config.Split_PDF => Split_PDF,
-         Config.Insert_Blank_Page => Insert_Blank_Page, Config.Remove_Blank_Pages => Remove_Blank_Pages,
-         Config.Save_In_Place => Save_In_Place, Config.Save_Pages_In_Place => Save_Pages_In_Place,
-         Config.Crop_Pages => Crop_Pages, Config.Remove_Crops => Remove_Crops,
-         Config.Add_Outline_Entry => Add_Outline_Entry, Config.Rename_Outline_Entry => Rename_Outline_Entry,
-         Config.Remove_Outline_Entry => Remove_Outline_Entry, Config.Leave_Out_Page => Leave_Out_Page,
-         Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
-         Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
-         Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
-         Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy,
-         Config.Switch_Pane => Switch_Pane];
       Action : constant Config.Action := Settings.Bindings (Slot);
    begin
       if Action /= Config.Unassigned then
-         Execute (Commands (Action));
+         Execute (Bound (Action));
       end if;
    end Shortcut;
    procedure Number_Input is
@@ -231,25 +143,39 @@ procedure Handle (E : Event) is
       end if;
    end Search_Input;
 
+   --  The command palette takes keys as Files' does: typing searches, the arrows move, Enter or a click runs the
+   --  command, and Escape, the close button or a click outside closes it.
    procedure Menu_Input is
+      package CP renames Guikit.Command_Palette;
+      function Inside (Role : Guikit.Draw.Accessibility_Role) return Boolean is
+        (for some N of Pane_Nodes => Guikit.Draw."=" (N.Role, Role)
+           and then X in N.X .. N.X + N.Width - 1 and then Y in N.Y .. N.Y + N.Height - 1);
+      procedure Run is
+         Id : constant Natural := CP.Selected_Id (Command_List);
+      begin
+         if Id > 0 and then Enabled (Command'Val (Id - 1)) then
+            Palette := False;
+            Execute (Command'Val (Id - 1));
+         end if;
+      end Run;
    begin
       if Key = K.Escape or else Key = K.F1 then
          Palette := False;
-      elsif Key = K.Up then
-         Highlight := (if Highlight = Choose then Quit else Command'Pred (Highlight));
-      elsif Key = K.Down then
-         Highlight := (if Highlight = Quit then Choose else Command'Succ (Highlight));
-      elsif Key = K.Enter and then Enabled (Highlight) then
-         Palette := False;
-         Execute (Highlight);
-      elsif E.Click and then Y in 100 .. Height - 30
-        and then Menu_First + (Y - 100) / 26 <= Command'Pos (Quit)
-      then
-         Highlight := Command'Val (Menu_First + (Y - 100) / 26);
-         if Enabled (Highlight) then
+      elsif Key = K.Enter then
+         Run;
+      elsif E.Click then
+         if Inside (Guikit.Draw.Role_Button) or else not Inside (Guikit.Draw.Role_Dialog) then
             Palette := False;
-            Execute (Highlight);
+         elsif CP.Click (Command_List, X, Y) then
+            Run;
          end if;
+      elsif E.Char /= Wide_Wide_Character'Val (0) then
+         CP.Insert (Command_List, UTF.Encode ([1 => E.Char]));
+      elsif CP.Handle_Key (Command_List, Glfw.Input.Keys.Codes.To_Key_Code (Key),
+                           [Guikit.Input.Control_Key => E.Primary, Guikit.Input.Shift_Key => E.Shift,
+                            Guikit.Input.Alt_Key => E.Alt, others => False])
+      then
+         null;
       end if;
    end Menu_Input;
 
@@ -713,24 +639,6 @@ procedure Handle (E : Event) is
          Click_Controls;
       end if;
    end Click;
-
-   type Key_Binding is record
-      Code : K.Key;
-      Op : Command;
-   end record;
-   type Key_Map is array (Positive range <>) of Key_Binding;
-   Primary_Keys : constant Key_Map :=
-     [(K.D, Bookmark_Page), (K.H, Mark_Text), (K.B, Browse_Marks),
-      (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
-      (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
-      (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
-      (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark),
-      (K.P, Print_Document), (K.Comma, Show_Settings), (K.E, Show_Overview)];
-   Reader_Keys : constant Key_Map :=
-     [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
-      (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
-      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F5, Present), (K.F2, Magnify),
-      (K.F12, Read_Aloud), (K.F10, Split_View)];
 
    procedure Apply_Key (Map : Key_Map) is
    begin

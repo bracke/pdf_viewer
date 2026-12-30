@@ -98,7 +98,7 @@ begin
       Win.Dirty := True;
       if Kind = A11y.Hosts.Focus_Request then
          if A.Kind = Invoke and then Palette then
-            Highlight := Command'Val (A.Index);
+            Pick_Command (Command_List, Command'Val (A.Index));
          end if;
          return;
       end if;

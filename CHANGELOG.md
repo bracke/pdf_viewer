@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* Command palette, as Files has it: guikit's palette, centred near the top over the dimmed window, with a search
+  field, the keys of each command beside it, a close button and a scrollbar. Typing finds commands by name or by
+  their keys; a click outside closes it. Screen readers still hear each command as a menu item that runs it.
 * Settings panel, as Files shows its settings: a pane centred across the window below the toolbar, where
   guikit lays out Files', over guikit's backdrop dimming the whole window, toolbar and bars too. Nothing under
   the backdrop shows a tooltip.

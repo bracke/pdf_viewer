@@ -57,6 +57,8 @@ procedure Workflow_Checks is
    begin
       Plan.Append (Step'(Send => (Key => Key, Alt => True, others => <>), others => <>));
    end Alt;
+   --  Where the command palette's first row was pressed.
+   Row_X, Row_Y : Natural := 0;
    procedure Pointer (Kind : Pointer_Action; X, Y : Integer; Shift : Boolean := False) is
    begin
       Plan.Append (Step'(Send => (Pointer => Kind, X => X, Y => Y, Shift => Shift, others => <>), others => <>));
@@ -66,11 +68,12 @@ procedure Workflow_Checks is
       Pointer (Down, X, Y);
       Pointer (Up, X, Y);
    end Click;
-   procedure Menu (Key : String) is
+   --  Press and release on the command palette's first row, wherever the palette draws it.
+   procedure Click_Row is
    begin
-      Press (K.F1);
-      Plan.Append (Step'(Name => To_Unbounded_String (Text (Key)), others => <>));
-   end Menu;
+      Plan.Append (Step'(Send => (Pointer => Down, others => <>), Name => To_Unbounded_String ("@row"), others => <>));
+      Plan.Append (Step'(Send => (Pointer => Up, others => <>), Name => To_Unbounded_String ("@row"), others => <>));
+   end Click_Row;
    procedure Type_Value (S : String) is
    begin
       for C of S loop
@@ -78,10 +81,34 @@ procedure Workflow_Checks is
                             others => <>));
       end loop;
    end Type_Value;
+   procedure Menu (Key : String) is
+   begin
+      Press (K.F1);
+      --  Typing the name finds the command, as in Files, wherever it is in the list.
+      Type_Value (Text (Key));
+      Plan.Append (Step'(Name => To_Unbounded_String (Text (Key)), others => <>));
+   end Menu;
    procedure Capture (Nodes : Accessibility_Node_Vectors.Vector) is
    begin
       Tree := Nodes;
    end Capture;
+   --  Point at the command palette's first row: found when pressing, the same place when releasing.
+   procedure At_Row (Send : in out Input) is
+   begin
+      if Send.Pointer = Down then
+         Row_X := 0;
+         for N of Tree loop
+            if N.Role = Role_Menu_Item then
+               Row_X := N.X + N.Width / 2;
+               Row_Y := N.Y + N.Height / 2;
+               exit;
+            end if;
+         end loop;
+         Assert (Row_X > 0, "command palette row");
+      end if;
+      Send.X := Row_X;
+      Send.Y := Row_Y;
+   end At_Row;
    procedure Observe
      (Active : Viewer_Sessions.Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Input)
    is
@@ -103,7 +130,9 @@ procedure Workflow_Checks is
                     "missing " & To_String (S.Expected) & " step" & Index'Image);
          end if;
          Send := S.Send;
-         if S.Name = "@result" then
+         if S.Name = "@row" then
+            At_Row (Send);
+         elsif S.Name = "@result" then
             for I in 1 .. Tree.Last_Index loop
                if Tree (I).Role = Role_List_Item and then Tree (I).Selected then
                   Send.Activate := I;
@@ -326,7 +355,7 @@ begin
    Press (K.Down);
    Press (K.Escape);
    Click (15, 52);
-   Click (44, 104);
+   Click_Row;
    Press (K.Escape);
    Press (K.Minus, True);
    Press (K.R, True, True);

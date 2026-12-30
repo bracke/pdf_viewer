@@ -4,7 +4,9 @@ Native Ada 2022 desktop application in development. Open local PDFs with the too
 Ctrl+O, drag and drop, or file arguments. The reader speaks the sixteen languages Files
 translates in full: English, German, Danish, French, Spanish, Swedish, Norwegian (Bokmål),
 Dutch, Italian, Portuguese, Finnish, Arabic, Hebrew, Persian, Urdu and Yiddish.
-Use F1 for commands. This build has no platform release qualification.
+Use F1 for commands: as in Files, a command palette opens over the dimmed window. Type to find a command by its
+name or its keys, move with the arrows, and press Enter or click to run it; each command shows its keys beside it.
+Escape, the close button or a click outside closes the palette. This build has no platform release qualification.
 
 The toolbar looks like Files': icon buttons in groups (open and commands; history and pages; zoom and fit;
 turning and layout; find, details and sidebar; focus, full screen, repair mode and closing the tab), each

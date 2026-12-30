@@ -437,6 +437,9 @@ procedure Execute (Op : Command) is
    begin
       if Op = Menu then
          Palette := not Palette;
+         Guikit.Command_Palette.Reset (Command_List);
+         Command_Rows.Clear;
+         Guikit.Command_Palette.Select_First (Command_List);
       else
          Toggle_Overview;
       end if;

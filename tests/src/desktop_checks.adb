@@ -1,5 +1,6 @@
 with Viewer_Window;
 with Ada.Strings.Unbounded;
+with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Viewer_State;
 with Viewer_Signatures;
 with Viewer_Trust;
@@ -36,6 +37,29 @@ procedure Desktop_Checks is
    Device : GPU.Vulkan_Renderer;
    Available : Boolean;
    Id : Session_Id;
+   --  Look for the command named Name in the open command palette as a person does in Files': type the next
+   --  character of its name into the search field, or step up the list when what is typed does not lead to it.
+   procedure Seek (Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector; Name : String;
+                   Send : in out Viewer_Desktop.Input) is
+      package UTF renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+      Wanted : constant Wide_Wide_String := UTF.Decode (Name);
+   begin
+      for N of Tree loop
+         if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Text_Input) then
+            declare
+               Typed : constant Wide_Wide_String := UTF.Decode (Ada.Strings.Unbounded.To_String (N.Name));
+            begin
+               if Typed'Length < Wanted'Length
+                 and then Wanted (Wanted'First .. Wanted'First + Typed'Length - 1) = Typed
+               then
+                  Send.Character_Input := Wanted (Wanted'First + Typed'Length);
+                  return;
+               end if;
+            end;
+         end if;
+      end loop;
+      Send.Key := K.Up;
+   end Seek;
    function Text (Key : String) return String is
       Args : Messages.Arguments.Arguments;
       Value : constant Messages.Result.Render_Result := Messages.Runtime.Render (Catalog, "en", Key, Args);
@@ -269,7 +293,7 @@ procedure Desktop_Checks is
                Assert (Quads > 0, "reader restored");
                Press (K.F1);
             when 15 =>
-               Assert (Quads = 0, "palette hides document");
+               Assert (Quads > 0, "palette over the document, as in Files");
                Press (K.Escape);
             when others => raise Program_Error;
          end case;

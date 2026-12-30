@@ -86,10 +86,53 @@ procedure Settings_Check is
             Send := Key (K.Escape);
          when others =>
             Assert (not Shows (Text ("settings_theme")), "settings panel closed");
+            Stage := 30;
+            Send := Key (K.F1);
+      end case;
+   end Reading_Steps;
+   function Menu_Items return Natural is
+      Count : Natural := 0;
+   begin
+      for N of Tree loop
+         if Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Menu_Item) then
+            Count := Count + 1;
+         end if;
+      end loop;
+      return Count;
+   end Menu_Items;
+   --  F1 opens the command palette as Files shows its own: centred near the top over the dimmed window, with a
+   --  search field; typing "theme" leaves the commands that match, Change theme among them; Escape closes it.
+   procedure Palette_Steps (Send : in out Viewer_Desktop.Input) is
+      Typed : constant Wide_Wide_String := "theme";
+      Window : constant Guikit.Draw.Accessibility_Node := First (Guikit.Draw.Role_Window);
+   begin
+      case Stage is
+         when 30 =>
+            Assert ((for some N of Tree => Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Dialog)
+                       and then N.Name = Text ("commands") and then abs (N.X + N.Width / 2 - Window.Width / 2) <= 1
+                       and then N.Y < 72 and then N.Width >= Window.Width * 3 / 4),
+                    "command palette centred near the top, as in Files");
+            Assert ((for some N of Tree => Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Text_Input)),
+                    "command palette search field");
+            Assert ((for some N of Tree => Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Menu_Item) and then N.Focused
+                       and then N.Selected), "the highlighted command focused");
+            Assert (Menu_Items > 5, "every command listed");
+            Send.Character_Input := Typed (Typed'First);
+            Stage := 31;
+         when 31 .. 34 =>
+            Send.Character_Input := Typed (Typed'First + Stage - 30);
+            Stage := Stage + 1;
+         when 35 =>
+            Assert (Shows (Text ("change_theme")) and then Menu_Items in 1 .. 5, "typing finds Change theme"
+                    & Menu_Items'Image);
+            Stage := 36;
+            Send := Key (K.Escape);
+         when others =>
+            Assert (Menu_Items = 0, "command palette closed");
             Stage := 18;
             Send.Stop := True;
       end case;
-   end Reading_Steps;
+   end Palette_Steps;
    procedure Inspect_Change
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -101,6 +144,8 @@ procedure Settings_Check is
          Appearance_Steps (Active, Send);
       elsif Stage < 18 then
          Reading_Steps (Send);
+      elsif Stage >= 30 then
+         Palette_Steps (Send);
       end if;
    end Inspect_Change;
    --  Ctrl+1, bound to Reset settings, puts them back.

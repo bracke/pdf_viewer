@@ -199,9 +199,9 @@ is
    Print_Row : Positive := 1;
    --  The settings panel, as Files has it, and what screen readers are told of it.
    Settings_Form : Guikit.Settings_Panel.Panel;
-   --  Where the last frame drew the settings panel, in frame pixels, which clicks are tested against.
-   Settings_X, Settings_Y, Settings_Width, Settings_Height : Natural := 0;
-   Settings_Nodes : Accessibility_Node_Vectors.Vector;
+   --  Where the last frame drew the settings panel or command palette, for clicks, and what screen readers hear.
+   Pane_X, Pane_Y, Pane_Width, Pane_Height : Natural := 0;
+   Pane_Nodes : Accessibility_Node_Vectors.Vector;
    --  The sheet side the print dialog's preview shows.
    Print_Sheet : Positive := 1;
    --  The widget whose field the fill dialog changes.
@@ -333,9 +333,9 @@ is
    type Lens_Array is array (1 .. 4) of Lens_Page;
    Lens_Pages : Lens_Array;
    Lens_Count : Natural := 0;
-   Highlight : Command := Choose;
-   function Menu_First return Positive is
-     (Integer'Max (1, Command'Pos (Highlight) - Integer'Max (0, (Height - 162) / 26)));
+   --  The command palette, as Files has it: its query, results and selection, and the commands last given it.
+   Command_List : Guikit.Command_Palette.Palette;
+   Command_Rows : Guikit.Command_Palette.Command_Vectors.Vector;
    Panel_Mode : Section := Thumbnails;
    function Section_Key return String is
      (case Panel_Mode is

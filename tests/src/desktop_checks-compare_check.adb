@@ -33,7 +33,7 @@ procedure Compare_Check is
       if not (for some N of Tree => Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Menu_Item)) then
          Send.Key := K.F1;
       elsif Find (Text ("compare_documents")) = 0 then
-         Send.Key := K.Up;
+         Seek (Tree, Text ("compare_documents"), Send);
       else
          Send.Activate := Find (Text ("compare_documents"));
          Stage := 2;

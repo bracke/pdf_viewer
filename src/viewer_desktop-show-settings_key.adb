@@ -94,15 +94,15 @@ procedure Settings_Key (E : Event) is
 
    procedure Click is
       Close : constant Guikit.Layout.Close_Button_Layout :=
-        Guikit.Layout.Panel_Close_Button (Settings_X, Settings_Y, Settings_Width,
-                                          Settings_Height, 24);
+        Guikit.Layout.Panel_Close_Button (Pane_X, Pane_Y, Pane_Width,
+                                          Pane_Height, 24);
    begin
       if Close.Visible and then X in Close.X .. Close.X + Close.Width - 1
         and then Y in Close.Y .. Close.Y + Close.Width - 1
       then
          Leave;
-      elsif X in Settings_X .. Settings_X + Settings_Width - 1
-        and then Y in Settings_Y .. Settings_Y + Settings_Height - 1
+      elsif X in Pane_X .. Pane_X + Pane_Width - 1
+        and then Y in Pane_Y .. Pane_Y + Pane_Height - 1
       then
          if Panel.Click (Settings_Form, X, Y) then
             Take;

@@ -56,7 +56,7 @@ procedure Continuous_Drawing_Check is
       if not (for some N of Tree => N.Role = Guikit.Draw.Role_Menu_Item) then
          Send.Key := K.F1;
       elsif Find (Guikit.Draw.Role_Menu_Item, Text (Key)) = 0 then
-         Send.Key := K.Up;
+         Seek (Tree, Text (Key), Send);
       else
          Send.Activate := Find (Guikit.Draw.Role_Menu_Item, Text (Key));
          Stage := Next;

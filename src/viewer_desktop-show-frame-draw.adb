@@ -604,22 +604,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
       end if;
    end Number_Form;
 
-   procedure Command_Menu is
-   begin
-      Label (24, 76, Width, Text ("commands"));
-      for C in Command'Val (Menu_First) .. Quit loop
-         declare
-            Y : constant Natural := 100 + 26 * (Command'Pos (C) - Menu_First);
-         begin
-            exit when Y + 26 > Height - 30;
-            if Highlight = C then
-               Rect (16, Y, 380, 26, Selected_Item_Color);
-            end if;
-            Label (24, Y + 2, 370, Text (if C = Quit then "quit_app" else Ada.Characters.Handling.To_Lower (C'Image)),
-                   (if Enabled (C) then Text_Color else Disabled_Text_Color));
-         end;
-      end loop;
-   end Command_Menu;
+   --  The command palette, as Files shows its own: guikit's palette over the dimmed window.
+   procedure Command_Menu is separate;
 
    procedure File_Chooser is
    begin
@@ -786,12 +772,13 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          Number_Form;
       elsif Information then
          Draw_Info;
-      elsif Palette then
-         Command_Menu;
       elsif Choosing then
          File_Chooser;
       else
          Document_Content;
+      end if;
+      if Palette then
+         Command_Menu;
       end if;
    end Content;
 

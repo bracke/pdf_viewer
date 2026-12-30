@@ -203,9 +203,9 @@ procedure Publish is
          if Side > 0 then
             Add_Node (Role_List, Text (Section_Key), 0, Top, Side, CH);
          end if;
-      else
+      elsif not Palette then
          Add_Node (Role_Dialog, Text (if Info.Password /= None then "password"
-                   elsif Searching then "find_text" elsif Palette then "commands" else "title"), 0, Top, Width, CH);
+                   elsif Searching then "find_text" else "title"), 0, Top, Width, CH);
       end if;
    end Add_Widgets;
 
@@ -264,13 +264,6 @@ procedure Publish is
                    (if Info.Pages > 0 and then not Readable and then Length (Message) = 0
                     then Text ("page") & Tab.Page'Image & " /" & Info.Pages'Image else S),
                    L.X, Y, L.Width, 24);
-      elsif Y >= Top and then Palette and then Y >= 102 then
-         declare
-            Op : constant Command := Command'Val (Menu_First + (Y - 102) / 26);
-         begin
-            Add_Node (Role_Menu_Item, S, L.X, Y, L.Width, 24, (Invoke, Command'Pos (Op)),
-                      Active => Op = Highlight, Available => Enabled (Op));
-         end;
       elsif Choosing and then Y >= 114 and then not Folder.Names.Is_Empty then
          declare
             I : constant Positive := Viewer_Chooser.First (Folder, Height) + (Y - 114) / 28;
@@ -315,7 +308,7 @@ procedure Publish is
    --  the focus.
    procedure Add_Settings is
    begin
-      for N of Settings_Nodes loop
+      for N of Pane_Nodes loop
          Add_Node (N.Role, To_String (N.Name), N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
                    Active => N.Selected, Available => N.Enabled);
          if N.Focused then
@@ -323,11 +316,49 @@ procedure Publish is
          end if;
       end loop;
       for L of Labels loop
-         if L.Y < Settings_Y or else L.X not in Settings_X .. Settings_X + Settings_Width then
+         if L.Y < Pane_Y or else L.X not in Pane_X .. Pane_X + Pane_Width then
             Add_Label (L);
          end if;
       end loop;
    end Add_Settings;
+
+   --  The command palette's own nodes, as guikit gives them to Files, each command a menu item that runs it, and
+   --  the labels outside the palette, such as the bottom bar's.
+   procedure Add_Palette is
+   begin
+      for N of Pane_Nodes loop
+         declare
+            Name : constant String := To_String (N.Name);
+            Op : Natural := 0;
+         begin
+            if N.Role = Role_List_Item then
+               for Row of Command_Rows loop
+                  if Row.Label = N.Name then
+                     Op := Row.Id;
+                     exit;
+                  end if;
+               end loop;
+            end if;
+            if N.Role = Role_Dialog then
+               Add_Node (Role_Dialog, Text ("commands"), N.X, N.Y, N.Width, N.Height);
+            elsif Op > 0 then
+               Add_Node (Role_Menu_Item, Name, N.X, N.Y, N.Width, N.Height, (Invoke, Op - 1),
+                         Active => N.Selected, Available => N.Enabled);
+            else
+               Add_Node (N.Role, Name, N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
+                         Active => N.Selected, Available => N.Enabled);
+            end if;
+            if N.Focused then
+               Focus := Tree.Last_Index;
+            end if;
+         end;
+      end loop;
+      for L of Labels loop
+         if L.Y not in Pane_Y .. Pane_Y + Pane_Height or else L.X not in Pane_X .. Pane_X + Pane_Width then
+            Add_Label (L);
+         end if;
+      end loop;
+   end Add_Palette;
 
    --  The page overview is a list of its pages, the chosen one focused; its labels are the items' names.
    procedure Add_Overview is
@@ -372,6 +403,8 @@ begin
    Add_Widgets;
    if Dialog in Page_Grid | Settings_Pane then
       Add_Pane;
+   elsif Palette then
+      Add_Palette;
    else
       for L of Labels loop
          Add_Label (L);

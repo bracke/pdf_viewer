@@ -71,7 +71,7 @@ package body Windowing is
       Visible_Count : Natural := 0;
       Lens_Pages : Lens_Array;
       Lens_Count : Natural := 0;
-      Highlight : Command := Choose;
+      Command_List : Guikit.Command_Palette.Palette;
       Panel_Mode : Section := Thumbnails;
       Address : Unbounded_String;
       Address_Shown : Boolean := False;
@@ -158,7 +158,7 @@ package body Windowing is
          R.Visible_Count := Visible_Count;
          R.Lens_Pages := Lens_Pages;
          R.Lens_Count := Lens_Count;
-         R.Highlight := Highlight;
+         R.Command_List := Command_List;
          R.Panel_Mode := Panel_Mode;
          R.Address := Address;
          R.Address_Shown := Address_Shown;
@@ -245,7 +245,7 @@ package body Windowing is
          Visible_Count := R.Visible_Count;
          Lens_Pages := R.Lens_Pages;
          Lens_Count := R.Lens_Count;
-         Highlight := R.Highlight;
+         Command_List := R.Command_List;
          Panel_Mode := R.Panel_Mode;
          Address := R.Address;
          Address_Shown := R.Address_Shown;

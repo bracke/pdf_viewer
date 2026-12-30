@@ -2,6 +2,7 @@ with Ada.Containers.Ordered_Maps;
 with Guikit.Mirroring;
 with Guikit.Layout;
 with Guikit.Segmented;
+with Guikit.Command_Palette;
 with Guikit.Settings_Panel;
 with Glfw.Input.Keys.Codes;
 with Viewer_Settings_Form;
@@ -393,6 +394,187 @@ package body Viewer_Desktop is
          end loop;
       end return;
    end Layout_Segments;
+
+   --  The command each digit and Alt letter shortcut action runs.
+   Bound : constant array (Config.Action) of Command :=
+     [Config.Unassigned => Menu,
+      Config.Open_File => Choose,
+      Config.Search => Find_Text,
+      Config.Bookmark => Bookmark_Page,
+      Config.Add_Note => Add_Note,
+      Config.Highlight => Mark_Text,
+      Config.Show_Marks => Browse_Marks,
+      Config.Export_JSON => Export_JSON,
+      Config.Export_MD => Export_MD,
+      Config.Export_PDF => Export_PDF,
+      Config.Export_Page => Export_Page,
+      Config.Save_Copy => Save_Copy,
+      Config.Save_Attachment => Save_Attachment,
+      Config.Trust_Certificate => Trust_Certificate,
+      Config.Trusted_List => Trusted_List,
+      Config.Forget_Trust => Forget_Trust,
+      Config.Information => Show_Info,
+      Config.Actual_Size => Actual_Size,
+      Config.Zoom_Percent => Zoom_Percent,
+      Config.Toggle_Cover => Toggle_Cover,
+      Config.Show_Results => Show_Results,
+      Config.Show_Outline => Show_Outline,
+      Config.Show_Annotations => Show_Annotations,
+      Config.Show_Local => Show_Local,
+      Config.Show_Thumbnails => Show_Thumbnails,
+      Config.Fit_Page => Fit_Page,
+      Config.Fit_Width => Fit_Width,
+      Config.Larger => Larger,
+      Config.Smaller => Smaller,
+      Config.Rotate_Left => Rotate_Left,
+      Config.Rotate_Right => Rotate_Right,
+      Config.Go_To => Go_To,
+      Config.Go_Back => Go_Back,
+      Config.Go_Forward => Go_Forward,
+      Config.Next_Page => Next_Page,
+      Config.Previous_Page => Previous_Page,
+      Config.Next_Tab => Next_Tab,
+      Config.Previous_Tab => Previous_Tab,
+      Config.Close_Tab => Close_Tab,
+      Config.Switch_Mode => Switch_Mode,
+      Config.Toggle_Sidebar => Toggle_Sidebar,
+      Config.Full_Screen => Full_Screen,
+      Config.Focus => Focus,
+      Config.Next_Match => Next_Match,
+      Config.Previous_Match => Previous_Match,
+      Config.Copy_Selection => Copy_Selection,
+      Config.Select_Page => Select_Page,
+      Config.Change_Theme => Change_Theme,
+      Config.Change_Language => Change_Language,
+      Config.Show_Settings => Show_Settings, Config.Reset_Settings => Reset_Settings,
+      Config.Show_Overview => Show_Overview,
+      Config.Recent_Files => Recent_Files,
+      Config.Reload => Reload,
+      Config.Toggle_Reload => Toggle_Reload,
+      Config.Toggle_Dark => Toggle_Dark,
+      Config.Toggle_System_Trust => Toggle_System_Trust,
+      Config.Check_Online => Check_Online,
+      Config.Toggle_Auto_Revocation => Toggle_Auto_Revocation,
+      Config.Print_Document => Print_Document,
+      Config.Compare_Documents => Compare_Documents,
+      Config.Play_Media => Play_Media, Config.Pause_Media => Pause_Media, Config.Stop_Media => Stop_Media,
+      Config.Present => Present,
+      Config.Measure => Measure,
+      Config.Magnify => Magnify,
+      Config.Read_Aloud => Read_Aloud,
+      Config.Copy_Region => Copy_Region,
+      Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
+      Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
+      Config.Draw_Arrow => Draw_Arrow, Config.Draw_Highlighter => Draw_Highlighter,
+      Config.Draw_Polygon => Draw_Polygon, Config.Add_Stamp => Add_Stamp,
+      Config.Adjust_Drawings => Adjust_Drawings,
+      Config.Pen_Color => Pen_Color, Config.Pen_Width => Pen_Width,
+      Config.Undo_Mark => Undo_Mark, Config.Redo_Mark => Redo_Mark, Config.Edit_Annotation => Edit_Annotation,
+      Config.Remove_Annotation => Remove_Annotation, Config.Restore_Annotation => Restore_Annotation,
+      Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
+      Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
+      Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation,
+      Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF, Config.Split_PDF => Split_PDF,
+      Config.Insert_Blank_Page => Insert_Blank_Page, Config.Remove_Blank_Pages => Remove_Blank_Pages,
+      Config.Save_In_Place => Save_In_Place, Config.Save_Pages_In_Place => Save_Pages_In_Place,
+      Config.Crop_Pages => Crop_Pages, Config.Remove_Crops => Remove_Crops,
+      Config.Add_Outline_Entry => Add_Outline_Entry, Config.Rename_Outline_Entry => Rename_Outline_Entry,
+      Config.Remove_Outline_Entry => Remove_Outline_Entry, Config.Leave_Out_Page => Leave_Out_Page,
+      Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
+      Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
+      Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
+      Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy,
+      Config.Switch_Pane => Switch_Pane];
+   --  The fixed keys: with Ctrl, or Cmd on macOS, and alone.
+   type Key_Binding is record
+      Code : K.Key;
+      Op : Command;
+   end record;
+   type Key_Map is array (Positive range <>) of Key_Binding;
+   Primary_Keys : constant Key_Map :=
+     [(K.D, Bookmark_Page), (K.H, Mark_Text), (K.B, Browse_Marks),
+      (K.F, Find_Text), (K.C, Copy_Selection), (K.A, Select_Page), (K.G, Go_To), (K.I, Show_Info),
+      (K.O, Choose), (K.Equal, Larger), (K.Numpad_Add, Larger), (K.Minus, Smaller),
+      (K.Numpad_Substract, Smaller), (K.Z, Zoom_Percent), (K.J, Show_Results), (K.L, Toggle_Cover),
+      (K.M, Measure), (K.K, Copy_Region), (K.U, Undo_Mark), (K.Y, Redo_Mark),
+      (K.P, Print_Document), (K.Comma, Show_Settings), (K.E, Show_Overview)];
+   Reader_Keys : constant Key_Map :=
+     [(K.Page_Up, Previous_Page), (K.Page_Down, Next_Page), (K.Space, Next_Page), (K.F1, Menu),
+      (K.M, Switch_Mode), (K.B, Toggle_Sidebar), (K.F7, Change_Theme), (K.F8, Change_Language),
+      (K.F9, Shortcuts), (K.F11, Full_Screen), (K.F5, Present), (K.F2, Magnify),
+      (K.F12, Read_Aloud), (K.F10, Split_View)];
+
+   --  The command palette's shortcut column, as Files shows its own: what pressing runs the command, if anything.
+   function Primary return String is (if Hostkit.Host.Current = Hostkit.Host.MacOS then "Cmd+" else "Ctrl+");
+   --  A key's name as people know it: Page Up, F7, D, 0, or the sign it types.
+   function Key_Name (Code : K.Key) return String is
+      Raw : constant String := Code'Image;
+      Name : String := (if Raw'Length > 4 and then Raw (Raw'First .. Raw'First + 3) = "KEY_"
+                        then Raw (Raw'First + 4 .. Raw'Last) else Raw);
+   begin
+      for I in Name'First + 1 .. Name'Last loop
+         Name (I) := (if Name (I) = '_' then ' '
+                      elsif Name (I - 1) in '_' | ' ' then Name (I)
+                      else Ada.Characters.Handling.To_Lower (Name (I)));
+      end loop;
+      return (case Code is when K.Equal => "=", when K.Minus => "-", when K.Comma => ",", when others => Name);
+   end Key_Name;
+   --  The keys the input code tests one by one, rather than through the tables above.
+   type Chord is record
+      Op : Command;
+      Code : K.Key;
+      Primary, Shift, Alt : Boolean := False;
+   end record;
+   Chords : constant array (Positive range <>) of Chord :=
+     [(Next_Tab, K.Tab, True, False, False), (Previous_Tab, K.Tab, True, True, False),
+      (Fit_Page, K.Key_0, True, False, False), (Actual_Size, K.Key_0, True, True, False),
+      (Rotate_Right, K.R, True, False, False), (Rotate_Left, K.R, True, True, False),
+      (Add_Note, K.N, True, False, False), (New_Window, K.N, True, True, False),
+      (Close_Tab, K.W, True, False, False), (Close_Window, K.W, True, True, False),
+      (Move_Tab_Left, K.Page_Up, True, True, False), (Move_Tab_Right, K.Page_Down, True, True, False),
+      (Quit, K.Q, True, False, False), (Next_Match, K.F3, False, False, False),
+      (Previous_Match, K.F3, False, True, False), (Go_Back, K.Left, False, False, True),
+      (Go_Forward, K.Right, False, False, True), (Switch_Pane, K.F6, False, False, False),
+      (Focus, K.F6, False, True, False)];
+   function Shortcut_Text (C : Command; Bindings : Config.Shortcuts) return String is
+   begin
+      for B of Chords loop
+         if B.Op = C then
+            return (if B.Primary then Primary else "") & (if B.Shift then "Shift+" else "")
+              & (if B.Alt then "Alt+" else "") & Key_Name (B.Code);
+         end if;
+      end loop;
+      for B of Primary_Keys loop
+         if B.Op = C then
+            return Primary & Key_Name (B.Code);
+         end if;
+      end loop;
+      for B of Reader_Keys loop
+         if B.Op = C then
+            return Key_Name (B.Code);
+         end if;
+      end loop;
+      for Slot in Bindings'Range loop
+         if Config."/=" (Bindings (Slot), Config.Unassigned) and then Bound (Bindings (Slot)) = C then
+            return (if Slot > 9 then "Alt+" & Character'Val (55 + Slot) else Primary & Character'Val (48 + Slot));
+         end if;
+      end loop;
+      return "";
+   end Shortcut_Text;
+   --  The catalog key of a command's name.
+   function Command_Key (C : Command) return String is
+     (if C = Quit then "quit_app" else Ada.Characters.Handling.To_Lower (C'Image));
+   --  Highlight C in the palette's results, if it is among them.
+   procedure Pick_Command (P : in out Guikit.Command_Palette.Palette; C : Command) is
+      Shown : constant Guikit.Command_Palette.Command_Vectors.Vector := Guikit.Command_Palette.Results (P);
+   begin
+      for I in 1 .. Shown.Last_Index loop
+         if Shown (I).Id = Command'Pos (C) + 1 then
+            Guikit.Command_Palette.Move_Selection (P, I - Guikit.Command_Palette.Selected_Index (P));
+            return;
+         end if;
+      end loop;
+   end Pick_Command;
 
    --  The system's faces for what the bundled DejaVu Sans lacks, such as Urdu's heh goal and yeh barree.
    function Fallback_Faces return Guikit.Text.Font_Path_Vectors.Vector is
