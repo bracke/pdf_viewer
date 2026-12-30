@@ -576,3 +576,28 @@ Farsi, Urdu and Yiddish have footers and watermarks in their own words.
 - Fault checks: with no font passed, the footer check failed ("a footer in
   Greek, Hebrew and Arabic"); with the placeholders left as their stand-ins,
   the Hebrew check failed. Both restored; the suite passed 13 of 13.
+
+## Comments in other alphabets and image formats, 30 December 2026
+
+At the user's request, two more exports. Text boxes, stamps and filled-in field
+values written into a copy are drawn in an embedded TrueType font when they
+are not Latin (pdflib D65, which shares D64's font embedding through
+Pdflib.Internal.Embedded_Fonts). Viewer_Stamp_Text.Appearance chooses the font
+as for stamps and lays each line out with Guikit.Bidi. Page images are written
+as PNG, JPEG (jpeglib, quality 90) or TIFF (Viewer_Image_Files: little-endian
+RGB, Deflate through zlib, resolution recorded), chosen by the path's ending,
+at the resolution of the new Export setting (72, 150, 300 or 600 DPI).
+
+- pdflib D65-01 passed: a field, a free text and a stamp in Greek and Hebrew are
+  drawn in the embedded font, the value kept in reading order; a missing font
+  is refused with nothing written. Fault checks (the display order ignored, the
+  font objects left out) failed it; restored, 307 of 307 D tests passed.
+- State_Checks passed: a Hebrew and Arabic text box is written with the font
+  embedded and Latin comments are left to Helvetica; a page with a black box
+  saved at 300 DPI as PNG, TIFF and JPEG decodes to one size, the TIFF equal to
+  the PNG pixel for pixel and the JPEG close to it; a page at 72 DPI as TIFF;
+  an ending of no image refused; the resolution applied from the settings form
+  and kept when the settings are saved.
+- Fault checks: with Helvetica always chosen, the text box check failed; with
+  JPEG paths written as PNG, the JPEG check failed; with the TIFF's pixels left
+  white, the TIFF check failed. All restored; the suite passed 13 of 13.

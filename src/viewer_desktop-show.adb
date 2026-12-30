@@ -82,6 +82,8 @@ is
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
       Page : Positive := 1;
+      --  The resolution of page images.
+      DPI : Positive range 36 .. 1200 := 150;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
       --  The chosen pages of a new PDF of pages, and the other document of a merge with its page list.
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
@@ -251,6 +253,7 @@ is
       elsif Intent = Export_Comments then "export_comments_hint"
       elsif Intent = Import_Comments then "import_comments_hint"
       elsif Intent = Export_All_Pages then "export_all_pages_hint" elsif Intent = Export_Text then "export_text_hint"
+      elsif Intent = Export_Page then "export_page_hint"
       else "export_hint");
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;

@@ -397,6 +397,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
+                           DPI => Settings.Image_DPI,
                            Fills => Fill_List (T), Source => T.Source,
                            Target => To_Unbounded_String (Input_Value),
                            Extension => To_Unbounded_String

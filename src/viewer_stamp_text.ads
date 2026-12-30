@@ -1,8 +1,10 @@
 with Ada.Containers.Indefinite_Vectors;
+with Pdflib.Annotation_Copies;
 with Pdflib.Page_Copies;
 
---  Stamp text in any script: text Helvetica cannot draw is shaped and put in the order it is shown, as Guikit lays
---  out the interface's text, and drawn in a TrueType font pdflib embeds (pdflib D64).
+--  Text in any script in copies: stamps on every page (pdflib D64), and comments and filled fields (pdflib D65).
+--  Text Helvetica cannot draw is shaped and put in the order it is shown, as Guikit lays out the interface's text,
+--  and drawn in a TrueType font pdflib embeds.
 package Viewer_Stamp_Text is
 
    --  Whether Helvetica draws Text as it is: printable Latin-1 only.
@@ -18,6 +20,22 @@ package Viewer_Stamp_Text is
    --  @param Bundled The font shipped with the viewer.
    --  @return The candidates, Bundled first.
    function Stamp_Fonts (Bundled : String) return Font_Lists.Vector;
+
+   --  Stamp_Fonts with the bundled font beside the program, or in share/fonts under the working directory or its
+   --  parent, as the tests run.
+   --  @return The candidates.
+   function Default_Fonts return Font_Lists.Vector;
+
+   --  The font new comments and filled fields in a copy are drawn in: Helvetica while all their text is Latin,
+   --  otherwise the first of Fonts that draws every text both as written and as shown, with Display_Order to
+   --  show it; Helvetica again when none does.
+   --  @param Items The comments to add; their free texts' and stamps' contents count.
+   --  @param Fills The field values.
+   --  @param Fonts TrueType font files, in the order they are tried.
+   --  @return The appearance font for pdflib.
+   function Appearance
+     (Items : Pdflib.Annotation_Copies.Markup_Vectors.Vector; Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+      Fonts : Font_Lists.Vector) return Pdflib.Annotation_Copies.Appearance_Font;
 
    --  Stamp ready to write: when any stamp's text is not Latin, the first of Fonts that has a glyph for every
    --  character the stamps need (the digits too) is named as the stamping's font, or the first of Fonts when

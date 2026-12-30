@@ -16,6 +16,7 @@ package Viewer_Settings_Form is
    Editor_Key : constant String := "source_editor";
    Color_Key : constant String := "pen_color";
    Width_Key : constant String := "pen_width";
+   DPI_Key : constant String := "image_dpi";
    Trust_Key : constant String := "system_trust";
    Revocation_Key : constant String := "auto_revocation";
    --  The longest source editor command the panel takes, in bytes of UTF-8.

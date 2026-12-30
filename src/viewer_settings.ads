@@ -206,6 +206,7 @@ package Viewer_Settings is
    --  @field Auto_Revocation Fetch revocation data online whenever a signed document's signatures are checked,
    --  not only on request. Off unless the user turns it on.
    --  @field Advance_Seconds Seconds per page when a presentation advances by itself.
+   --  @field Image_DPI The resolution pages are saved at as images, in dots per inch.
    --  @field Pen_Color The palette slot of new drawings.
    --  @field Pen_Width The line width of new drawings, in points.
    --  @field Source_Editor Program and arguments that open a source line, split at spaces; %f stands for the
@@ -228,6 +229,7 @@ package Viewer_Settings is
       System_Trust : Boolean := True;
       Auto_Revocation : Boolean := False;
       Advance_Seconds : Positive range 1 .. 3600 := 10;
+      Image_DPI : Positive range 36 .. 1200 := 150;
       Pen_Color : Natural range 0 .. 5 := 4;
       Pen_Width : Positive range 1 .. 12 := 2;
       Source_Editor : Ada.Strings.Unbounded.Unbounded_String;

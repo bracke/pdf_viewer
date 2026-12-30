@@ -162,6 +162,9 @@ package body Viewer_Settings is
       if D.Find ("advance_seconds") /= No_Node then
          Value.Advance_Seconds := Positive (D.As_Integer (D.Find ("advance_seconds")));
       end if;
+      if D.Find ("image_dpi") /= No_Node then
+         Value.Image_DPI := Positive (D.As_Integer (D.Find ("image_dpi")));
+      end if;
       Value.Width := Positive (D.As_Integer (D.Find ("width")));
       Value.Height := Positive (D.As_Integer (D.Find ("height")));
       Value.Theme := Guikit.Draw.Theme_Kind'Value (D.As_String (D.Find ("theme")));
@@ -251,6 +254,7 @@ package body Viewer_Settings is
       D.Set (Root, "system_trust", D.New_Boolean (Value.System_Trust));
       D.Set (Root, "auto_revocation", D.New_Boolean (Value.Auto_Revocation));
       D.Set (Root, "advance_seconds", D.New_Integer (Long_Long_Integer (Value.Advance_Seconds)));
+      D.Set (Root, "image_dpi", D.New_Integer (Long_Long_Integer (Value.Image_DPI)));
       D.Set (Root, "pen_color", D.New_Integer (Long_Long_Integer (Value.Pen_Color)));
       D.Set (Root, "pen_width", D.New_Integer (Long_Long_Integer (Value.Pen_Width)));
       D.Set (Root, "source_editor", D.New_String (Ada.Strings.Unbounded.To_String (Value.Source_Editor)));

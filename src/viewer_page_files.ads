@@ -1,4 +1,5 @@
 with Imagelib;
+with Viewer_Image_Files;
 with Pdflib.Documents;
 with Viewer_Files;
 with Viewer_State;
@@ -11,6 +12,9 @@ package Viewer_Page_Files is
 
    --  Resolution of an exported page.
    Export_DPI : constant := 150.0;
+
+   --  The resolution page images are saved at unless the settings choose another.
+   Default_DPI : constant := 150;
 
    --  Most pixels of an exported page; a larger page is exported at a lower resolution.
    Most_Pixels : constant := 16 * 1_024 * 1_024;
@@ -33,29 +37,31 @@ package Viewer_Page_Files is
       Wanted : Long_Float := Export_DPI)
      with Pre => Doc.Is_Open;
 
-   --  Write one page as PNG.
+   --  Write one page as an image: PNG, JPEG or TIFF, as Path's ending names (Viewer_Image_Files).
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.
    --  @param Source Original PDF path.
-   --  @param Path User-selected output ending in .png.
+   --  @param Path User-selected output ending in .png, .jpg, .jpeg, .tif or .tiff.
    --  @param Page Page number.
+   --  @param DPI The resolution asked for, lowered so the page fits Most_Pixels.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
    --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
    --  opens, Refused (path, permission, repaired document, a missing page or another file) or Failed.
    function Save_Page
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome;
 
    --  The most pages written as images at once.
    Most_Page_Files : constant := 10_000;
 
-   --  Write every page as a PNG image, page N to Path with "-N" before its ".png", as a split names its parts.
-   --  Every path is checked before anything is written.
+   --  Write every page as an image in the format Path's ending names, page N to Path with "-N" before its
+   --  ending, as a split names its parts. Every path is checked before anything is written.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.
    --  @param Source Original PDF path.
-   --  @param Path User-selected output ending in .png.
+   --  @param Path User-selected output ending in .png, .jpg, .jpeg, .tif or .tiff.
+   --  @param DPI The resolution asked for, lowered for each page so it fits Most_Pixels.
    --  @param Replace Explicit overwrite approval, for every page's file.
    --  @param Permitted Session export authorization.
    --  @return Ready, Exists when a page's file exists without approval, Needs_Password for an encrypted
@@ -63,7 +69,7 @@ package Viewer_Page_Files is
    --  Most_Page_Files pages, a page that does not render or another file) or Failed.
    function Save_Pages
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome;
 
    --  Write the document's text as UTF-8, page after page, a form feed between pages. Hidden text and the
    --  text of annotations are left out; a page whose text cannot be read is left empty.

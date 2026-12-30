@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+* Comments and form values in other alphabets (pdflib D65): text boxes, stamps and filled-in fields written into
+  a copy are shaped and drawn in an embedded font when their text is not Latin, as headers and footers are.
+* Page images as PNG, JPEG or TIFF, by the path's ending, at 72, 150, 300 or 600 DPI as the new Export setting
+  chooses. "Save this page as an image" and "Save every page as images" replace the PNG-only commands.
 * Headers, footers and watermarks in other alphabets (pdflib D64): Arabic, Urdu, Hebrew, Greek and other text is
   shaped, set right to left where it should be and drawn in an embedded TrueType font, the bundled DejaVu Sans or,
   when it lacks a letter, a system font that has them all. Arabic, Hebrew, Farsi, Urdu and Yiddish offer footers

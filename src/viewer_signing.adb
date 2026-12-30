@@ -1,3 +1,4 @@
+with Viewer_Stamp_Text;
 with Ada.Directories;
 with Ada.Strings.Unbounded;
 with Hostkit.Fs;
@@ -112,7 +113,9 @@ package body Viewer_Signing is
                end Emit;
             begin
                Copies.Write (Doc, Viewer_Copies.Markups (Value), Fills, Viewer_Copies.Edits (Value), Request,
-                             Emit'Access, Written);
+                             Emit'Access, Written,
+                             Font => Viewer_Stamp_Text.Appearance
+                                       (Viewer_Copies.Markups (Value), Fills, Viewer_Stamp_Text.Default_Fonts));
                Ok := Written = Pdflib.Success;
             end Fill;
          begin

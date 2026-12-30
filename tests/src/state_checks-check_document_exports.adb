@@ -1,4 +1,8 @@
+with Ada.Streams;
+with Pdflib.Page_Copies.Redactions;
+with Imagelib;
 with Viewer_Exchange;
+with Viewer_Redactions;
 separate (State_Checks)
 --  A whole document exported: every page as a PNG image of its own, and the text of every page in one file, a form
 --  feed between pages. The comments a document already has go into an exported comments file too, as the tab
@@ -18,6 +22,53 @@ procedure Check_Document_Exports is
    Line : Point_Lists.Vector;
    function Contents (Path : String) return String is (To_String (F.Read (Path, 16 * 1_048_576)));
    function Count (Text : String; Part : String) return Natural is (Ada.Strings.Fixed.Count (Text, Part));
+
+   --  Path as Kind, decoded; Label names it in failures.
+   function Decoded (Path : String; Kind : Imagelib.Format; Label : String) return Imagelib.Image is
+      Data : constant String := Contents (Path);
+      Bytes : Imagelib.Byte_Array (1 .. Ada.Streams.Stream_Element_Offset (Data'Length));
+      Picture : Imagelib.Image;
+      Status : Imagelib.Outcome;
+      use type Imagelib.Format;
+      use type Imagelib.Outcome;
+   begin
+      for I in Data'Range loop
+         Bytes (Ada.Streams.Stream_Element_Offset (I - Data'First + 1)) := Character'Pos (Data (I));
+      end loop;
+      Assert (Imagelib.Detect (Bytes) = Kind, Label & " is " & Kind'Image & ": " & Imagelib.Detect (Bytes)'Image);
+      Imagelib.Decode_File (Path, Picture, Status);
+      Assert (Status = Imagelib.Decoded, Label & " decodes: " & Status'Image);
+      return Picture;
+   end Decoded;
+
+   --  The largest difference of a colour value between two pictures of one size, and how many values differ by
+   --  more than 48.
+   procedure Compare (A, B : Imagelib.Image; Largest, Far : out Natural) is
+   begin
+      Largest := 0;
+      Far := 0;
+      for P in 0 .. A.Width * A.Height - 1 loop
+         for K in 0 .. 2 loop
+            declare
+               Gap : constant Natural :=
+                 abs (Integer (A.Pixels.Element (4 * P + K)) - Integer (B.Pixels.Element (4 * P + K)));
+            begin
+               Largest := Natural'Max (Largest, Gap);
+               Far := Far + (if Gap > 48 then 1 else 0);
+            end;
+         end loop;
+      end loop;
+   end Compare;
+
+   --  How many pixels of a picture are black or nearly.
+   function Dark (Picture : Imagelib.Image) return Natural is
+      Count : Natural := 0;
+   begin
+      for P in 0 .. Picture.Width * Picture.Height - 1 loop
+         Count := Count + (if Natural (Picture.Pixels.Element (4 * P)) < 64 then 1 else 0);
+      end loop;
+      return Count;
+   end Dark;
 begin
    --  A document of two pages: the fixture's one page and a blank page.
    Pages.Append (Pdflib.Page_Copies.Page_Choice'(Page => 1, others => <>));
@@ -52,8 +103,68 @@ begin
               and then not D.Exists (First), "a taken page file stops the export before anything is written");
       Assert (Viewer_Page_Files.Save_Pages (Store, Doubled, Two, Picture, True, True) = Ready
               and then D.Exists (First), "replaced when approved");
-      Assert (Viewer_Page_Files.Save_Pages (Store, Doubled, Two, Temp & "/every.jpg", True, True) = Refused,
-              "another ending refused");
+      Assert (Viewer_Page_Files.Save_Pages (Store, Doubled, Two, Temp & "/every.txt", True, True) = Refused,
+              "an ending of no image refused");
+      --  JPEG and TIFF, by the path's ending, at the resolution chosen, of a page with a black box.
+      declare
+         Doc : Pdflib.Documents.Document;
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+         Size : Pdflib.Pages.Page_Descriptor;
+         Code : Pdflib.Status;
+         Boxed : constant String := Temp & "/boxed.pdf";
+         Areas : Pdflib.Page_Copies.Redactions.Area_Vectors.Vector;
+         PNG_Path : constant String := Temp & "/boxed.png";
+         JPEG_Path : constant String := Temp & "/every.JPG";
+         TIFF_Path : constant String := Temp & "/boxed.tiff";
+         Largest, Far : Natural;
+      begin
+         Areas.Append (Pdflib.Page_Copies.Redactions.Area'(Page => 1, Box => ((10.0, 10.0), (60.0, 60.0))));
+         Assert (Viewer_Redactions.Save (Store, Doubled, Two, Boxed, Root & "share/fonts/urw-base35", Areas, False)
+                 = Ready, "a page with a black box");
+         Pdflib.Documents.Open_File (Doc, Boxed, Pdflib.Limits.Default_Profile, Code, Repair => False);
+         Pdflib.Pages.Get (Doc, 1, Size, Log, Code);
+         Assert (Code = Pdflib.Success, "page size of the boxed page");
+         declare
+            Value : constant Snapshot := Inspect (Boxed);
+            As_PNG : constant Outcome :=
+              Viewer_Page_Files.Save_Page (Store, Value, Boxed, PNG_Path, 1, False, True, DPI => 300);
+            As_TIFF : constant Outcome :=
+              Viewer_Page_Files.Save_Page (Store, Value, Boxed, TIFF_Path, 1, False, True, DPI => 300);
+            As_JPEG : constant Outcome :=
+              Viewer_Page_Files.Save_Pages (Store, Value, Boxed, JPEG_Path, False, True, DPI => 300);
+         begin
+            Assert (As_PNG = Ready and then As_TIFF = Ready and then As_JPEG = Ready,
+                    "the page as PNG, TIFF and JPEG: " & As_PNG'Image & " " & As_TIFF'Image & " " & As_JPEG'Image);
+         end;
+         declare
+            Reference : constant Imagelib.Image := Decoded (PNG_Path, Imagelib.PNG, "PNG page");
+            TIFF_Image : constant Imagelib.Image := Decoded (TIFF_Path, Imagelib.TIFF, "TIFF page");
+            JPEG_Image : constant Imagelib.Image :=
+              Decoded (Viewer_Page_Copies.Part_Path (JPEG_Path, 1), Imagelib.JPEG, "JPEG page");
+         begin
+            Assert (abs (Long_Float (Reference.Width) - Size.Width * 300.0 / 72.0) <= 2.0,
+                    "the page at 300 dpi:" & Reference.Width'Image);
+            Assert (Dark (Reference) > 50 * 50, "the black box drawn:" & Dark (Reference)'Image);
+            Assert (TIFF_Image.Width = Reference.Width and then TIFF_Image.Height = Reference.Height
+                    and then JPEG_Image.Width = Reference.Width and then JPEG_Image.Height = Reference.Height,
+                    "all three of one size");
+            Compare (Reference, TIFF_Image, Largest, Far);
+            Assert (Largest = 0, "the TIFF holds the page's pixels exactly:" & Largest'Image);
+            Compare (Reference, JPEG_Image, Largest, Far);
+            Assert (Far * 1000 < Reference.Width * Reference.Height * 3,
+                    "the JPEG close to the page:" & Far'Image & Largest'Image);
+         end;
+         Assert (Character'Pos (Contents (TIFF_Path) (1)) = Character'Pos ('I'), "a little-endian TIFF");
+         Assert (Viewer_Page_Files.Save_Page (Store, Doubled, Two, Temp & "/low.tif", 1, False, True, DPI => 72)
+                 = Ready and then Decoded (Temp & "/low.tif", Imagelib.TIFF, "72 dpi TIFF").Width
+                                  = Natural (Long_Float'Rounding (Size.Width)), "a page at 72 dpi");
+         D.Delete_File (PNG_Path);
+         D.Delete_File (TIFF_Path);
+         D.Delete_File (Viewer_Page_Copies.Part_Path (JPEG_Path, 1));
+         D.Delete_File (Viewer_Page_Copies.Part_Path (JPEG_Path, 2));
+         D.Delete_File (Temp & "/low.tif");
+         D.Delete_File (Boxed);
+      end;
       --  The text of every page.
       Assert (Viewer_Page_Files.Save_Text (Store, Doubled, Two, Text_Path, False, False) = Refused,
               "text refused without the copy permission");

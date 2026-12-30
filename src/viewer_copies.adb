@@ -1,3 +1,4 @@
+with Viewer_Stamp_Text;
 with Pdflib.Geometry;
 with Ada.Streams;
 with CryptoLib.Errors;
@@ -304,7 +305,8 @@ package body Viewer_Copies is
             Put (Text);
          end Emit;
       begin
-         Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
+         Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written,
+                       Font => Viewer_Stamp_Text.Appearance (Items, Fills, Viewer_Stamp_Text.Default_Fonts));
          Ok := Written = Pdflib.Success;
       end Fill;
    begin
@@ -372,7 +374,8 @@ package body Viewer_Copies is
                Put (Text);
             end Emit;
          begin
-            Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written);
+            Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written,
+                          Font => Viewer_Stamp_Text.Appearance (Items, Fills, Viewer_Stamp_Text.Default_Fonts));
             Ok := Written = Pdflib.Success;
          end Fill;
       begin

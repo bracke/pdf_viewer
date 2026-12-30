@@ -23,9 +23,10 @@ begin
          return Viewer_Copies.Save (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.Fills);
       when Write_PNG =>
          return Viewer_Page_Files.Save_Page
-           (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted);
+           (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted, Item.DPI);
       when Write_All_PNG =>
-         return Viewer_Page_Files.Save_Pages (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
+         return Viewer_Page_Files.Save_Pages
+           (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.DPI);
       when Write_Text =>
          return Viewer_Page_Files.Save_Text (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
       when Write_Copy =>

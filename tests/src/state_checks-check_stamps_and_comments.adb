@@ -69,6 +69,9 @@ begin
       Backwards : constant Wide_Wide_String := [W (16#5DD#), W (16#5D5#), W (16#5DC#), W (16#5E9#)];
       Text_Path : constant String := Temp & "/stamped.txt";
       Copy : Snapshot;
+      Noted : Snapshot := Inspect (Original);
+      Noted_Path : constant String := Temp & "/noted.pdf";
+      Latin_Note : Pdflib.Annotation_Copies.Markup_Vectors.Vector;
    begin
       Assert (Viewer_Stamp_Text.Display_Order (Shalom & " {page}") = "{page} " & Backwards,
               "Hebrew shown right to left, the page number at its end");
@@ -99,6 +102,23 @@ begin
       Assert (Viewer_Page_Copies.Save_Stamped
                 (Store, Marked, Original, Stamped, Stamping ([1 => W (16#4E00#)], Pdflib.Page_Copies.Across), True,
                  Font) = Refused, "a character the font lacks refused");
+
+      --  Comments in other alphabets, drawn in an embedded font (pdflib D65).
+      Latin_Note.Append (Pdflib.Annotation_Copies.Markup'
+                           (Kind => Pdflib.Annotation_Copies.Free_Text, Box => ((10.0, 10.0), (90.0, 40.0)),
+                            Contents => To_Unbounded_String ("Caf" & Character'Val (16#C3#) & Character'Val (16#A9#)),
+                            others => <>));
+      Assert (Ada.Strings.Unbounded.Length
+                (Viewer_Stamp_Text.Appearance
+                   (Latin_Note, Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector, Font).Font_File) = 0,
+              "Latin comments left for Helvetica");
+      Assert (Put (Noted, Mark'(Kind => Text_Box, Page => 1, Anchor => (20.0, 20.0),
+                                Body_Text => To_Unbounded_String
+                                  (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Shalom & " " & Salam)),
+                                Strokes => Stroke ((20.0, 20.0), (180.0, 60.0)), others => <>)), "a Hebrew text box");
+      Assert (Viewer_Copies.Save (Store, Noted, Original, Noted_Path, True, True) = Ready
+              and then Has (Noted_Path, "/PdflibEmbeddedFont") and then Has (Noted_Path, "/FontFile2"),
+              "the text box drawn in an embedded font");
    end;
    Assert (Viewer_Page_Copies.Save_Stamped
              (Store, Marked, Original, Stamped, Stamping ("x", Pdflib.Page_Copies.Top_Center), False) = Exists,

@@ -401,22 +401,28 @@ and kept with the document's private reading state, like local marks, so
 they come back when the same file is opened again; forgetting the
 document's state removes them. The PDF itself is never changed: "Save a
 copy with marks and filled-in fields as PDF" writes them into a new file,
-with an appearance in Helvetica for text and lists. Without writable state
+with an appearance in Helvetica for text and lists. Values, text boxes and
+stamps in other alphabets are shaped and drawn in an embedded font, as for
+headers and footers. Without writable state
 (a second window, or no free state slot) values stay in the tab only, and so
 do an encrypted document's values and annotation changes, which are never
 written to the private state. Read-only, password, signature and push-button
 fields are left alone, and nothing is submitted or calculated. Screen readers see the fields as check boxes, combo boxes and
 text inputs and can activate them.
 
-"Save this page as a PNG image" writes the current page at 150 DPI (less
-for a page that would exceed 16 megapixels), without the local marks and as
+"Save this page as an image" writes the current page as PNG, JPEG or TIFF, as
+the path's ending says (.png, .jpg or .jpeg, .tif or .tiff). It uses the image
+resolution chosen under Export in the settings: 72, 150 (the default), 300 or
+600 DPI, less for a page that would exceed 16 megapixels. JPEG is saved at
+quality 90; TIFF is lossless RGB, Deflate compressed, with its resolution
+recorded. The page is drawn without the local marks and as
 the PDF draws it, whatever the view's rotation or dark mode. "Save a copy
 of the PDF" writes the file's bytes unchanged. Both reopen the source and
 check that it is still the same file, asking for an encrypted document's
 password; the image follows the document's permission to copy text, and the
 copy of an encrypted document stays encrypted.
 
-"Save every page as PNG images" writes each page the same way to a file of
+"Save every page as images" writes each page the same way to a file of
 its own: for book.png, page 1 goes to book-1.png, page 2 to book-2.png and so
 on. Every name is checked first, so a file already there stops the export
 before anything is written unless you agree to replace it. "Save the text as"

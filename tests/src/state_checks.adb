@@ -114,9 +114,11 @@ procedure State_Checks is
       Config.Separate_Cover := False;
       Config.Pen_Color := 1;
       Config.Pen_Width := 8;
+      Config.Image_DPI := 600;
       Assert (Settings.Save (Store, Config) and then Settings.Load (Second, Loaded)
               and then Loaded.Recent.First_Element = Original and then Config.Bindings = Loaded.Bindings
-              and then not Loaded.Separate_Cover and then Loaded.Pen_Color = 1 and then Loaded.Pen_Width = 8,
+              and then not Loaded.Separate_Cover and then Loaded.Pen_Color = 1 and then Loaded.Pen_Width = 8
+              and then Loaded.Image_DPI = 600,
               "preferences");
       Value := Inspect (Original);
       Assert (Load (Store, Value) = Missing, "initial");

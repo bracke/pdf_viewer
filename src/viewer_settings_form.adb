@@ -19,6 +19,8 @@ package body Viewer_Settings_Form is
      [new String'("mark_amber"), new String'("mark_green"), new String'("mark_blue"), new String'("mark_pink"),
       new String'("mark_red"), new String'("mark_black")];
    Widths : constant array (1 .. 4) of Positive := [1, 2, 4, 8];
+   --  The resolutions page images may be saved at.
+   Resolutions : constant array (1 .. 4) of Positive := [72, 150, 300, 600];
    Layouts : constant array (0 .. 3) of access constant String :=
      [new String'("single"), new String'("spread"), new String'("continuous"), new String'("continuous_spread")];
 
@@ -84,6 +86,11 @@ package body Viewer_Settings_Form is
       for W of Widths loop
          Option (Image (W), Image (W) & " pt");
       end loop;
+      Section ("settings_export");
+      Choice (DPI_Key, "settings_image_dpi", Image (Settings.Image_DPI));
+      for R of Resolutions loop
+         Option (Image (R), Image (R) & " dpi");
+      end loop;
       Section ("settings_signatures");
       Switch_Field (Trust_Key, "toggle_system_trust", Settings.System_Trust);
       Switch_Field (Revocation_Key, "toggle_auto_revocation", Settings.Auto_Revocation);
@@ -138,6 +145,8 @@ package body Viewer_Settings_Form is
          Settings.Pen_Color := N;
       elsif Key = Width_Key and then (for some W of Widths => W = N) then
          Settings.Pen_Width := N;
+      elsif Key = DPI_Key and then (for some R of Resolutions => R = N) then
+         Settings.Image_DPI := N;
       elsif Key = Editor_Key and then Value'Length <= Longest_Editor then
          Settings.Source_Editor := To_Unbounded_String (Value);
       end if;

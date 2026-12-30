@@ -2,7 +2,6 @@ with Ada.Containers;
 with Ada.Numerics.Long_Elementary_Functions;
 with Ada.Streams;
 with Hostkit.Fs;
-with Imagelib.Encoding;
 with Pdflib.Attachments;
 with Pdflib.Contexts;
 with Pdflib.Diagnostics;
@@ -156,25 +155,60 @@ package body Viewer_Page_Files is
       end loop;
    end Put_Bytes;
 
+   --  The resolution Render uses for a page when DPI is asked for, as a whole number for the file.
+   function Used_DPI (Doc : Pdflib.Documents.Document; Page : Positive; DPI : Viewer_Image_Files.Resolution)
+     return Viewer_Image_Files.Resolution
+   is
+      Descriptor : Pdflib.Pages.Page_Descriptor;
+      Log : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status := Pdflib.Invalid_Argument;
+   begin
+      if Page <= Pdflib.Pages.Count (Doc) then
+         Pdflib.Pages.Get (Doc, Page, Descriptor, Log, Result);
+      end if;
+      if Result /= Pdflib.Success then
+         return DPI;
+      end if;
+      return Viewer_Image_Files.Resolution'Max
+        (Viewer_Image_Files.Resolution'First, Natural (Long_Float'Floor
+           (Resolution (Descriptor.Width, Descriptor.Height, Long_Float (DPI)))));
+   end Used_DPI;
+
+   --  Page as an image in Format, through Put.
+   procedure Put_Page
+     (Doc : Pdflib.Documents.Document; Page : Positive; Format : Viewer_Image_Files.Image_Format;
+      DPI : Viewer_Image_Files.Resolution; Put : not null access procedure (Data : String); Ok : out Boolean)
+   is
+      Picture : Imagelib.Image;
+   begin
+      Render (Doc, Page, Picture, Ok, Long_Float (DPI));
+      if Ok then
+         declare
+            Data : constant Imagelib.Byte_Array :=
+              Viewer_Image_Files.Encoded (Picture, Format, Used_DPI (Doc, Page, DPI), Ok);
+         begin
+            if Ok then
+               Put_Bytes (Data, Put);
+            end if;
+         end;
+      end if;
+   end Put_Page;
+
    function Save_Page
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome
    is
       procedure Fill
         (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
          Put : not null access procedure (Data : String); Ok : out Boolean)
       is
          pragma Unreferenced (Input);
-         Picture : Imagelib.Image;
       begin
-         Render (Doc, Page, Picture, Ok);
-         if Ok then
-            Put_Bytes (Imagelib.Encoding.To_PNG (Picture), Put);
-         end if;
+         Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok);
       end Fill;
-      function Write is new Write_Checked ("png", Fill);
+      function Write is new Write_Checked (Viewer_Image_Files.Ending (Path), Fill);
    begin
-      if not Permitted then
+      if not Permitted or else not Viewer_Image_Files.Is_Image_Path (Path) then
          return Local.Refused;
       end if;
       return Write (Store, Value, Source, Path, Replace);
@@ -182,16 +216,17 @@ package body Viewer_Page_Files is
 
    function Save_Pages
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome
    is
+      Ending : constant String := Viewer_Image_Files.Ending (Path);
       --  The path chosen names no file of its own, so only its form counts here.
-      Check : Local.Outcome := Local.Target (Store, Source, Path, "png", Replace => True);
+      Check : Local.Outcome := Local.Target (Store, Source, Path, Ending, Replace => True);
       Input : aliased Viewer_Sources.File;
       Library : Pdflib.Contexts.Context;
       Doc : Pdflib.Documents.Document;
       Count : Natural;
    begin
-      if not Permitted then
+      if not Permitted or else not Viewer_Image_Files.Is_Image_Path (Path) then
          return Local.Refused;
       elsif Check /= Local.Ready then
          return Check;
@@ -206,7 +241,7 @@ package body Viewer_Page_Files is
       end if;
       --  Every path first, so that a taken name stops the export before anything is written.
       for Page in 1 .. Count loop
-         Check := Local.Target (Store, Source, Viewer_Page_Copies.Part_Path (Path, Page), "png", Replace);
+         Check := Local.Target (Store, Source, Viewer_Page_Copies.Part_Path (Path, Page), Ending, Replace);
          if Check /= Local.Ready then
             return Check;
          end if;
@@ -217,13 +252,9 @@ package body Viewer_Page_Files is
             Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Target);
             Rendered : Boolean := True;
             procedure Produce (Put : not null access procedure (Data : String); Ok : out Boolean) is
-               Picture : Imagelib.Image;
             begin
-               Render (Doc, Page, Picture, Ok);
+               Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok);
                Rendered := Ok;
-               if Ok then
-                  Put_Bytes (Imagelib.Encoding.To_PNG (Picture), Put);
-               end if;
             end Produce;
          begin
             if not Viewer_Files.Write_Parts (Target, Present and then Replace, Produce'Access) then

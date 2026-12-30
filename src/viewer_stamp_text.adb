@@ -1,4 +1,5 @@
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Hostkit.Resources;
 with Ada.Strings.Unbounded;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Guikit.Bidi;
@@ -111,6 +112,74 @@ package body Viewer_Stamp_Text is
       end loop;
       return Fonts;
    end Stamp_Fonts;
+
+   function Default_Fonts return Font_Lists.Vector is
+      Fonts : Font_Lists.Vector := Stamp_Fonts (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"));
+   begin
+      Fonts.Insert (2, "share/fonts/DejaVuSans.ttf");
+      Fonts.Insert (3, "../share/fonts/DejaVuSans.ttf");
+      return Fonts;
+   end Default_Fonts;
+
+   package Text_Lists is new Ada.Containers.Indefinite_Vectors (Positive, Wide_Wide_String);
+
+   --  Whether Path is a TrueType font with a glyph for every character of Texts.
+   function Draws_All (Path : String; Texts : Text_Lists.Vector) return Boolean is
+      Face : Textrender.Fonts.Font;
+      Fits : Boolean := False;
+      function Has (C : Wide_Wide_Character) return Boolean is
+        (Wide_Wide_Character'Pos (C) <= Textrender.Fonts.Codepoint'Last
+         and then Textrender.Fonts.Has_Glyph (Face, Wide_Wide_Character'Pos (C)));
+   begin
+      if Textrender.Fonts.Load (Face, Path) = Textrender.Fonts.Loaded then
+         Fits := (for all T of Texts => (for all C of T => C < ' ' or else Has (C)));
+      end if;
+      Textrender.Fonts.Reset (Face);
+      return Fits;
+   end Draws_All;
+
+   --  Display_Order for pdflib, each line on its own.
+   function Shown (Text : Wide_Wide_String) return Wide_Wide_String is (Display_Order (Text));
+
+   function Appearance
+     (Items : Pdflib.Annotation_Copies.Markup_Vectors.Vector; Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
+      Fonts : Font_Lists.Vector) return Pdflib.Annotation_Copies.Appearance_Font
+   is
+      use type Pdflib.Annotation_Copies.Markup_Kind;
+      Texts : Text_Lists.Vector;
+      procedure Take (UTF_8 : String) is
+      begin
+         declare
+            Text : constant Wide_Wide_String := Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Decode (UTF_8);
+         begin
+            if not Is_Latin ([for C of Text => (if C < ' ' then ' ' else C)]) then
+               Texts.Append (Text);
+               Texts.Append (Display_Order (Text));
+            end if;
+         end;
+      exception
+         when others =>
+            --  Not UTF-8: pdflib refuses it.
+            null;
+      end Take;
+   begin
+      for M of Items loop
+         if M.Kind in Pdflib.Annotation_Copies.Free_Text | Pdflib.Annotation_Copies.Stamp then
+            Take (Ada.Strings.Unbounded.To_String (M.Contents));
+         end if;
+      end loop;
+      for F of Fills loop
+         Take (Ada.Strings.Unbounded.To_String (F.Value));
+      end loop;
+      if not Texts.Is_Empty then
+         for Path of Fonts loop
+            if Draws_All (Path, Texts) then
+               return (Font_File => Ada.Strings.Unbounded.To_Unbounded_String (Path), Display => Shown'Access);
+            end if;
+         end loop;
+      end if;
+      return Pdflib.Annotation_Copies.No_Font;
+   end Appearance;
 
    --  Whether Path is a TrueType font with a glyph for every character of the stamps' text and the digits.
    function Covers (Path : String; Stamp : Pdflib.Page_Copies.Stamping) return Boolean is

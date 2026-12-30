@@ -34,6 +34,7 @@ procedure Check_Settings_Form is
       Takes (Form.Advance_Key, "0", False);
       Takes (Form.Advance_Key, "ten", False);
       Takes (Form.Width_Key, "3", False);
+      Takes (Form.DPI_Key, "123", False);
       Takes (Form.Dark_Key, "true", False);
       Takes ("unknown", "1", False);
       Takes (Form.Editor_Key, [1 .. Form.Longest_Editor + 1 => 'x'], False);
@@ -41,6 +42,7 @@ procedure Check_Settings_Form is
       Takes (Form.Layout_Key, "3", True);
       Takes (Form.Advance_Key, "60", True);
       Takes (Form.Width_Key, "8", True);
+      Takes (Form.DPI_Key, "300", True);
       Takes (Form.Color_Key, "0", True);
       Takes (Form.Language_Key, "DANISH", True);
       Takes (Form.Editor_Key, "ed %l", True);
@@ -48,6 +50,7 @@ procedure Check_Settings_Form is
       Assert (Prefs.Mode = 3, "layout applied");
       Assert (Prefs.Advance_Seconds = 60, "seconds applied");
       Assert (Prefs.Pen_Width = 8, "pen width applied");
+      Assert (Prefs.Image_DPI = 300, "image resolution applied");
       Assert (Prefs.Pen_Color = 0, "pen colour applied");
       Assert (Prefs.Locale = Settings.Danish, "language applied");
       Assert (To_String (Prefs.Source_Editor) = "ed %l", "editor applied");
@@ -56,7 +59,7 @@ begin
    for F of Fields loop
       Sections := Sections + (if F.Kind = Panel.Section then 1 else 0);
    end loop;
-   Assert (Sections = 4 and then Fields.First_Element.Kind = Panel.Section, "four settings sections");
+   Assert (Sections = 5 and then Fields.First_Element.Kind = Panel.Section, "five settings sections");
    Assert (To_String (Field (Form.Theme_Key).Value) = "THEME_DARK"
            and then Field (Form.Theme_Key).Option_Values.Last_Index = 3, "theme field");
    Assert (Field (Form.Language_Key).Kind = Panel.Dropdown

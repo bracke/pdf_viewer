@@ -265,6 +265,7 @@ procedure Execute (Op : Command) is
       Settings.Mode := Default.Mode;
       Settings.Restore_Session := Default.Restore_Session;
       Settings.Advance_Seconds := Default.Advance_Seconds;
+      Settings.Image_DPI := Default.Image_DPI;
       Settings.Source_Editor := Default.Source_Editor;
       Settings.Pen_Color := Default.Pen_Color;
       Settings.Pen_Width := Default.Pen_Width;
