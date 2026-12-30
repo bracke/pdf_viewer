@@ -104,8 +104,9 @@ procedure Settings_Check is
       end loop;
       return Count;
    end Menu_Items;
-   --  F1 opens the command palette as Files shows its own: centred near the top over the dimmed window, with a
-   --  search field; typing "theme" leaves the commands that match, Change theme among them; Escape closes it.
+   --  F1 opens the command palette as Files shows its own: centred near the top over the window, with a search
+   --  field and a description under each command; typing "theme" leaves the commands that match, Change theme
+   --  among them with its description; Escape closes it.
    procedure Palette_Steps (Send : in out Viewer_Desktop.Input) is
       Typed : constant Wide_Wide_String := "theme";
       Window : constant Guikit.Draw.Accessibility_Node := First (Guikit.Draw.Role_Window);
@@ -121,6 +122,7 @@ procedure Settings_Check is
             Assert ((for some N of Tree => Guikit.Draw."=" (N.Role, Guikit.Draw.Role_Menu_Item) and then N.Focused
                        and then N.Selected), "the highlighted command focused");
             Assert (Menu_Items > 5, "every command listed");
+            Assert (Shows (Text ("choose_desc")), "each command described, as in Files");
             Send.Character_Input := Typed (Typed'First);
             Stage := 31;
          when 31 .. 34 =>
@@ -129,6 +131,7 @@ procedure Settings_Check is
          when 35 =>
             Assert (Shows (Text ("change_theme")) and then Menu_Items in 1 .. 5, "typing finds Change theme"
                     & Menu_Items'Image);
+            Assert (Shows (Text ("change_theme_desc")), "Change theme described");
             Stage := 36;
             Send := Key (K.Escape);
          when others =>

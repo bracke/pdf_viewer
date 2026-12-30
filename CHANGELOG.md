@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+* The command palette shows a line under each command saying what it does, in every language, as Files' palette
+  does; its rows have Files' height and the window behind it is no longer dimmed. Screen readers hear the
+  description with the command.
 * The settings open in a window of their own, as Files' do: 760 by 680, filled by the settings pane. Ctrl+Comma
   brings an open settings window to the front; Escape, its close button or closing it ends it, and it closes
   with the last window that shows documents. A change shows at once in every window.

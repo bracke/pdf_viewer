@@ -346,8 +346,8 @@ procedure Publish is
       end if;
    end Add_Settings;
 
-   --  The command palette's own nodes, as guikit gives them to Files, each command a menu item that runs it, and
-   --  the labels outside the palette, such as the bottom bar's.
+   --  The command palette's own nodes, as guikit gives them to Files, each command a menu item that runs it and
+   --  is described as in the palette, and the labels outside the palette, such as the bottom bar's.
    procedure Add_Palette is
    begin
       for N of Pane_Nodes loop
@@ -367,7 +367,7 @@ procedure Publish is
                Add_Node (Role_Dialog, Text ("commands"), N.X, N.Y, N.Width, N.Height);
             elsif Op > 0 then
                Add_Node (Role_Menu_Item, Name, N.X, N.Y, N.Width, N.Height, (Invoke, Op - 1),
-                         Active => N.Selected, Available => N.Enabled);
+                         Description => To_String (N.Description), Active => N.Selected, Available => N.Enabled);
             else
                Add_Node (N.Role, Name, N.X, N.Y, N.Width, N.Height, Description => To_String (N.Description),
                          Active => N.Selected, Available => N.Enabled);

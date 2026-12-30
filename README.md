@@ -10,8 +10,9 @@ and Size headings sort the list, folders first; a second click reverses it. Each
 Files' icon, its time and its size. Click a row, or choose it with the arrows and press Enter or Open, to open it.
 Typing goes into the name field and chooses the first entry it begins; a typed path is opened from the folder
 shown. Cancel, Escape or a click outside the dialog closes it.
-Use F1 for commands: as in Files, a command palette opens over the dimmed window. Type to find a command by its
-name or its keys, move with the arrows, and press Enter or click to run it; each command shows its keys beside it.
+Use F1 for commands: as in Files, a command palette opens over the window. Type to find a command by its name
+or its keys, move with the arrows, and press Enter or click to run it; each command shows a line saying what it
+does below its name, and its keys beside it.
 Escape, the close button or a click outside closes the palette. This build has no platform release qualification.
 
 The toolbar looks like Files': icon buttons in groups (open and commands; history and pages; zoom and fit;
