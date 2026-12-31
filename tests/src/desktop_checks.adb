@@ -747,6 +747,8 @@ procedure Desktop_Checks is
    procedure Picture_Check is separate;
    --  The flattened copy saved through the window (pdflib D70): its annotations and form fields drawn into the page.
    procedure Flatten_Check is separate;
+   --  The copy for fast web view saved through the window (pdflib D74): its linearization dictionary first.
+   procedure Linearize_Check is separate;
    procedure Stamp_Comment_Check is separate;
    --  Sign a copy with a key file and its password, which no kept file holds.
    procedure Sign_Check is separate;
@@ -994,6 +996,7 @@ begin
    Picture_Check;
    Smaller_Check;
    Flatten_Check;
+   Linearize_Check;
    Stamp_Comment_Check;
    Sign_Check;
    Settings_Check;

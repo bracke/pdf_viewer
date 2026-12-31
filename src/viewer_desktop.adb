@@ -51,6 +51,7 @@ with Hostkit.Resources;
 with Pdflib; use Pdflib;
 with Pdflib.Diagnostics;
 with Pdflib.Geometry;
+with Viewer_Picture_Preview;
 with Pdflib.Pages;
 with Pdflib.Rendering;
 with Viewer_Images;
@@ -80,6 +81,7 @@ with Viewer_Exchange;
 with Viewer_Redactions;
 with Viewer_Compactions;
 with Viewer_Flattenings;
+with Viewer_Linearizations;
 with Viewer_Signing;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
@@ -267,7 +269,8 @@ package body Viewer_Desktop is
       Recolour_Annotation, Save_In_Place, Save_Pages_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry,
       Rename_Outline_Entry, Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
       Insert_Blank_Page, Remove_Blank_Pages, Redact_Areas, Remove_Redactions, Split_PDF, Save_Redacted, Save_Smaller,
-      Save_Smaller_Lossless, Save_Flattened, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
+      Save_Smaller_Lossless, Save_Flattened, Save_Linearized, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer,
+      Stamp_Header,
       Stamp_Watermark,
       Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Change_Theme,
       Change_Language, Shortcuts, Show_Settings, Reset_Settings,
@@ -515,6 +518,7 @@ package body Viewer_Desktop is
       Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
       Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
       Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Save_Flattened => Save_Flattened,
+      Config.Save_Linearized => Save_Linearized,
       Config.Sign_Copy => Sign_Copy,
       Config.Protect_Copy => Protect_Copy, Config.Unprotect_Copy => Unprotect_Copy,
       Config.Stamp_Footer => Stamp_Footer, Config.Stamp_Header => Stamp_Header,

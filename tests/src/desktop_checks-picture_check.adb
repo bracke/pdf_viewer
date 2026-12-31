@@ -1,4 +1,5 @@
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Guikit.Shared_Bytes;
 with Imagelib;
 with Imagelib.Encoding;
 with Pdflib.Diagnostics;
@@ -7,6 +8,7 @@ with Pdflib.Documents;
 with Pdflib.Limits;
 with Pdflib.Rendering;
 with Pdflib.Text;
+with Viewer_Picture_Preview;
 
 separate (Desktop_Checks)
 procedure Picture_Check is
@@ -17,6 +19,7 @@ procedure Picture_Check is
    Picture : constant String := Folder & "/red.png";
    Missing : constant String := Folder & "/none.png";
    Target : constant String := Folder & "/pictured.pdf";
+   One_Page : constant String := Folder & "/one-page.pdf";
    Inputs : Viewer_Chooser.Paths.Vector;
    Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
    Index, Stage, Typed_Count, Erased : Natural := 0;
@@ -48,13 +51,16 @@ procedure Picture_Check is
       return 0;
    end Canvas;
    --  A press or release at DX, DY from the page's middle, once the page is shown.
-   procedure Point (Kind : Viewer_Desktop.Pointer_Action; DX, DY : Integer; Send : out Viewer_Desktop.Input) is
+   procedure Point
+     (Kind : Viewer_Desktop.Pointer_Action; DX, DY : Integer; Send : out Viewer_Desktop.Input;
+      Shift : Boolean := False)
+   is
       C : constant Natural := Canvas;
    begin
       Send := (others => <>);
       if C > 0 then
          Send := (Pointer => Kind, X => Tree (C).X + Tree (C).Width / 2 + DX,
-                  Y => Tree (C).Y + Tree (C).Height / 2 + DY, others => <>);
+                  Y => Tree (C).Y + Tree (C).Height / 2 + DY, Shift => Shift, others => <>);
          Stage := Stage + 1;
       end if;
    end Point;
@@ -78,6 +84,18 @@ procedure Picture_Check is
          Stage := Next;
       end if;
    end Type_In;
+   --  Whether the picture is decoded for the page to show it in its box, at the red picture's 20 by 20.
+   function Previewed return Boolean is
+      Pixels : Guikit.Shared_Bytes.Bytes;
+      Wide, High : Natural;
+   begin
+      if Viewer_Picture_Preview."/=" (Viewer_Picture_Preview.Poll, Viewer_Picture_Preview.Ready) then
+         return False;
+      end if;
+      Viewer_Picture_Preview.Take (Pixels, Wide, High);
+      return Wide = 20 and then High = 20 and then Guikit.Shared_Bytes.Length (Pixels) = 4 * 20 * 20
+        and then Guikit.Shared_Bytes.Element (Pixels, 1) = 255 and then Guikit.Shared_Bytes.Element (Pixels, 2) = 0;
+   end Previewed;
    --  Placing switched on and off again with Escape, then on: a box too small refused, a box around the page's
    --  middle drawn, a path with no picture refused and erased, the red picture given, and the copy saved.
    procedure Steps (Send : in out Viewer_Desktop.Input) is
@@ -110,15 +128,16 @@ procedure Picture_Check is
             end if;
          when 10 => Point (Viewer_Desktop.Up, -40, -40, Send);
          when 11 =>
+            --  With Shift: the picture goes on every page.
             if Shows (Text ("crop_next")) then
-               Point (Viewer_Desktop.Down, 40, 40, Send);
+               Point (Viewer_Desktop.Down, 40, 40, Send, Shift => True);
             end if;
          when 12 =>
             --  The press finished the box and opened the picture's dialog, which hides the page.
             if Canvas = 0 then
                Stage := 13;
             else
-               Point (Viewer_Desktop.Up, 40, 40, Send);
+               Point (Viewer_Desktop.Up, 40, 40, Send, Shift => True);
             end if;
          when 13 =>
             if Shows (Text ("stamp_picture_hint")) then
@@ -143,7 +162,7 @@ procedure Picture_Check is
             Send.Key := K.Enter;
             Stage := 20;
          when 20 =>
-            if Shows (Text ("stamp_target_hint")) then
+            if Shows (Text ("stamp_target_hint")) and then Previewed then
                Stage := 21;
             end if;
          when 21 => Type_In (Target, Send, 22);
@@ -151,9 +170,49 @@ procedure Picture_Check is
             Send.Key := K.Enter;
             Stage := 23;
          when 23 =>
-            if Shows (Text ("picture_saved")) and then Ada.Directories.Exists (Target) then
-               Send.Stop := True;
+            --  The copy written, and the preview dropped with its dialog.
+            if Shows (Text ("picture_saved")) and then Ada.Directories.Exists (Target)
+              and then Viewer_Picture_Preview."=" (Viewer_Picture_Preview.Poll, Viewer_Picture_Preview.Idle)
+            then
                Stage := 24;
+            end if;
+         --  Again without Shift: the picture on the page clicked only.
+         when 24 => Run ("stamp_picture", Send, 25);
+         when 25 =>
+            if Shows (Text ("stamp_picture_place")) and then Canvas > 0 then
+               Point (Viewer_Desktop.Down, -40, -40, Send);
+            end if;
+         when 26 => Point (Viewer_Desktop.Up, -40, -40, Send);
+         when 27 =>
+            if Shows (Text ("crop_next")) then
+               Point (Viewer_Desktop.Down, 40, 40, Send);
+            end if;
+         when 28 =>
+            if Canvas = 0 then
+               Stage := 29;
+            else
+               Point (Viewer_Desktop.Up, 40, 40, Send);
+            end if;
+         when 29 =>
+            if Shows (Text ("stamp_picture_hint")) then
+               Stage := 30;
+            end if;
+         when 30 => Type_In (Picture, Send, 31);
+         when 31 =>
+            Send.Key := K.Enter;
+            Stage := 32;
+         when 32 =>
+            if Shows (Text ("stamp_target_hint")) and then Previewed then
+               Stage := 33;
+            end if;
+         when 33 => Type_In (One_Page, Send, 34);
+         when 34 =>
+            Send.Key := K.Enter;
+            Stage := 35;
+         when 35 =>
+            if Ada.Directories.Exists (One_Page) then
+               Send.Stop := True;
+               Stage := 36;
             end if;
          when others => null;
       end case;
@@ -166,25 +225,27 @@ procedure Picture_Check is
       Index := Index + 1;
       Assert (Index < 3_000, "bounded picture check" & Stage'Image);
       if Stage = 0 then
-         if Index > 30 and then Shows (Text ("page") & " 1 / 1") then
+         if Index > 30 and then Shows (Text ("page") & " 1 / 2") then
             Stage := 1;
          end if;
       else
          Steps (Send);
       end if;
    end Inspect;
-   --  One page of 200 by 200 showing AAAABBBB in Helvetica on the baseline y 100.
+   --  Two pages of 200 by 200, each showing AAAABBBB in Helvetica on the baseline y 100.
    function Letters return Pdflib.Byte_Array is
       W : Pdflib.Testing.Writer.Writer;
    begin
       W.Header;
       W.Object (1, "<< /Type /Catalog /Pages 2 0 R >>");
-      W.Object (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+      W.Object (2, "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>");
       W.Object (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R"
                 & " /Resources << /Font << /F1 5 0 R >> >> >>");
       W.Stream (4, "", "BT /F1 20 Tf 45 100 Td (AAAABBBB) Tj ET");
       W.Object (5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-      W.Classic_Xref ("<< /Size 6 /Root 1 0 R >>");
+      W.Object (6, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R"
+                & " /Resources << /Font << /F1 5 0 R >> >> >>");
+      W.Classic_Xref ("<< /Size 7 /Root 1 0 R >>");
       return W.Bytes;
    end Letters;
    --  A PNG 20 by 20, red throughout.
@@ -233,16 +294,16 @@ procedure Picture_Check is
       Pdflib.Text.Extract (List, Extracted, Messages, Result);
       return Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Pdflib.Text.Text (Extracted));
    end Text_Of;
-   --  Whether the pixel of the copy's page at X, Y from its lower left corner, at 72 DPI, is red.
-   function Red_At (X, Y : Natural) return Boolean is
+   --  Whether the pixel of page Page of the PDF at Path, at X, Y from its lower left corner and 72 DPI, is red.
+   function Red_At (Path : String; Page : Positive; X, Y : Natural) return Boolean is
       Doc : Pdflib.Documents.Document;
       List : Pdflib.Display_Lists.Display_List;
       Messages : Pdflib.Diagnostics.Diagnostic_List;
       Result : Pdflib.Status;
       Surface : Pdflib.Rendering.Surface;
    begin
-      Open (Target, Doc);
-      Pdflib.Display_Lists.Build (List, Doc, 1, Messages, Result);
+      Open (Path, Doc);
+      Pdflib.Display_Lists.Build (List, Doc, Page, Messages, Result);
       Assert (Pdflib."=" (Result, Pdflib.Success), "the copy draws " & Result'Image);
       Pdflib.Rendering.Render (List, 72.0, Surface, Messages, Result);
       Assert (Pdflib."=" (Result, Pdflib.Success), "the copy renders " & Result'Image);
@@ -258,11 +319,17 @@ begin
    Write (Picture, Red);
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 24,
-           "a box drawn on the page and a copy with a picture saved" & Stage'Image & Index'Image);
-   --  The picture covers the box around the page's middle, and the page around it is the page's.
-   Assert (Red_At (100, 100), "the picture at the page's middle");
-   Assert (not Red_At (10, 10) and then not Red_At (190, 190), "the page's corners left as they were");
+                                Observe_Tree => Capture'Access) and then Stage = 36,
+           "boxes drawn on the page and copies with a picture saved" & Stage'Image & Index'Image);
+   --  With Shift the picture covers the box around the middle of both pages; the pages around it are the pages'.
+   for Page in 1 .. 2 loop
+      Assert (Red_At (Target, Page, 100, 100), "the picture at the middle of page" & Page'Image);
+      Assert (not Red_At (Target, Page, 10, 10) and then not Red_At (Target, Page, 190, 190),
+              "the corners of page" & Page'Image & " left as they were");
+   end loop;
+   --  Without it, on the page clicked only.
+   Assert (Red_At (One_Page, 1, 100, 100) and then not Red_At (One_Page, 2, 100, 100),
+           "the picture on the page clicked only");
    Assert (Text_Of (Target) = "AAAABBBB", "the copy keeps the page's text " & Text_Of (Target));
    Assert (Ada.Strings.Unbounded.To_String (Viewer_Files.Read (Source)) = [for B of Letters => Character'Val (B)],
            "the source is unchanged");

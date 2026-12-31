@@ -317,6 +317,16 @@ undrawn. The open document is not changed. Encrypted documents are flattened
 when their permissions allow changing them, and the copy stays protected as the
 other copies do.
 
+"Save fast web view copy as" writes a new PDF laid out so that a browser
+fetching it over a network can show the first page before the rest has
+downloaded: the first page and what it needs come first in the file, then the
+other pages in order, with the hint tables readers use to fetch a page. Your
+marks and filled-in fields are written in first. Older revisions and anything
+nothing uses are left out, so the copy can be a little smaller or larger than
+the open file. A protected document stays protected: the copy opens with the
+password the document opened with and allows what it allowed, as the other
+copies do. The open document is not changed.
+
 "Sign a copy as" from the commands signs a new PDF with your key: it asks for
 the path of your key file (PKCS#12, .p12 or .pfx), the path of the new PDF and
 the key file's password. The copy gets your marks and an invisible signature
@@ -361,11 +371,13 @@ used instead, and the copy is refused when none has. An encrypted document's
 copy keeps its protection, and its permissions must allow changes.
 
 "Save a copy with a picture as" puts a picture, such as a logo or a scanned
-signature, on a page. Click two opposite corners of its box on the page; Escape
-or the command again stops. Then give the path of a PNG, JPEG, GIF, BMP, TIFF,
-WebP or SVG file, and the new PDF's path. The picture is fitted into the box with
-its proportions kept and centred, and stays transparent where it is. The open
-file is not changed.
+signature, on a page. Click two opposite corners of its box on the page, holding
+Shift on the second to put it in the same place on every page; Escape or the
+command again stops. Then give the path of a PNG, JPEG, GIF, BMP, TIFF, WebP or
+SVG file: while the new PDF's path is asked for, the picture is shown in its box
+on the page as the copy will have it, fitted with its proportions kept and
+centred, and transparent where it is. A file that is no picture is reported
+there. The open file is not changed.
 
 "Export comments as" writes the document's own comments, as the tab changed
 them (removed ones left out, new texts, colours and places taken), and the

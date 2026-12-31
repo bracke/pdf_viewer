@@ -74,6 +74,7 @@ function Crop_Click return Boolean is
       else
          Placing := False;
          Place_Page := Tab.Page;
+         Place_Every := E.Shift;
          Place_Box := Box;
          Intent := Stamp_Picture;
          Pending_Other := Null_Unbounded_String;

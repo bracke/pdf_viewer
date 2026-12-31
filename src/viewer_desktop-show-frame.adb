@@ -20,6 +20,21 @@ function Frame return GPU.Submission_Batch is
    --  @param Right_Pane The tab is in the right pane of a split view.
    procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is separate;
 begin
+   --  The picture of a copy being placed is decoded while its new PDF's path is asked for, and dropped after.
+   declare
+      use type Viewer_Picture_Preview.State;
+      Started : Boolean;
+   begin
+      if not Previewing_Picture then
+         if Viewer_Picture_Preview.Poll /= Viewer_Picture_Preview.Idle then
+            Viewer_Picture_Preview.Forget;
+         end if;
+      elsif Viewer_Picture_Preview.Poll = Viewer_Picture_Preview.Idle then
+         Viewer_Picture_Preview.Start (To_String (Pending_Other), Started);
+      elsif Viewer_Picture_Preview.Poll = Viewer_Picture_Preview.Failed then
+         Message := To_Unbounded_String (Text ("picture_unreadable"));
+      end if;
+   end;
    if Split and then (Tabs (Left_Tab).Id = 0 or else Tabs (Right_Tab).Id = 0 or else Left_Tab = Right_Tab
                       or else Current not in Left_Tab | Right_Tab)
    then

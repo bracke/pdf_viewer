@@ -75,8 +75,8 @@ is
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_All_PNG, Write_Text, Write_Copy, Write_Attachment,
                          Write_Pages, Write_In_Place, Write_Pages_In_Place,
-                         Write_Redacted, Write_Smaller, Write_Flattened, Write_Signed, Write_Protected,
-                         Write_Unprotected,
+                         Write_Redacted, Write_Smaller, Write_Flattened, Write_Linearized, Write_Signed,
+                         Write_Protected, Write_Unprotected,
                          Write_Stamped, Write_Comments, Read_Comments, Add_Trust, Remove_Trust,
                          Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
    type Transfer is record
@@ -249,6 +249,7 @@ is
       elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
       elsif Intent in Save_Smaller | Save_Smaller_Lossless then "smaller_hint"
       elsif Intent = Save_Flattened then "flattened_hint"
+      elsif Intent = Save_Linearized then "linearized_hint"
       elsif Intent = Sign_Copy then (if Length (Pending_Other) = 0 then "sign_key_hint" else "sign_target_hint")
       elsif Intent = Protect_Copy then "protect_hint" elsif Intent = Unprotect_Copy then "unprotect_hint"
       elsif Intent in Stamp_Footer .. Stamp_Picture then
@@ -318,7 +319,11 @@ is
    Crop_Points, Crop_Page : Natural := 0;
    Crop_From : Geometry.Point := (0.0, 0.0);
    Place_Page : Positive := 1;
+   Place_Every : Boolean := False;
    Place_Box : Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
+   --  While the new PDF of a picture is asked for, its picture is shown in its box (Viewer_Picture_Preview).
+   function Previewing_Picture return Boolean is
+     (Dialog = Export_Path and then Intent = Stamp_Picture and then Length (Pending_Other) > 0);
    --  A forward search still to show in the first tab: its source file and
    --  line, with Line = 0 once it is done.
    Forward_File : Unbounded_String;

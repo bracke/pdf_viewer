@@ -50,6 +50,7 @@ package body Windowing is
       Crop_Points, Crop_Page : Natural := 0;
       Crop_From : Geometry.Point := (0.0, 0.0);
       Place_Page : Positive := 1;
+      Place_Every : Boolean := False;
       Place_Box : Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
       Measure_To : Geometry.Point := (0.0, 0.0);
       Snapping : Boolean := False;
@@ -140,6 +141,7 @@ package body Windowing is
          R.Crop_From := Crop_From;
          R.Placing := Placing;
          R.Place_Page := Place_Page;
+         R.Place_Every := Place_Every;
          R.Place_Box := Place_Box;
          R.Measure_To := Measure_To;
          R.Snapping := Snapping;
@@ -233,6 +235,7 @@ package body Windowing is
          Crop_From := R.Crop_From;
          Placing := R.Placing;
          Place_Page := R.Place_Page;
+         Place_Every := R.Place_Every;
          Place_Box := R.Place_Box;
          Measure_To := R.Measure_To;
          Snapping := R.Snapping;

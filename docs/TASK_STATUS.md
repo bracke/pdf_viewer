@@ -800,3 +800,77 @@ thread as the copy is written; one that does not decode is refused.
   left edge failed it ("the picture at the page's middle").
 - Guikit's e3080aa draws joining scripts through the new shaping crate, which
   every application pins; the three manifests now pin it.
+
+## Pictures on every page and a preview, 31 December 2026
+
+At the user's request ("do the picture on every page and preview"), Shift on
+the second corner puts the picture in the same box on every page, as Shift does
+for cropping, and the copy gives pdflib D73 page 0. Once the picture's path is
+taken, Viewer_Picture_Preview reads and decodes it on a task of its own, at most
+1024 pixels a side, and while the new PDF's path is asked for each page the
+picture goes on shows it in its box, fitted and centred as the copy fits it.
+A file that does not decode is reported then; the preview is dropped when the
+dialog is left or the copy is started.
+
+- Desktop_Checks.Picture_Check now uses two pages: the box drawn with Shift
+  waits for the decoded 20 by 20 red preview, saves, and the copy is red at the
+  middle of both pages; the preview is gone after it. A second box without
+  Shift puts the picture on page 1 only. The suite passed 13 of 13.
+
+## Fast web view, 31 December 2026
+
+At the user's request ("do 5", fast web view), "Save fast web view copy as"
+writes a linearized copy (ISO 32000-2 Annex F) through pdflib D74's
+Linearized_Copies, with the marks and filled-in fields written in first as
+the flattened copy does. The command is off for encrypted documents, which
+pdflib refuses, since their strings are encrypted for object numbers the copy
+changes.
+
+- pdflib D74-01 and D74-02 passed with pdflib's 327 tests; fault checks: the
+  first page's hint offset off by one failed D74-01 ("the page table gives the
+  first page's place"), inherited attributes left off the pages failed it ("the
+  first page carries the attributes it inherited").
+- pdflib's new tools/bin/linearize_pdf wrote copies of the six corpus files and
+  of local books of 7 and 119 pages: pdfinfo reports each "Optimized: yes" with
+  its page count, and mutool draws every page the same as the source's. qpdf,
+  which checks hint tables in full, is not installed, so the hint tables are
+  checked only by D74-01.
+- Desktop_Checks.Linearize_Check passed in A04, with the suite at 13 of 13: the
+  command run on two pages that inherit their media box, the copy starts with
+  its linearization dictionary for two pages, both pages read as before, and
+  the source is unchanged.
+  Fault check, restored: the command writing a flattened copy instead failed
+  A04 ("the linearization dictionary starts the copy").
+
+## Fast web view of protected documents, and CI fixes, 31 December 2026
+
+At the user's request ("do 5", fast web view for protected documents), pdflib
+D75 lets Linearized_Copies decrypt an encrypted document and seal the copy with
+AES-256 when given a protection, and "Save fast web view copy as" opens a
+protected document with its password and keeps the copy protected as the other
+copies do. The command is no longer off for protected documents.
+
+- pdflib D75-01 passed with pdflib's 328 tests. Fault checks, each restored:
+  the hint stream left in the clear, the encryption dictionary's offset wrong
+  and encrypted streams copied without decrypting each failed D75-01.
+- pdflib's tools/bin/linearize_pdf, which now takes the source's password and
+  new passwords, linearized the RC4 40 and 128-bit and AES 128 and 256-bit
+  fixtures in the clear and sealed, and the 119-page local book sealed: pdfinfo
+  reports each "Optimized: yes", the sealed ones AES-256 and refused without a
+  password, and mutool draws every page as the unprotected source.
+- Desktop_Checks.Linearize_Check passed in A04 with a second run on a document
+  protected with an owner password and an empty user password: the copy is
+  linearized, encrypted with revision 6, its content not in the clear, and
+  reads as before. Fault check, restored: the copy written without the
+  protection failed A04 ("and protected, its content encrypted"). A first try
+  of that fault check stopped earlier in A04 at In_Place_Check ("the saved
+  marks leave no state behind 1"), which the change cannot reach and which
+  passed in every other run; its message now names what was left behind.
+- CI run 52990117617: Linux passed. Windows failed "printers found through
+  lpstat", which on Windows asks GDI, not the fake lpstat; the check now leaves
+  that and the GDI refusal, which would print on Windows, to the other hosts.
+  macOS on ARM failed "hearing went on while paused": the check paused 0.1 s
+  after the start, before the output had played anything; it now waits until
+  the position moves and reports the two conditions apart. macOS on Intel
+  aborted with no output and no crash report; a failing macOS suite now runs
+  again under lldb, which prints every thread's frames.

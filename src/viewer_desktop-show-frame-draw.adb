@@ -281,6 +281,42 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          end loop;
       end Draw_Drawings;
 
+      --  The picture a copy is about to place, fitted into its box as the copy will fit it, while the new PDF's
+      --  path is asked for. The box is canonical, so in a view turned further the picture is shown upright.
+      procedure Draw_Picture is
+         Pixels : Guikit.Shared_Bytes.Bytes;
+         Wide, High : Natural;
+      begin
+         if Images.Last_Index = Before or else not Previewing_Picture
+           or else not (Place_Every or else Number = Place_Page)
+           or else Viewer_Picture_Preview."/=" (Viewer_Picture_Preview.Poll, Viewer_Picture_Preview.Ready)
+         then
+            return;
+         end if;
+         Viewer_Picture_Preview.Take (Pixels, Wide, High);
+         if Wide = 0 or else High = 0 then
+            return;
+         end if;
+         declare
+            Box_Width : constant Long_Float := Geometry.Width (Place_Box);
+            Box_Height : constant Long_Float := Geometry.Height (Place_Box);
+            Fit : constant Long_Float :=
+              Long_Float'Min (Box_Width / Long_Float (Wide), Box_Height / Long_Float (High));
+            Drawn_Width : constant Long_Float := Fit * Long_Float (Wide);
+            Drawn_Height : constant Long_Float := Fit * Long_Float (High);
+            Low_X : constant Long_Float := Place_Box.Lower_Left.X + (Box_Width - Drawn_Width) / 2.0;
+            Low_Y : constant Long_Float := Place_Box.Lower_Left.Y + (Box_Height - Drawn_Height) / 2.0;
+            A : constant Geometry.Point := Viewer_Layout.Forward (P, (Low_X, Low_Y));
+            B : constant Geometry.Point := Viewer_Layout.Forward (P, (Low_X + Drawn_Width, Low_Y + Drawn_Height));
+         begin
+            Images.Append (Guikit.Draw.Image_Quad'
+                             (Pixels, Wide, High,
+                              (Integer (Long_Float'Min (A.X, B.X)), Integer (Long_Float'Min (A.Y, B.Y)),
+                               Natural'Max (1, Natural (abs (B.X - A.X))), Natural'Max (1, Natural (abs (B.Y - A.Y)))),
+                              Clip));
+         end;
+      end Draw_Picture;
+
       procedure Draw_Overlays is
       begin
          Draw_Drawings;
@@ -308,6 +344,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Message := To_Unbounded_String (Text ("limit"));
             end if;
          end if;
+         Draw_Picture;
       end Draw_Overlays;
 
       --  Ask the workers for a missing tile. A full work budget frees up as

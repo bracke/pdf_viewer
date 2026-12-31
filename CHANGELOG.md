@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* "Save fast web view copy as" (pdflib D74, D75): a linearized copy, the first page and what it uses first, with
+  the hint tables, the marks and filled-in fields written in first; a protected document's copy stays protected
+  with its password.
+* CI: the printing check leaves out what only lpstat and a host without GDI printing can check on Windows, the
+  media check waits for the output to play before pausing, and a failing macOS suite runs again under lldb.
+* Pictures on every page and a preview: Shift on the second corner puts the picture in the same box on every page,
+  and while the new PDF's path is asked for the picture is shown in its box, decoded off the window's thread
+  (Viewer_Picture_Preview); a file that is no picture is reported then.
 * "Save a copy with a picture as" (pdflib D73): two clicks draw a box on the page, then a PNG, JPEG or other picture
   goes into it, fitted with its proportions kept and its transparency kept, in a new PDF.
 * The media player gives where it stopped before it says it has paused or ended, so a pause read at once is where

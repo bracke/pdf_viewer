@@ -380,7 +380,8 @@ procedure Handle_Dialog (E : Event) is
             when Stamp_Picture =>
                --  The picture's bytes are read off the window's thread, as the copy is written (Export_File).
                Copy.Pictures.Append
-                 (P.Page_Picture'(Page => Place_Page, X => Place_Box.Lower_Left.X, Y => Place_Box.Lower_Left.Y,
+                 (P.Page_Picture'(Page => (if Place_Every then 0 else Place_Page), X => Place_Box.Lower_Left.X,
+                                  Y => Place_Box.Lower_Left.Y,
                                   Width => Geometry.Width (Place_Box), Height => Geometry.Height (Place_Box),
                                   Opacity => 1.0, others => <>));
             when others => null;
@@ -399,6 +400,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
                                     when Save_Flattened => Write_Flattened,
+                                    when Save_Linearized => Write_Linearized,
                                     when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
                                     when Stamp_Footer .. Stamp_Picture => Write_Stamped,
                                     when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
@@ -550,7 +552,7 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
               and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller
-                          | Write_Flattened | Write_Signed
+                          | Write_Flattened | Write_Linearized | Write_Signed
                           | Write_Protected | Write_Unprotected | Write_Stamped | Write_Comments
                         or else Allowed (App, T.Id, Export_Text))
             then

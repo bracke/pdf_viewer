@@ -163,7 +163,7 @@ jobs:
           # The a11y crate keeps the historical a11ykit repository name.
           clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
           # Documents: pdflib and its codecs, and the files the viewer writes.
-          clone_at pdflib 12b757dec31c83d64880c61d68170d374ba8f9ea
+          clone_at pdflib b8d947073fc2a58a33dafdc4dce8cbd69ca63bac
           clone_at zlib 01c085a878cebbde54970ebef88cd3e05176b601
           clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
           clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd

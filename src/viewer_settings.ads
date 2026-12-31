@@ -89,6 +89,7 @@ package Viewer_Settings is
    --  @enum Read_Aloud Read pages aloud.
    --  @enum Reflow_View Show the page's text rewrapped to the window.
    --  @enum Save_Flattened Save a copy whose annotations and form fields are part of its pages.
+   --  @enum Save_Linearized Save a copy laid out for fast web view, its first page first.
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
    --  @enum Draw_Ink Draw freehand on the page.
@@ -180,7 +181,7 @@ package Viewer_Settings is
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
                    Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
                    Stamp_Watermark, Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Reflow_View,
-                   Save_Flattened);
+                   Save_Flattened, Save_Linearized);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

@@ -163,6 +163,10 @@ procedure Synchronize is
                   elsif Item.Result = Local.Refused then "comments_export_refused" else "export_failed"));
       elsif Item.Kind = Read_Comments then
          Comments_Read (Item);
+      elsif Item.Kind = Write_Linearized then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "linearized_saved"
+                  elsif Item.Result = Local.Refused then "linearized_refused" else "export_failed"));
       elsif Item.Kind = Write_Signed then
          Message := To_Unbounded_String
            (Text (if Item.Result = Local.Ready then "signed"
@@ -227,7 +231,8 @@ procedure Synchronize is
             Trust_Result;
          when Write_JSON | Write_MD | Write_PDF | Write_PNG | Write_All_PNG | Write_Text
             | Write_Copy | Write_Attachment | Write_Pages
-            | Write_Redacted | Write_Smaller | Write_Flattened | Write_Signed | Write_Protected | Write_Unprotected
+            | Write_Redacted | Write_Smaller | Write_Flattened | Write_Linearized | Write_Signed | Write_Protected
+            | Write_Unprotected
             | Write_In_Place
             | Write_Pages_In_Place | Print_Job | Write_Stamped | Write_Comments | Read_Comments =>
             Written (Item);

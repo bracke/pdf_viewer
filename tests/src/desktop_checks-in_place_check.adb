@@ -141,17 +141,19 @@ begin
    end;
    declare
       Left : Natural := 0;
+      Names : Ada.Strings.Unbounded.Unbounded_String;
       procedure Count (Item : Ada.Directories.Directory_Entry_Type) is
          Name : constant String := Ada.Directories.Simple_Name (Item);
       begin
          if Name not in "settings.toml" | "settings.toml.bak" | "writer.lock" then
             Left := Left + 1;
+            Ada.Strings.Unbounded.Append (Names, " " & Name);
          end if;
       end Count;
    begin
       Ada.Directories.Search (Folder & "/state", "*", [Ada.Directories.Ordinary_File => True, others => False],
                               Count'Access);
-      Assert (Left = 0, "the saved marks leave no state behind" & Left'Image);
+      Assert (Left = 0, "the saved marks leave no state behind:" & Ada.Strings.Unbounded.To_String (Names));
    end;
    Ada.Directories.Delete_Tree (Folder);
 exception
