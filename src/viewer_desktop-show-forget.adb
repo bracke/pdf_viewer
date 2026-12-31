@@ -26,6 +26,8 @@ begin
    Tab.Changes.Clear;
    Tab.Compared := Null_Unbounded_String;
    Tab.Media.Clear;
+   Tab.Layers.Clear;
+   Tab.Layers_Document := 0;
    Tab.Signed_Document := 0;
    Tab.Past.Count := 0;
    Tab.Future.Count := 0;

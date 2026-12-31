@@ -46,6 +46,8 @@ package body Sidebar_Lists is
 
    procedure Pick_Row (Number : Positive; Activate : Boolean) is
       T : View renames Tabs (Current);
+      --  A layer row's entry, switched once the row is no longer referenced, since that changes the rows.
+      Layer : Natural := 0;
    begin
       if Number > Row_Count then
          return;
@@ -79,10 +81,15 @@ package body Sidebar_Lists is
                   Execute (Save_Attachment);
                elsif Item.Category = Viewer_Details.Media and then Item.Clip > 0 then
                   Play_Clip (Item.Clip);
+               elsif Item.Category = Viewer_Details.Layer and then Item.Position > 0 then
+                  Layer := Item.Position;
                else
                   Message := (if Item.Withheld then To_Unbounded_String (Text ("withheld")) else Item.Caption);
                end if;
             end;
       end case;
+      if Layer > 0 then
+         Switch_Layer (Layer);
+      end if;
    end Pick_Row;
 end Sidebar_Lists;

@@ -20,6 +20,7 @@ with Viewer_State;
 with Viewer_Settings;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
+with Pdflib.Optional_Content;
 with Pdflib.Search;
 with Viewer_Highlights;
 with Viewer_Text;
@@ -68,6 +69,7 @@ with Pdflib.Page_Copies;
 with Pdflib.Page_Copies.Redactions;
 with Viewer_Outline_Edits;
 with Viewer_Compare;
+with Viewer_Layers;
 with Viewer_Media;
 with Viewer_Media.Preparing;
 with Viewer_Players;
@@ -77,6 +79,7 @@ with Viewer_Page_Copies;
 with Viewer_Exchange;
 with Viewer_Redactions;
 with Viewer_Compactions;
+with Viewer_Flattenings;
 with Viewer_Signing;
 with Viewer_SyncTeX.Loader;
 with Viewer_Layout; use Viewer_Layout;
@@ -264,7 +267,8 @@ package body Viewer_Desktop is
       Recolour_Annotation, Save_In_Place, Save_Pages_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry,
       Rename_Outline_Entry, Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
       Insert_Blank_Page, Remove_Blank_Pages, Redact_Areas, Remove_Redactions, Split_PDF, Save_Redacted, Save_Smaller,
-      Save_Smaller_Lossless, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header, Stamp_Watermark,
+      Save_Smaller_Lossless, Save_Flattened, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
+      Stamp_Watermark,
       Stamp_Bates, Export_Comments, Import_Comments, Change_Theme,
       Change_Language, Shortcuts, Show_Settings, Reset_Settings,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
@@ -324,6 +328,9 @@ package body Viewer_Desktop is
       Compared : Unbounded_String;
       --  The document's sound and video.
       Media : Viewer_Media.Lists.Vector;
+      --  The document's layers as the user switched them, and the document version they were listed for.
+      Layers : Viewer_Layers.Lists.Vector;
+      Layers_Document : Viewer_Sessions.Generation := 0;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
       --  The page's text rewrapped to the window: whether it is shown, the page laid out (0 none asked for), its
@@ -507,7 +514,8 @@ package body Viewer_Desktop is
       Config.Point_Outline_Entry => Point_Outline_Entry, Config.Turn_Page_In_Copies => Turn_Page_In_Copies,
       Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
       Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
-      Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Sign_Copy => Sign_Copy,
+      Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Save_Flattened => Save_Flattened,
+      Config.Sign_Copy => Sign_Copy,
       Config.Protect_Copy => Protect_Copy, Config.Unprotect_Copy => Unprotect_Copy,
       Config.Stamp_Footer => Stamp_Footer, Config.Stamp_Header => Stamp_Header,
       Config.Stamp_Watermark => Stamp_Watermark, Config.Stamp_Bates => Stamp_Bates,

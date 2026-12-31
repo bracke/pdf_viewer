@@ -30,6 +30,9 @@ package Fixture_PDFs is
    --  cells, a grey picture of 60 by 40 points and a line below it. The second: two columns of four lines each, on
    --  the same baselines.
    function Rich_Layout return Pdflib.Byte_Array;
+   --  One page with four layers, each drawing a line of text: Alpha (on), Beta (off), Gamma (on and locked)
+   --  and Delta (off), with Beta and Delta in one radio group.
+   function Layered return Pdflib.Byte_Array;
    --  Four page rotations with a negative box origin, cropping and UserUnit.
    function Mixed return Pdflib.Byte_Array;
 

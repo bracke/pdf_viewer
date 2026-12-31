@@ -117,6 +117,23 @@ package body Fixture_PDFs is
                   [Character'Val (64), Character'Val (128), Character'Val (128), Character'Val (64)])]);
    end Rich_Layout;
 
+   function Layered return Pdflib.Byte_Array is
+      function Line (Tag, Words : String; Y : Natural) return String is
+        ("/OC /" & Tag & " BDC BT /F 12 Tf 20 " & Number (Y) & " Td (" & Words & ") Tj ET EMC ");
+   begin
+      return Build
+        ([U ("<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [5 0 R 6 0 R 7 0 R 8 0 R] /D << /OFF [6 0 R"
+             & " 8 0 R] /Locked [7 0 R] /RBGroups [[6 0 R 8 0 R]] /Order [5 0 R 6 0 R 7 0 R 8 0 R] >> >> >>"),
+          U ("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+          U (Page & "300 300] /Resources << /Font << /F 9 0 R >> /Properties << /A 5 0 R /B 6 0 R /C 7 0 R"
+             & " /D 8 0 R >> >> /Contents 4 0 R >>"),
+          Stream ("", Line ("A", "Alpha words", 250) & Line ("B", "Beta words", 220) & Line ("C", "Gamma words", 190)
+                  & Line ("D", "Delta words", 160)),
+          U ("<< /Type /OCG /Name (Alpha) >>"), U ("<< /Type /OCG /Name (Beta) >>"),
+          U ("<< /Type /OCG /Name (Gamma) >>"), U ("<< /Type /OCG /Name (Delta) >>"),
+          U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")]);
+   end Layered;
+
    function Scripts return Pdflib.Byte_Array is
       function Map (Ranges, Pairs : String) return Unbounded_String is
         (Stream ("", "begincmap /CMapName /Viewer def 1 begincodespacerange " & Ranges

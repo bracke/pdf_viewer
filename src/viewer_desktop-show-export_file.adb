@@ -46,6 +46,10 @@ begin
          return Viewer_Compactions.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
             Item.Keep_Images, Item.Replace);
+      when Write_Flattened =>
+         return Viewer_Flattenings.Save
+           (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
+            Item.Fills, Item.Replace);
       when Write_Signed =>
          return Viewer_Signing.Save
            (Store, Item.Data, Source, To_String (Item.Other), Target, Item.Replace, Item.Fills);

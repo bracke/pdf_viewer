@@ -19,7 +19,8 @@ package Viewer_Details is
    --  @enum Signature A checked digital signature of the document.
    --  @enum Attachment An attached file.
    --  @enum Media A sound or video of the document.
-   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature, Attachment, Media);
+   --  @enum Layer A layer of the document, which the user can show or hide.
+   type Kind is (Outline, Link, Annotation, Field, Information, Widget, Signature, Attachment, Media, Layer);
    --  Sanitized display row.
    --  @field Category Sidebar group.
    --  @field Caption User-visible inert title.

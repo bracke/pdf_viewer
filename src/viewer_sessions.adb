@@ -208,6 +208,9 @@ package body Viewer_Sessions is
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
       Attached : Viewer_Attachments.Lists.Vector;
       Media : Viewer_Media.Lists.Vector;
+      Found_Layers : Viewer_Layers.Lists.Vector;
+      Layers_Partial : Boolean := False;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices;
       Descriptor : Pages.Page_Descriptor;
       Content_Item : Content_Access;
       Tile : Pixels_Access;
@@ -323,6 +326,8 @@ package body Viewer_Sessions is
       --  A second session of an open file, for a split view.
       Again : Boolean := False;
       Owner : Lease;
+      --  The user's layer choices, copied into every job.
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices;
    end record;
    type Tabs is array (1 .. 32) of Tab;
    task type Worker (S : not null State_Access; Dedicated : Boolean) is
@@ -482,6 +487,9 @@ package body Viewer_Sessions is
       Accepted : Boolean;
    begin
       Result := Resource_Limit_Exceeded;
+      if J.Version.Id /= 0 and then Find (S, J.Version.Id) > 0 then
+         J.Layers := S.List (Find (S, J.Version.Id)).Layers;
+      end if;
       if Viewer_Limits.Fits (S.Reserved, J.Charge) then
          for A of S.Active loop
             if A = null then
@@ -735,6 +743,17 @@ package body Viewer_Sessions is
       end if;
    end Move_View;
 
+   procedure Choose_Layers
+     (App : in out Controller; Id : Session_Id; Choices : Pdflib.Optional_Content.Layer_Choices)
+   is
+      I : constant Natural := Find (App.Data, Id);
+   begin
+      if I > 0 and then Id /= 0 then
+         App.Data.List (I).Layers := Choices;
+         App.Data.List (I).Info.Version.Configuration := App.Data.List (I).Info.Version.Configuration + 1;
+      end if;
+   end Choose_Layers;
+
    procedure Close (App : in out Controller; Id : Session_Id) is
       I : constant Natural := Find (App.Data, Id);
    begin
@@ -784,6 +803,8 @@ package body Viewer_Sessions is
       Attached : access procedure (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
         := null;
       Media_Found : access procedure (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean)
+        := null;
+      Layered : access procedure (Version : Stamp; Value : Viewer_Layers.Lists.Vector; Partial : Boolean)
         := null)
    is
       S : constant State_Access := App.Data;
@@ -801,6 +822,9 @@ package body Viewer_Sessions is
          end if;
          if Media_Found /= null then
             Media_Found (J.Version, J.Media, J.Media_Partial or else Failed);
+         end if;
+         if Layered /= null then
+            Layered (J.Version, J.Found_Layers, J.Layers_Partial or else Failed);
          end if;
       end Deliver_Checks;
       procedure Accept_Result (T : in out Tab) is

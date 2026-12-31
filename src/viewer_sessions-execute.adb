@@ -78,7 +78,7 @@ procedure Execute (S : State_Access; J : Job) is
       Capture (Log);
       if Result = Success then
          List.Build (Doc, J.Page, Log, Result, Cancel => Cancel,
-                     Image_Resolution => Rendering.Thumbnail_Resolution (Page, J.Edge, J.Edge));
+                     Image_Resolution => Rendering.Thumbnail_Resolution (Page, J.Edge, J.Edge), Layers => J.Layers);
          Capture (Log);
          if Result = Success and then not List.Is_Complete then
             Result := Incomplete_Rendering;
@@ -149,7 +149,7 @@ procedure Execute (S : State_Access; J : Job) is
          end if;
          if not J.Reuse then
             C.List.Build (Doc, R.Page, Log, Result, Mode => R.Mode, Cancel => Cancel,
-                          Image_Resolution => C.Key.Resolution);
+                          Image_Resolution => C.Key.Resolution, Layers => J.Layers);
             Capture (Log);
             C.Flags := Log.Flags;
             if Result /= Success and then (Result /= Incomplete_Rendering or else R.Mode = Display_Lists.Strict) then
@@ -184,13 +184,14 @@ begin
       Load;
    elsif Doc.Source_Current then
       if J.Reading then
-         Viewer_Text.Run (Doc, J.Request, J.Disclose, Cancel, J.Reply, Capture'Access);
+         Viewer_Text.Run (Doc, J.Request, J.Disclose, Cancel, J.Reply, Capture'Access, J.Layers);
          Result := J.Reply.Code;
       elsif J.Verifying then
          Viewer_Signatures.Read (Doc, Cancel, J.Anchors, J.Signed, J.Signed_Partial, J.System_Trust,
                                  (if J.Online then Viewer_Revocation.Fetch'Access else null));
          Viewer_Attachments.Read (Doc, Cancel, J.Attached, J.Attached_Partial);
          Viewer_Media.Read (Doc, Cancel, J.Media, J.Media_Partial);
+         Viewer_Layers.Read (Doc, Cancel, J.Found_Layers, J.Layers_Partial);
          Result := Success;
       elsif J.Describing then
          declare

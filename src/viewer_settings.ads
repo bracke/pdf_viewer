@@ -88,6 +88,7 @@ package Viewer_Settings is
    --  @enum Magnify Show a magnifying lens at the pointer.
    --  @enum Read_Aloud Read pages aloud.
    --  @enum Reflow_View Show the page's text rewrapped to the window.
+   --  @enum Save_Flattened Save a copy whose annotations and form fields are part of its pages.
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
    --  @enum Draw_Ink Draw freehand on the page.
@@ -177,7 +178,8 @@ package Viewer_Settings is
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
                    Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
-                   Stamp_Watermark, Stamp_Bates, Export_Comments, Import_Comments, Reflow_View);
+                   Stamp_Watermark, Stamp_Bates, Export_Comments, Import_Comments, Reflow_View,
+                   Save_Flattened);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.

@@ -2,6 +2,9 @@ with Ada.Streams;
 with Pdflib.Page_Copies.Redactions;
 with Imagelib;
 with Viewer_Exchange;
+with Viewer_Flattenings;
+with Pdflib.Display_Lists;
+with Pdflib.Rendering;
 with Viewer_Redactions;
 with Zlib;
 with Ada.Streams.Stream_IO;
@@ -397,6 +400,81 @@ begin
          end;
       end loop;
       Assert (Removed_At = 11, "each annotation left out when removed:" & Removed_At'Image);
+   end;
+   --  A flattened copy (pdflib D70): the note and the rectangle drawn into the page and taken off, so the page alone
+   --  looks as the marked page with its annotations does.
+   declare
+      Flat_Path : constant String := Temp & "/flat.pdf";
+
+      --  Page 1 of the PDF at Path at 72 pixels per inch, with its annotations unless Plain.
+      procedure Render (Path : String; Plain : Boolean; Surface : in out Pdflib.Rendering.Surface) is
+         Data : constant String := Contents (Path);
+         Doc : Pdflib.Documents.Document;
+         List : Pdflib.Display_Lists.Display_List;
+         Messages : Pdflib.Diagnostics.Diagnostic_List;
+         Result : Pdflib.Status;
+      begin
+         Pdflib.Documents.Open_Memory (Doc, [for C of Data => Pdflib.Byte (Character'Pos (C))],
+                                       Pdflib.Limits.Default_Profile, Result, Repair => False);
+         Assert (Pdflib."=" (Result, Pdflib.Success), "opens " & Path);
+         Doc.Set_Standard_Font_Directory (Viewer_Copies.Standard_Fonts, Result);
+         Pdflib.Display_Lists.Build (List, Doc, 1, Messages, Result, Annotations => not Plain);
+         Assert (Pdflib."=" (Result, Pdflib.Success), "builds " & Path & " " & Result'Image);
+         Pdflib.Rendering.Render (List, 72.0, Surface, Messages, Result);
+         Assert (Pdflib."=" (Result, Pdflib.Success), "renders " & Path);
+      end Render;
+
+      --  How many pixels of A and B differ by more than 48 in a colour value.
+      function Differing (A, B : Pdflib.Rendering.Surface) return Natural is
+         Total : Natural := 0;
+         function Gap (X, Y : Pdflib.Byte) return Natural is (abs (Integer (X) - Integer (Y)));
+      begin
+         for Y in 0 .. Natural'Min (Pdflib.Rendering.Height (A), Pdflib.Rendering.Height (B)) - 1 loop
+            for X in 0 .. Natural'Min (Pdflib.Rendering.Width (A), Pdflib.Rendering.Width (B)) - 1 loop
+               declare
+                  P : constant Pdflib.Rendering.Pixel_Value := Pdflib.Rendering.Pixel (A, X, Y);
+                  Q : constant Pdflib.Rendering.Pixel_Value := Pdflib.Rendering.Pixel (B, X, Y);
+               begin
+                  Total := Total + (if Natural'Max (Gap (P.R, Q.R), Natural'Max (Gap (P.G, Q.G), Gap (P.B, Q.B))) > 48
+                                    then 1 else 0);
+               end;
+            end loop;
+         end loop;
+         return Total;
+      end Differing;
+
+      Shown, Flat_Page, Bare : Pdflib.Rendering.Surface;
+      Doc : Pdflib.Documents.Document;
+      Items : Pdflib.Annotations.Annotation_List;
+      Messages : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status;
+   begin
+      --  First from the sample with the tab's marks, which are written in before the page is flattened.
+      Assert (Viewer_Flattenings.Save (Store, Marked, Original, Flat_Path, Viewer_Copies.Standard_Fonts,
+                                       Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector, True) = Ready,
+              "a flattened copy with the marks");
+      Render (Annotated, False, Shown);
+      Render (Flat_Path, True, Flat_Page);
+      Assert (Differing (Shown, Flat_Page) < 8, "the marks drawn into the flattened page:"
+              & Differing (Shown, Flat_Page)'Image);
+      --  Then from the copy that has them as annotations already, without marks.
+      Assert (Viewer_Flattenings.Save (Store, Inspect (Annotated), Annotated, Flat_Path, Viewer_Copies.Standard_Fonts,
+                                       Pdflib.Annotation_Copies.Fill_Vectors.Empty_Vector, True) = Ready,
+              "a flattened copy");
+      Pdflib.Documents.Open_Memory (Doc, [for C of Contents (Flat_Path) => Pdflib.Byte (Character'Pos (C))],
+                                    Pdflib.Limits.Default_Profile, Result, Repair => False);
+      Assert (Pdflib."=" (Result, Pdflib.Success), "the flattened copy opens " & Result'Image);
+      Pdflib.Annotations.Get_Annotations (Doc, 1, Items, Messages, Result);
+      Assert (Pdflib."=" (Result, Pdflib.Success) and then Items.Length = 1
+              and then Pdflib.Annotations."=" (Items.Element (1).Kind, Pdflib.Annotations.Link),
+              "only the document's link left:" & Items.Length'Image);
+      Render (Annotated, False, Shown);
+      Render (Annotated, True, Bare);
+      Render (Flat_Path, True, Flat_Page);
+      Assert (Differing (Shown, Bare) > 20, "the annotations show on the marked page:" & Differing (Shown, Bare)'Image);
+      Assert (Differing (Shown, Flat_Page) < 8, "the flattened page looks as the marked page with its annotations:"
+              & Differing (Shown, Flat_Page)'Image);
+      D.Delete_File (Flat_Path);
    end;
    D.Delete_File (Two);
    D.Delete_File (Annotated);

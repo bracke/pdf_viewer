@@ -5,6 +5,7 @@ with Pdflib.Cancellation;
 with Pdflib.Diagnostics;
 with Pdflib.Documents;
 with Pdflib.Geometry;
+with Pdflib.Optional_Content;
 with Pdflib.Search;
 with Pdflib.Text;
 with Viewer_Document_Files;
@@ -101,8 +102,10 @@ package Viewer_Text is
    --  @param Cancel Worker token.
    --  @param Value Result.
    --  @param Report Receive worker diagnostics including lazy stream repairs.
+   --  @param Layers The tab's layer choices, so text follows the layers shown.
    procedure Run
      (Doc : Pdflib.Documents.Document; Item : Request; Disclose : Boolean;
       Cancel : Pdflib.Cancellation.Token_Access; Value : out Reply;
-      Report : access procedure (Log : Pdflib.Diagnostics.Diagnostic_List) := null);
+      Report : access procedure (Log : Pdflib.Diagnostics.Diagnostic_List) := null;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices);
 end Viewer_Text;

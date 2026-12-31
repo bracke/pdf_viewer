@@ -679,3 +679,50 @@ tree as static text.
   page one column failed both checks ("the left column first"). The suite
   passed 13 of 13.
 - pdflib D68-01 passed with pdflib's 316 tests.
+
+## Layers panel and flattened copies, 31 December 2026
+
+At the user's request ("do 1 and 2"), Details lists a document's layers and
+switches them, and "Save flattened copy as" writes a copy whose comments and
+form fields are part of its pages.
+
+pdflib D69 lists the layers as /D /Order presents them (labelled collections,
+nested groups, radio groups and locks) and takes callers' choices through
+Display_Lists.Build, applied after the configuration's own settings and before
+usage application, which never overrides a chosen group. Viewer_Layers reads
+the list in the Verifying job and applies the radio-group and lock rules; a
+switch bumps the tab's configuration version, so tiles, thumbnails, text and
+the reflow view are made again, and Details rows of the new Layer kind switch
+on Enter or a click. Printing and the exports still draw the document's own
+setting.
+
+pdflib D70 writes the flattened copy through Write_Replacing: every annotation
+but links is taken off and, unless a pop-up, Hidden, NoView or Invisible of an
+unknown subtype, drawn as a form XObject fitted to its /Rect, an appearance
+pdflib makes from the entries when it has no stream, inside /OC marked content
+when it has a layer; /AcroForm is left out. Viewer_Flattenings first writes the
+tab's marks, field values and annotation changes into memory with the copy
+writer, then flattens those bytes. pdflib D71 came from it: every page copy left
+out /OCProperties and showed layers that were off; copies now keep each
+document's layers, joined across merged documents with their base states.
+
+- Desktop_Checks.Layers_Check passed: Details lists the fixture's layers,
+  switching Beta shows its square, Delta switches Beta off (radio group), Gamma
+  is locked, and the reflowed text follows.
+- Desktop_Checks.Flatten_Check passed: the command, its hint and the save
+  through the window; the copy has no annotations and no form, and its page
+  alone shows the square and the field.
+- State_Checks.Check_Document_Exports passed: the sample flattened with the
+  tab's note and rectangle, and the annotated copy flattened, each look as the
+  marked page with its annotations within 8 pixels; the sample's own link stays.
+- Fault checks, each restored: the radio rule off failed Layers_Check ("one
+  layer of a radio group on"); no choices passed failed it ("bounded layers
+  check 3"); flattening without the marks failed Check_Document_Exports (659
+  pixels). The suite passed 13 of 13.
+- pdflib D69-01, D69-02, D70-01 to D70-03 and D71-01 passed with pdflib's 322
+  tests; fault checks: usage overriding a choice failed D69-02, the matrix
+  ignored failed D70-01, no made appearances failed D70-03, and no base-state
+  rule failed D71-01.
+- CI: run 52942775189 failed to build on Linux and Windows because the
+  workflow pinned pdflib before D68. The pin is moved; it needs pdflib's D69 to
+  D71 commit once pushed.

@@ -67,7 +67,14 @@ procedure Poll_Results is
       Receive_Media (Version, Value, Partial);
       Switch_To (Back);
    end Media_In;
+
+   procedure Layers_In (Version : Stamp; Value : Viewer_Layers.Lists.Vector; Partial : Boolean) is
+   begin
+      Switch_To (Owner (Version.Id));
+      Receive_Layers (Version, Value, Partial);
+      Switch_To (Back);
+   end Layers_In;
 begin
    Poll (App, Thumbnail'Access, Tile'Access, Geometry'Access, Details'Access, Missing'Access, Text_Ready'Access,
-         Signed'Access, Files_In'Access, Media_In'Access);
+         Signed'Access, Files_In'Access, Media_In'Access, Layers_In'Access);
 end Poll_Results;

@@ -12,7 +12,8 @@ package body Viewer_Text is
    procedure Run
      (Doc : Documents.Document; Item : Request; Disclose : Boolean;
       Cancel : Cancellation.Token_Access; Value : out Reply;
-      Report : access procedure (Log : Diagnostics.Diagnostic_List) := null)
+      Report : access procedure (Log : Diagnostics.Diagnostic_List) := null;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
    is
       Sec : constant Security.Security_Info := Security.Info (Doc);
       function Permitted return Boolean is
@@ -140,7 +141,7 @@ package body Viewer_Text is
       begin
 
          Check_Appearance;
-         List.Build (Doc, Page, Log, Code, Mode => Display_Lists.Best_Effort, Cancel => Cancel);
+         List.Build (Doc, Page, Log, Code, Mode => Display_Lists.Best_Effort, Cancel => Cancel, Layers => Layers);
          Record_Diagnostics;
          if Code not in Success | Incomplete_Rendering then
             return;
@@ -171,7 +172,8 @@ package body Viewer_Text is
          List : Display_Lists.Display_List;
          Data : Pdflib.Text.Extracted_Text;
       begin
-         List.Build (Doc, Page, Log, Code, Mode => Display_Lists.Best_Effort, Annotations => False, Cancel => Cancel);
+         List.Build (Doc, Page, Log, Code, Mode => Display_Lists.Best_Effort, Annotations => False, Cancel => Cancel,
+                     Layers => Layers);
          Record_Diagnostics;
          if Code in Success | Incomplete_Rendering then
             Value.Partial := Code = Incomplete_Rendering;

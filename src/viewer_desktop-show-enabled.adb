@@ -49,6 +49,7 @@ function Enabled (Op : Command) return Boolean is
          when Arrange_Pages | Merge_PDF | Split_PDF => Change_Enabled (Viewer_Copies.Assemble),
          when Save_Redacted => Change_Enabled (Viewer_Copies.Modify) and then not Tabs (Current).Redactions.Is_Empty,
          when Save_Smaller | Save_Smaller_Lossless => Change_Enabled (Viewer_Copies.Nothing),
+         when Save_Flattened => Change_Enabled (Viewer_Copies.Modify),
          when Sign_Copy => Change_Enabled (Viewer_Copies.Fill_Forms),
          when Protect_Copy => Change_Enabled (Viewer_Copies.Protection),
          when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)

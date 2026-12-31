@@ -590,6 +590,9 @@ procedure Desktop_Checks is
    --  Ctrl+Alt+R shows a page's text wrapped to the window, its heading and its table rows, follows the reader to the
    --  next page, scrolls, and Esc shows the page again.
    procedure Reflow_Check is separate;
+   --  A document's layers listed in Details, switched with the sidebar rows, the reflowed text following them;
+   --  a locked layer kept, and a radio group keeping one layer on.
+   procedure Layers_Check is separate;
    procedure Chooser_Check is separate;
    procedure Tab_Bar_Check is separate;
    --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
@@ -740,6 +743,8 @@ procedure Desktop_Checks is
    procedure Redact_Check is separate;
    --  Saves a smaller copy and checks its picture was scaled down and its text kept.
    procedure Smaller_Check is separate;
+   --  The flattened copy saved through the window (pdflib D70): its annotations and form fields drawn into the page.
+   procedure Flatten_Check is separate;
    procedure Stamp_Comment_Check is separate;
    --  Sign a copy with a key file and its password, which no kept file holds.
    procedure Sign_Check is separate;
@@ -964,6 +969,7 @@ begin
    SyncTeX_Check;
    Speech_Check;
    Reflow_Check;
+   Layers_Check;
    Snapshot_Check;
    Split_Check;
    Fill_Check;
@@ -984,6 +990,7 @@ begin
    Media_Check;
    Redact_Check;
    Smaller_Check;
+   Flatten_Check;
    Stamp_Comment_Check;
    Sign_Check;
    Settings_Check;

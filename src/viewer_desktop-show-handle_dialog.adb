@@ -392,6 +392,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Arrange_Pages | Merge_PDF | Split_PDF => Write_Pages,
                                     when Save_Redacted => Write_Redacted,
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
+                                    when Save_Flattened => Write_Flattened,
                                     when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
                                     when Stamp_Footer .. Stamp_Bates => Write_Stamped,
                                     when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
@@ -535,7 +536,8 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller | Write_Signed
+              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller
+                          | Write_Flattened | Write_Signed
                           | Write_Protected | Write_Unprotected | Write_Stamped | Write_Comments
                         or else Allowed (App, T.Id, Export_Text))
             then

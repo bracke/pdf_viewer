@@ -307,6 +307,16 @@ down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
 every pixel of the pictures. The open document is not changed. A repaired
 document is copied as it was repaired.
 
+"Save flattened copy as" from the commands writes a new PDF whose comments and
+form fields are part of its pages, so nobody can change, move or remove them.
+Your marks, the field values entered in the tab and your changes to the
+document's own comments are written in first, as "Save a copy" would; then
+every comment and field is drawn into its page as it looks and taken off. Links
+stay, the form is left out, and hidden comments and pop-up notes are left out
+undrawn. The open document is not changed. Encrypted documents are flattened
+when their permissions allow changing them, and the copy stays protected as the
+other copies do.
+
 "Sign a copy as" from the commands signs a new PDF with your key: it asks for
 the path of your key file (PKCS#12, .p12 or .pfx), the path of the new PDF and
 the key file's password. The copy gets your marks and an invisible signature
@@ -384,6 +394,16 @@ choice or click pauses and resumes it; "Stop sound or video" ends it. Media are
 never played on their own, nothing outside the document is fetched, a
 document that needs a password cannot have its media played, and the status
 bar says when no sound could be played.
+
+Layers (optional content) are listed in Details after the sound and video,
+indented as the document groups them, each with "on" or "off", and the
+status bar says when a document has any. Enter or a click on one switches it,
+and the page, the thumbnails, the text found and the reflow view show the
+change at once. In a group of layers of which only one may be on, switching one
+on switches the others off. A locked layer cannot be switched, and headings
+that only name a group of layers do nothing. The switches last until the
+document is reopened. Printing, page images and the other exports still show
+the layers as the document sets them.
 
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar

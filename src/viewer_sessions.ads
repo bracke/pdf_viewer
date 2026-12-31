@@ -1,6 +1,8 @@
 with Viewer_Details;
 with Viewer_Signatures;
 with Viewer_Attachments;
+with Pdflib.Optional_Content;
+with Viewer_Layers;
 with Viewer_Media;
 with Viewer_Text;
 with Viewer_Layout;
@@ -240,6 +242,14 @@ package Viewer_Sessions is
    --  @param App Controller.
    --  @param Id Target tab.
    procedure Move_View (App : in out Controller; Id : Session_Id);
+   --  Show and hide layers in every later page build of a tab: its pages,
+   --  thumbnails and text. The rendering settings version moves on, so
+   --  tiles and display lists built with other choices are not reused.
+   --  @param App Controller.
+   --  @param Id Target tab.
+   --  @param Choices The user's layer choices.
+   procedure Choose_Layers
+     (App : in out Controller; Id : Session_Id; Choices : Pdflib.Optional_Content.Layer_Choices);
    --  Submit a new query or selection and supersede its previous request.
    --  @param App Controller.
    --  @param Id Target tab.
@@ -265,6 +275,7 @@ package Viewer_Sessions is
    --  @param Signed The checked signatures of a document, and whether the check was incomplete.
    --  @param Attached The attachments of a document, and whether the listing was incomplete.
    --  @param Media_Found The sound and video of a document, and whether the listing was incomplete.
+   --  @param Layered The layers of a document, and whether the listing was incomplete.
    procedure Poll
      (App : in out Controller;
       Receive : access procedure (Version : Stamp; Page, Width, Height : Positive; Data : Pdflib.Byte_Array) := null;
@@ -280,6 +291,8 @@ package Viewer_Sessions is
       Attached : access procedure (Version : Stamp; Value : Viewer_Attachments.Lists.Vector; Partial : Boolean)
         := null;
       Media_Found : access procedure (Version : Stamp; Value : Viewer_Media.Lists.Vector; Partial : Boolean)
+        := null;
+      Layered : access procedure (Version : Stamp; Value : Viewer_Layers.Lists.Vector; Partial : Boolean)
         := null);
    --  Outstanding requests, including unpublished results.
    --  @param App Controller.

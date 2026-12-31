@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Layers (pdflib D69): Details lists a document's layers, indented as it groups them, and Enter or a click switches
+  one on or off; the page, thumbnails, text and reflow view follow. Groups of which one may be on and locked layers
+  keep their rules. Printing and exports still use the document's own setting.
+* "Save flattened copy as" (pdflib D70) writes a copy whose comments, marks and filled-in fields are drawn into its
+  pages and can no longer be changed; links stay and the form is left out.
 * Reflow view: Ctrl+Alt+R shows the page's text wrapped to the window in one column, headings in colour, tables
   a row to a line, two columns read left first; arrows and the wheel scroll it and Esc shows the page again.
 * The web page, rich text and Word exports keep each run's font, size, weight, slant and colour (pdflib D68),
