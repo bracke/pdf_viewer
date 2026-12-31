@@ -291,12 +291,14 @@ jobs:
         working-directory: pdf_viewer/tests
         run: ./bin/pdf_viewer_tests
 
-      - name: Show the crash report (macOS)
-        # The suite has stopped with a bare abort on Intel macOS and printed nothing; the report macOS keeps
-        # names the thread and frames that aborted.
+      - name: Run the test suite again under lldb (macOS)
+        # The suite has stopped with a bare abort on Intel macOS, printing nothing and leaving no crash report.
+        # Under lldb a crash stops the suite and lldb prints every thread's frames.
         if: failure() && runner.os == 'macOS'
+        timeout-minutes: 60
         shell: bash
-        run: tail -n 400 ~/Library/Logs/DiagnosticReports/pdf_viewer_tests*
+        working-directory: pdf_viewer/tests
+        run: lldb --batch -o run -k "thread backtrace all" -k "quit 1" -- ./bin/pdf_viewer_tests
 
       - name: Live GPU smoke (Linux, software Vulkan)
         # The full GLFW + Vulkan path under Xvfb with Mesa's lavapipe. The job

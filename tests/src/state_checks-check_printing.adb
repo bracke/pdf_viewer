@@ -116,8 +116,11 @@ procedure Check_Printing is
               "destinations read");
       Assert (P.Default_Of ("system default destination: home" & ASCII.LF) = "home"
               and then P.Default_Of ("no system default destination" & ASCII.LF) = "", "default read");
-      P.Find_Printers (Names, Default);
-      Assert (Natural (Names.Length) = 2 and then To_String (Default) = "home", "printers found through lpstat");
+      --  Windows lists its printers through GDI, which no fake stands in for.
+      if Hostkit.Host."/=" (Hostkit.Host.Current, Hostkit.Host.Windows) then
+         P.Find_Printers (Names, Default);
+         Assert (Natural (Names.Length) = 2 and then To_String (Default) = "home", "printers found through lpstat");
+      end if;
       --  Page lists.
       Job.Pages := To_Unbounded_String ("1-3,7,8,5");
       Assert (P.Chosen (Job, 9, Pages) and then P.Page_Ranges (Pages) = "1-3,7-8,5", "page ranges");
@@ -192,9 +195,11 @@ begin
    Assert (D.Exists (Spool & "/spooled-1.png") and then D.Exists (Spool & "/spooled-2.png")
            and then not D.Exists (Spool & "/spooled-3.png"), "one picture a page");
    Assert (D.Size (Spool & "/spooled-1.png") > 0, "a picture with content");
-   --  The Windows path on a host without GDI printing refuses without writing anything.
-   Reset_Spool;
-   Assert (P.Print (Inspect (Two_Pages), Two_Pages, Job, Empty, "Two", Hostkit.Host.Windows) = Failed
-           and then not D.Exists (Log), "no Windows spooler here");
+   --  The Windows path on a host without GDI printing refuses without writing anything. On Windows it would print.
+   if Hostkit.Host."/=" (Hostkit.Host.Current, Hostkit.Host.Windows) then
+      Reset_Spool;
+      Assert (P.Print (Inspect (Two_Pages), Two_Pages, Job, Empty, "Two", Hostkit.Host.Windows) = Failed
+              and then not D.Exists (Log), "no Windows spooler here");
+   end if;
    D.Delete_Tree (Spool);
 end Check_Printing;

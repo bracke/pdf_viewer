@@ -348,12 +348,17 @@ procedure Check_Media is
          P.Start (Item, Sound);
          Wait_For (Item, P.Playing, 2.0, "sound playing on the output");
          Assert (P.Sound_Heard (Item), "the sound output took the sound");
-         delay 0.1;
+         --  An output can take a while to start, on a virtual machine longer than the sound lasts.
+         for Tries in 1 .. 200 loop
+            exit when P.Position (Item) > 0.0 or else P.State (Item) /= P.Playing;
+            delay 0.01;
+         end loop;
          P.Toggle (Item);
          Wait_For (Item, P.Paused, 2.0, "paused on the output");
          Paused_At := P.Position (Item);
          delay 0.1;
-         Assert (Paused_At > 0.0 and then P.Position (Item) = Paused_At, "hearing went on while paused");
+         Assert (Paused_At > 0.0, "the output played some of the sound before the pause");
+         Assert (P.Position (Item) = Paused_At, "hearing went on while paused");
          P.Toggle (Item);
          Wait_For (Item, P.Ended, 5.0, "sound ended on the output");
          Assert (Ada.Real_Time.To_Duration (Ada.Real_Time.Clock - Begun) >= 0.35 and then P.Position (Item) >= 0.29,
