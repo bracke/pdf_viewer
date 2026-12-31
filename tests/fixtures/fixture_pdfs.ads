@@ -25,6 +25,11 @@ package Fixture_PDFs is
    --  A heading in 24 points over two paragraphs in 12: three lines, the second ending in a hyphen, then one more
    --  after a gap.
    function Layout return Pdflib.Byte_Array;
+
+   --  Two pages. The first: a red heading in Helvetica-Bold, a line in Times-Italic, a table of three rows of two
+   --  cells, a grey picture of 60 by 40 points and a line below it. The second: two columns of four lines each, on
+   --  the same baselines.
+   function Rich_Layout return Pdflib.Byte_Array;
    --  Four page rotations with a negative box origin, cropping and UserUnit.
    function Mixed return Pdflib.Byte_Array;
 

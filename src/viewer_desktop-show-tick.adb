@@ -164,6 +164,23 @@ procedure Tick is
       end;
    end Advance_Forward;
 
+   --  Ask for the layout of the page the reflow view shows, once for each page.
+   procedure Advance_Reflow is
+      T : View renames Tabs (Current);
+   begin
+      if T.Reflowing and then T.Id /= 0 and then T.Reflow_Page /= T.Page and then Inspect (App, T.Id).Pages > 0 then
+         Request_Text (App, T.Id, (Kind => VT.Reflow, First => (Page => T.Page, others => <>),
+                       Last => (Page => T.Page, others => <>), others => <>), Status);
+         T.Reflow_Page := T.Page;
+         T.Reflow_Ready := False;
+         T.Reflow_Top := 0;
+         if Status /= Success then
+            T.Reflowing := False;
+            Message := To_Unbounded_String (Text ("reflow_blocked"));
+         end if;
+      end if;
+   end Advance_Reflow;
+
    --  Ask for the text of the page being read aloud and speak it once it is in.
    procedure Advance_Speech is
       T : View renames Tabs (Current);
@@ -428,6 +445,7 @@ begin
    Advance_Presentation;
    Advance_Forward;
    Advance_Speech;
+   Advance_Reflow;
    Follow_Media;
    Report_Copy;
    Advance_Search;

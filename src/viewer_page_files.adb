@@ -267,6 +267,11 @@ package body Viewer_Page_Files is
       return (if Input.Current then Local.Ready else Local.Refused);
    end Save_Pages;
 
+   --  The pictures a page shows, cut from the page rendered at Export_DPI: each drawn image at least
+   --  Smallest_Picture points across both ways, at most Most_Pictures of them. Without any, nothing is rendered.
+   function Pictures_Of (List : Pdflib.Display_Lists.Display_List) return Viewer_Document_Files.Picture_Vectors.Vector
+   is separate;
+
    function Save_Text
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
       Replace, Permitted : Boolean) return Viewer_State.Outcome
@@ -281,7 +286,7 @@ package body Viewer_Page_Files is
       is
          Log : Pdflib.Diagnostics.Diagnostic_List;
          Code : Pdflib.Status;
-         Blocks : Viewer_Document_Files.Block_Vectors.Vector;
+         Written_Document : Viewer_Document_Files.Document;
       begin
          for Page in 1 .. Pdflib.Pages.Count (Doc) loop
             declare
@@ -302,18 +307,17 @@ package body Viewer_Page_Files is
                      Put (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Pdflib.Text.Text (Data)));
                   end if;
                elsif Read then
-                  Viewer_Document_Files.Add_Page (Data, Blocks);
+                  Viewer_Document_Files.Add_Page (List, Data, Pictures_Of (List), Written_Document);
                else
                   --  An empty page still begins a page of its own.
-                  Pdflib.Text.Clear (Data);
-                  Viewer_Document_Files.Add_Page (Data, Blocks);
+                  Viewer_Document_Files.Add_Empty_Page (Written_Document);
                end if;
             end;
          end loop;
          Ok := Input.Current;
          if Ok and then Format /= Viewer_Document_Files.Plain then
             Put (Viewer_Document_Files.Written
-                   (Blocks, Format, Ada.Directories.Base_Name (Ada.Directories.Simple_Name (Source)), Ok));
+                   (Written_Document, Format, Ada.Directories.Base_Name (Ada.Directories.Simple_Name (Source)), Ok));
          end if;
       end Fill;
       function Write is new Write_Checked (Viewer_Image_Files.Ending (Path), Fill);

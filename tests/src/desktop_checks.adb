@@ -587,6 +587,9 @@ procedure Desktop_Checks is
    --  The sidebar's thumbnails scroll with the wheel and take the arrows after a click; Ctrl+E opens a grid of every
    --  page, where arrows choose and Enter or a click shows one.
    procedure Overview_Check is separate;
+   --  Ctrl+Alt+R shows a page's text wrapped to the window, its heading and its table rows, follows the reader to the
+   --  next page, scrolls, and Esc shows the page again.
+   procedure Reflow_Check is separate;
    procedure Chooser_Check is separate;
    procedure Tab_Bar_Check is separate;
    --  Ctrl+K and two clicks copy a region; headless, the image is only encoded.
@@ -960,6 +963,7 @@ begin
    Magnifier_Check (Zoomed => True);
    SyncTeX_Check;
    Speech_Check;
+   Reflow_Check;
    Snapshot_Check;
    Split_Check;
    Fill_Check;

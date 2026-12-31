@@ -33,6 +33,7 @@ function Enabled (Op : Command) return Boolean is
            and then Length (Tabs (Current).Reader.Selection.Content) > 0,
          when Next_Match | Previous_Match => not Tabs (Current).Reader.Hits.Is_Empty,
          when Find_Text => Allowed (App, Tabs (Current).Id, Search_Page),
+         when Reflow_View => Tabs (Current).Reflowing or else Allowed (App, Tabs (Current).Id, Copy_Text),
          when Go_Back => Tabs (Current).Past.Count > 0,
          when Go_Forward => Tabs (Current).Future.Count > 0,
          when Reload => Allowed (App, Tabs (Current).Id, Reopen),

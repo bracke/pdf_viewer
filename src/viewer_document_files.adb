@@ -1,10 +1,7 @@
 with Ada.Characters.Handling;
-with Ada.Containers.Generic_Array_Sort;
-with Ada.Strings.Unbounded;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Strings.Wide_Wide_Unbounded;
 with Interfaces;
-with Pdflib.Geometry;
 with Zlib;
 
 package body Viewer_Document_Files is
@@ -37,109 +34,30 @@ package body Viewer_Document_Files is
      (if Ending (Path) = "txt" then Plain elsif Ending (Path) in "html" | "htm" then HTML
       elsif Ending (Path) = "rtf" then RTF else DOCX);
 
-   --  Layout.
-
-   type Height_Array is array (Positive range <>) of Long_Float;
-   procedure Sort is new Ada.Containers.Generic_Array_Sort (Positive, Long_Float, Height_Array);
-
-   function Height (R : Pdflib.Geometry.Rectangle) return Long_Float is
-     (abs (Long_Float (R.Upper_Right.Y) - Long_Float (R.Lower_Left.Y)));
-
-   function Middle (R : Pdflib.Geometry.Rectangle) return Long_Float is
-     ((Long_Float (R.Upper_Right.Y) + Long_Float (R.Lower_Left.Y)) / 2.0);
-
    function Is_Space (C : Wide_Wide_Character) return Boolean is
      (C in ' ' | Wide_Wide_Character'Val (9) | Wide_Wide_Character'Val (10) | Wide_Wide_Character'Val (13)
       | Wide_Wide_Character'Val (16#A0#));
 
-   function Trimmed (Text : Wide_Wide_String) return Wide_Wide_String is
-      First : Positive := Text'First;
-      Last : Natural := Text'Last;
+   procedure Add_Page
+     (List : Pdflib.Display_Lists.Display_List; Data : Pdflib.Text.Extracted_Text;
+      Pictures : Picture_Vectors.Vector; Item : in out Document) is separate;
+
+   procedure Add_Empty_Page (Item : in out Document) is
    begin
-      while First <= Last and then Is_Space (Text (First)) loop
-         First := First + 1;
-      end loop;
-      while Last >= First and then Is_Space (Text (Last)) loop
-         Last := Last - 1;
-      end loop;
-      return Text (First .. Last);
-   end Trimmed;
+      if not Item.Columns.Is_Empty then
+         Item.Blocks.Append (Block'(Kind => Page_Break, others => <>));
+      end if;
+      Item.Columns.Append (1);
+   end Add_Empty_Page;
 
-   procedure Add_Page (Data : Pdflib.Text.Extracted_Text; Blocks : in out Block_Vectors.Vector) is
-      Count : constant Natural := Pdflib.Text.Line_Count (Data);
-      All_Text : constant Wide_Wide_String := Pdflib.Text.Text (Data);
-      Heights : Height_Array (1 .. Count);
-      Body_Height : Long_Float := 0.0;
-      Current : Unbounded_Wide_Wide_String;
-      Kind : Block_Kind := Paragraph;
-      Previous : Pdflib.Text.Text_Line;
-      Have_Previous : Boolean := False;
-
-      function Kind_Of (H : Long_Float) return Block_Kind is
-        (if Body_Height <= 0.0 then Paragraph elsif H >= 1.6 * Body_Height then Title
-         elsif H >= 1.25 * Body_Height then Heading else Paragraph);
-
-      procedure Finish is
-      begin
-         if Length (Current) > 0 then
-            declare
-               Text : constant Wide_Wide_String := To_Wide_Wide_String (Current);
-            begin
-               Blocks.Append (Block'(Size => Text'Length, Kind => Kind, Text => Text));
-            end;
-         end if;
-         Current := Null_Unbounded_Wide_Wide_String;
-      end Finish;
+   function Text_Of (Item : Document; Part : Block) return Wide_Wide_String is
+      Result : Unbounded_Wide_Wide_String;
    begin
-      if not Blocks.Is_Empty then
-         Blocks.Append (Block'(Size => 0, Kind => Page_Break, Text => ""));
-      end if;
-      if Count = 0 then
-         return;
-      end if;
-      for I in 1 .. Count loop
-         Heights (I) := Height (Pdflib.Text.Line (Data, I).Bounds);
+      for R in Part.First_Run .. Part.Last_Run loop
+         Append (Result, Item.Runs (R).Text);
       end loop;
-      Sort (Heights);
-      Body_Height := Heights ((Count + 1) / 2);
-      for I in 1 .. Count loop
-         declare
-            L : constant Pdflib.Text.Text_Line := Pdflib.Text.Line (Data, I);
-            Text : constant Wide_Wide_String :=
-              (if L.Text_First <= L.Text_Last and then L.Text_Last <= All_Text'Last
-               then Trimmed (All_Text (L.Text_First .. L.Text_Last)) else "");
-            H : constant Long_Float := Height (L.Bounds);
-            This_Kind : constant Block_Kind := Kind_Of (H);
-            Gap : constant Long_Float :=
-              (if Have_Previous
-               then abs (Middle (L.Bounds) - Middle (Previous.Bounds)) - (H + Height (Previous.Bounds)) / 2.0
-               else 0.0);
-            Same_Size : constant Boolean :=
-              Have_Previous and then abs (H - Height (Previous.Bounds)) <= 0.15 * Long_Float'Max (H, 1.0);
-         begin
-            if Text'Length > 0 then
-               if not Have_Previous or else not Same_Size or else This_Kind /= Kind
-                 or else Gap > 0.8 * Long_Float'Max (H, 1.0)
-               then
-                  Finish;
-                  Kind := This_Kind;
-               elsif Length (Current) > 0 then
-                  if Element (Current, Length (Current)) = '-' and then Length (Current) > 1
-                    and then Element (Current, Length (Current) - 1) not in ' ' | '-'
-                  then
-                     Delete (Current, Length (Current), Length (Current));
-                  else
-                     Append (Current, ' ');
-                  end if;
-               end if;
-               Append (Current, Text);
-               Previous := L;
-               Have_Previous := True;
-            end if;
-         end;
-      end loop;
-      Finish;
-   end Add_Page;
+      return To_Wide_Wide_String (Result);
+   end Text_Of;
 
    --  Writing.
 
@@ -204,93 +122,75 @@ package body Viewer_Document_Files is
       return (if S (S'First) = ' ' then S (S'First + 1 .. S'Last) else S);
    end Image;
 
-   function As_HTML (Blocks : Block_Vectors.Vector; Name : String) return String is
-      Result : Unbounded_String;
-      LF : constant Character := Character'Val (10);
+   --  Two hexadecimal digits of a byte value.
+   function Hex (V : Natural) return String is
+      Digits_Of : constant String := "0123456789ABCDEF";
    begin
-      Append (Result, "<!DOCTYPE html>" & LF & "<html>" & LF & "<head>" & LF & "<meta charset=""utf-8"">" & LF
-              & "<title>" & Escaped_Bytes (Name) & "</title>" & LF
-              & "</head>" & LF & "<body>" & LF);
-      for B of Blocks loop
-         case B.Kind is
-            when Page_Break => Append (Result, "<hr>" & LF);
-            when Title => Append (Result, "<h1 dir=""auto"">" & Escaped (B.Text) & "</h1>" & LF);
-            when Heading => Append (Result, "<h2 dir=""auto"">" & Escaped (B.Text) & "</h2>" & LF);
-            when Paragraph => Append (Result, "<p dir=""auto"">" & Escaped (B.Text) & "</p>" & LF);
-         end case;
-      end loop;
-      Append (Result, "</body>" & LF & "</html>" & LF);
-      return To_String (Result);
-   end As_HTML;
+      return [Digits_Of (V / 16 + 1), Digits_Of (V mod 16 + 1)];
+   end Hex;
 
-   function As_RTF (Blocks : Block_Vectors.Vector) return String is
-      Result : Unbounded_String;
-      LF : constant Character := Character'Val (10);
-      --  One UTF-16 unit as RTF's signed \u, with ? for readers without Unicode.
-      procedure Unit (Code : Natural) is
-      begin
-         Append (Result, "\u" & Image (if Code >= 16#8000# then Code - 16#1_0000# else Code) & "?");
-      end Unit;
-      procedure Put_Text (Text : Wide_Wide_String) is
-      begin
-         for C of Text loop
-            declare
-               Code : constant Natural := Wide_Wide_Character'Pos (C);
-            begin
-               if C in '\' | '{' | '}' then
-                  Append (Result, "\" & Character'Val (Code));
-               elsif Code in 16#20# .. 16#7E# then
-                  Append (Result, Character'Val (Code));
-               elsif Code < 16#20# then
-                  null;
-               elsif Code <= 16#FFFF# then
-                  Unit (Code);
-               else
-                  Unit (16#D800# + (Code - 16#1_0000#) / 16#400#);
-                  Unit (16#DC00# + (Code - 16#1_0000#) mod 16#400#);
-               end if;
-            end;
-         end loop;
-      end Put_Text;
+   --  A style's colour as six hexadecimal digits.
+   function Colour_Hex (S : Run_Style) return String is (Hex (S.Red) & Hex (S.Green) & Hex (S.Blue));
+
+   function Is_Black (S : Run_Style) return Boolean is (S.Red = 0 and then S.Green = 0 and then S.Blue = 0);
+
+   --  The family to name: the font's own, else one of its kind every system has.
+   function Family_Name (S : Run_Style) return String is
+     (if S.Family_Last > 0 then S.Family (1 .. S.Family_Last)
+      else (case S.Kind is when Sans => "Arial", when Serif => "Times New Roman", when Mono => "Courier New"));
+
+   --  A size in half points, as RTF and Word count them.
+   function Half_Points (S : Run_Style) return Natural is
+     (Natural (Long_Float'Max (2.0, Long_Float'Min (1_600.0, Long_Float'Rounding (S.Size * 2.0)))));
+
+   --  A length in points as twentieths of a point (twips).
+   function Twips (Points : Long_Float) return Natural is
+     (Natural (Long_Float'Max (1.0, Long_Float'Min (1.0E8, Long_Float'Rounding (Points * 20.0)))));
+
+   --  The columns of the page block Index is on (with Columns_After, of the page after the break at Index).
+   function Columns_Before (Item : Document; Index : Positive) return Positive is
+      Page : Positive := 1;
    begin
-      Append (Result, "{\rtf1\ansi\ansicpg1252\uc1\deff0{\fonttbl{\f0\fswiss Helvetica;}}\f0\fs24" & LF);
-      for B of Blocks loop
-         if B.Kind = Page_Break then
-            Append (Result, "\page" & LF);
-         else
-            Append (Result, "{\pard" & (if Right_To_Left (B.Text) then "\rtlpar" else "")
-                    & (case B.Kind is when Title => "\b\fs40 ", when Heading => "\b\fs30 ", when others => " "));
-            Put_Text (B.Text);
-            Append (Result, "\par}" & LF);
+      for I in 1 .. Index - 1 loop
+         if Item.Blocks (I).Kind = Page_Break then
+            Page := Page + 1;
          end if;
       end loop;
-      Append (Result, "}" & LF);
-      return To_String (Result);
-   end As_RTF;
+      return (if Page <= Natural (Item.Columns.Length) then Item.Columns (Page) else 1);
+   end Columns_Before;
 
-   function As_Word_XML (Blocks : Block_Vectors.Vector) return String is
+   function Columns_After (Item : Document; Index : Positive) return Positive is
+     (Columns_Before (Item, Index + 1));
+
+   --  The bytes of a string as Base64, for pictures inside a web page.
+   function Base64 (Data : String) return String is
+      Alphabet : constant String := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
       Result : Unbounded_String;
+      I : Natural := Data'First;
    begin
-      Append (Result, "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>"
-              & "<w:document xmlns:w=""http://schemas.openxmlformats.org/wordprocessingml/2006/main""><w:body>");
-      for B of Blocks loop
-         if B.Kind = Page_Break then
-            Append (Result, "<w:p><w:r><w:br w:type=""page""/></w:r></w:p>");
-         else
-            declare
-               RTL : constant Boolean := Right_To_Left (B.Text);
-            begin
-               Append (Result, "<w:p>" & (if RTL then "<w:pPr><w:bidi/></w:pPr>" else "") & "<w:r><w:rPr>"
-                       & (case B.Kind is when Title => "<w:b/><w:sz w:val=""40""/>",
-                                         when Heading => "<w:b/><w:sz w:val=""30""/>", when others => "")
-                       & (if RTL then "<w:rtl/>" else "") & "</w:rPr><w:t xml:space=""preserve"">"
-                       & Escaped (B.Text) & "</w:t></w:r></w:p>");
-            end;
-         end if;
+      while I <= Data'Last loop
+         declare
+            Count : constant Positive := Natural'Min (3, Data'Last - I + 1);
+            B : array (1 .. 3) of Natural := [others => 0];
+            Bits : Natural;
+         begin
+            for K in 1 .. Count loop
+               B (K) := Character'Pos (Data (I + K - 1));
+            end loop;
+            Bits := B (1) * 65_536 + B (2) * 256 + B (3);
+            Append (Result, Alphabet (Bits / 262_144 + 1));
+            Append (Result, Alphabet (Bits / 4_096 mod 64 + 1));
+            Append (Result, (if Count >= 2 then Alphabet (Bits / 64 mod 64 + 1) else '='));
+            Append (Result, (if Count = 3 then Alphabet (Bits mod 64 + 1) else '='));
+            I := I + Count;
+         end;
       end loop;
-      Append (Result, "<w:sectPr/></w:body></w:document>");
       return To_String (Result);
-   end As_Word_XML;
+   end Base64;
+
+   function As_HTML (Item : Document; Name : String) return String is separate;
+
+   function As_RTF (Item : Document) return String is separate;
 
    --  ZIP, for Word's package: each part Deflate compressed, names in UTF-8, the date 1 January 1980.
 
@@ -381,33 +281,15 @@ package body Viewer_Document_Files is
         & Le_16 (0);
    end Zipped;
 
-   function As_DOCX (Blocks : Block_Vectors.Vector; Ok : in out Boolean) return String is
-      Declaration : constant String := "<?xml version=""1.0"" encoding=""UTF-8"" standalone=""yes""?>";
-      function P (Name, Data : String) return Part is (To_Unbounded_String (Name), To_Unbounded_String (Data));
-   begin
-      return Zipped
-        ([P ("[Content_Types].xml", Declaration
-             & "<Types xmlns=""http://schemas.openxmlformats.org/package/2006/content-types"">"
-             & "<Default Extension=""rels"" ContentType=""application/vnd.openxmlformats-package.relationships+xml""/>"
-             & "<Default Extension=""xml"" ContentType=""application/xml""/>"
-             & "<Override PartName=""/word/document.xml"" ContentType=""application/"
-             & "vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml""/></Types>"),
-          P ("_rels/.rels", Declaration
-             & "<Relationships xmlns=""http://schemas.openxmlformats.org/package/2006/relationships"">"
-             & "<Relationship Id=""rId1"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/"
-             & "relationships/officeDocument"" Target=""word/document.xml""/></Relationships>"),
-          P ("word/document.xml", As_Word_XML (Blocks))], Ok);
-   end As_DOCX;
+   function As_DOCX (Item : Document; Ok : in out Boolean) return String is separate;
 
-   function Written
-     (Blocks : Block_Vectors.Vector; Format : Text_Format; Title : String; Ok : out Boolean) return String
-   is
+   function Written (Item : Document; Format : Text_Format; Title : String; Ok : out Boolean) return String is
    begin
       Ok := True;
       case Format is
-         when HTML => return As_HTML (Blocks, Title);
-         when RTF => return As_RTF (Blocks);
-         when DOCX => return As_DOCX (Blocks, Ok);
+         when HTML => return As_HTML (Item, Title);
+         when RTF => return As_RTF (Item);
+         when DOCX => return As_DOCX (Item, Ok);
          when Plain =>
             Ok := False;
             return "";

@@ -432,8 +432,14 @@ chooses the format: .txt is UTF-8 text with a form feed between pages; .html
 (or .htm) a web page, .rtf rich text and .docx a Word document. These three
 keep paragraphs and headings, recovered from the lines' sizes and the gaps
 between them, join a word broken by a hyphen at a line's end, and put a rule
-or page break between pages. Fonts, colours, columns, tables and pictures are
-not carried over. Both follow the document's permission to copy text.
+or page break between pages. They keep the look of the text too: each run in
+its font family, size, weight, slant and colour, where the font is not on the
+reader's computer a common one of its kind (sans serif, serif or fixed width).
+A page set in two columns is written in two; lines whose cells line up, two to
+twenty of them for at least two rows, become a table; and pictures are cut from
+the page as PNG at 150 DPI, at their size on the page, where they stand in the
+text. Links, lists and footnotes are not recognised. Both follow the
+document's permission to copy text.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux
@@ -447,6 +453,15 @@ system's speech program: spd-say from speech-dispatcher on Linux and say on
 macOS, and Windows' own speech service, reached through Hostkit and untried
 on Windows so far. F12 again stops it. Documents whose
 permissions forbid text extraction for accessibility are not read.
+
+Ctrl+Alt+R (Cmd+Alt+R on macOS), or "Reflow text" in the command menu, shows
+the page's text instead of the page: in one column of at most 72 characters,
+wrapped to the window, for a small window or a large interface text size.
+Headings and titles stand out in colour, a table is a row of cells to a line,
+and a page of two columns is read left column first. The arrow keys and the
+wheel scroll it, Page Up and Page Down turn pages as before, and Esc or the
+same keys again show the page. Its lines are given to screen readers as text.
+Pictures are not shown. Documents that forbid copying text do not allow it.
 
 SyncTeX: when a PDF has a .synctex.gz or .synctex file beside it, Ctrl+click
 (Cmd+click on macOS) on the page shows the source line that produced it. Set

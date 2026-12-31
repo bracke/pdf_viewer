@@ -713,6 +713,10 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    --  The playing video's latest frame in its annotation's place on the shown page, kept in
    --  proportion; centred on the canvas when the annotation has no place.
    procedure Media_Frame is separate;
+   --  The reflow view: the page's text wrapped to the pane in a column of at most 72 characters, its titles and
+   --  headings set apart by colour and a blank row, its tables a row of cells to a line, scrolled by
+   --  Tab.Reflow_Top.
+   procedure Reflow_Text is separate;
 
    procedure Page_Content is
    begin
@@ -725,8 +729,12 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
             Local_Boxes.Append (M.Boxes);
          end loop;
       end if;
-      Canvas;
-      Media_Frame;
+      if Tab.Reflowing then
+         Reflow_Text;
+      else
+         Canvas;
+         Media_Frame;
+      end if;
       if Can_Edit and then Tab.Restored and then Has_Page and then not Waiting and then not Tab.Pinned then
          declare
             S : Record_State renames States (Tab.Slot);

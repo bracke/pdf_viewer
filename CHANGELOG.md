@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* Reflow view: Ctrl+Alt+R shows the page's text wrapped to the window in one column, headings in colour, tables
+  a row to a line, two columns read left first; arrows and the wheel scroll it and Esc shows the page again.
+* The web page, rich text and Word exports keep each run's font, size, weight, slant and colour (pdflib D68),
+  write two-column pages in two columns, turn lined-up cells into tables, and put the page's pictures where they
+  stand as PNG.
 * "Save the text as" writes a web page (.html), rich text (.rtf) or a Word document (.docx) as the path's ending
   says, with the paragraphs and headings recovered from the page's lines; .txt is plain text as before.
 * Page images, printing and the other exports draw text in Helvetica, Times and the other base fonts a document

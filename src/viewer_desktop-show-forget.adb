@@ -15,6 +15,9 @@ begin
    Tab.Restored := False;
    Tab.Spoken := Null_Unbounded_String;
    Tab.Spoken_Page := 0;
+   Tab.Reflow_Page := 0;
+   Tab.Reflow_Ready := False;
+   Tab.Reflow := (others => <>);
    Tab.Reader := (others => <>);
    Tab.Panel := (others => <>);
    Tab.Fills.Clear;

@@ -7,6 +7,7 @@ with Pdflib.Documents;
 with Pdflib.Geometry;
 with Pdflib.Search;
 with Pdflib.Text;
+with Viewer_Document_Files;
 
 --  Bounded page operations run on a session worker.
 package Viewer_Text is
@@ -16,7 +17,8 @@ package Viewer_Text is
    --  @enum Find Scan one physical page.
    --  @enum Select_Range Return geometry and permitted selection text.
    --  @enum Read_Aloud Return text only for an accessibility request.
-   type Operation is (Find, Select_Range, Read_Aloud);
+   --  @enum Reflow Return one page's text laid out as headings, paragraphs and tables.
+   type Operation is (Find, Select_Range, Read_Aloud, Reflow);
    --  Caret or canonical hit location.
    --  @field Page Physical page.
    --  @field Position Caret, or zero or past the text for end of page.
@@ -80,6 +82,7 @@ package Viewer_Text is
    --  @field Fixed Unsafe appearance geometry suppressed.
    --  @field Miss No nearby cluster.
    --  @field Empty No extractable characters.
+   --  @field Layout A Reflow page's text as headings, paragraphs and tables, without its pictures.
    type Reply is record
       Kind : Operation := Find;
       Code : Pdflib.Status := Pdflib.Invalid_State;
@@ -89,6 +92,7 @@ package Viewer_Text is
       Boxes : Regions.Vector;
       Content : Ada.Strings.Unbounded.Unbounded_String;
       Partial, Fixed, Miss, Empty : Boolean := False;
+      Layout : Viewer_Document_Files.Document;
    end record;
    --  Process a request on a leased document.
    --  @param Doc Open document.

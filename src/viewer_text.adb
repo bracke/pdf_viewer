@@ -166,14 +166,36 @@ package body Viewer_Text is
          end if;
          Append_Range;
       end Extract;
+      --  The page's text in the order and shape the export gives it, to be wrapped to the window.
+      procedure Lay_Out (Page : Positive) is
+         List : Display_Lists.Display_List;
+         Data : Pdflib.Text.Extracted_Text;
+      begin
+         List.Build (Doc, Page, Log, Code, Mode => Display_Lists.Best_Effort, Annotations => False, Cancel => Cancel);
+         Record_Diagnostics;
+         if Code in Success | Incomplete_Rendering then
+            Value.Partial := Code = Incomplete_Rendering;
+            Pdflib.Text.Extract (List, Data, Log, Code, (Include_Invisible => False, others => <>));
+            Record_Diagnostics;
+         end if;
+         if Code in Success | Incomplete_Text | Incomplete_Rendering then
+            Value.Partial := Value.Partial or else Code /= Success;
+            Value.Empty := Data.Length = 0;
+            Viewer_Document_Files.Add_Page (List, Data, Viewer_Document_Files.Picture_Vectors.Empty_Vector,
+                                            Value.Layout);
+            Code := Success;
+         end if;
+      end Lay_Out;
    begin
       Value := (Kind => Item.Kind, First => Item.First, Last => Item.Last, others => <>);
       if Item.Kind = Find then
          Scan;
       elsif B > Pages.Count (Doc) or else B - A >= 32 then
          Code := Resource_Limit_Exceeded;
-      elsif Item.Kind = Read_Aloud and then not Reveal then
+      elsif Item.Kind in Read_Aloud | Reflow and then not Reveal then
          Code := Invalid_State;
+      elsif Item.Kind = Reflow then
+         Lay_Out (A);
       else
          Value.Empty := True;
          for Page in A .. B loop

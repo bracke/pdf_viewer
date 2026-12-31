@@ -364,6 +364,12 @@ procedure Execute (Op : Command) is
          Snapping := not Snapping;
          Snap_Points := 0;
          Message := To_Unbounded_String (Text (if Snapping then "copy_region_hint" else "copy_region_off"));
+      elsif Op = Reflow_View then
+         --  A tab's own view: its page's text in headings, paragraphs and tables, wrapped to the window.
+         Tabs (Current).Reflowing := not Tabs (Current).Reflowing;
+         Tabs (Current).Reflow_Page := 0;
+         Tabs (Current).Reflow_Ready := False;
+         Message := To_Unbounded_String (Text (if Tabs (Current).Reflowing then "reflow_on" else "reflow_off"));
       elsif Op = Read_Aloud then
          --  Reading aloud is one voice: started in another window, it moves here.
          Reading_Aloud := not Reading_Aloud or else Speech_Window /= This;
@@ -585,7 +591,7 @@ begin
          Request_Quit;
       when Bookmark_Page .. Import_Comments => Mark_Action (Op);
       when Full_Screen .. Move_Tab_Right | Toggle_Sidebar => Window_Command;
-      when Measure | Present | Magnify | Read_Aloud | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
+      when Measure | Present | Magnify | Read_Aloud | Reflow_View | Copy_Region | Split_View | Draw_Ink .. Redo_Mark =>
          Tool_Command;
       when others => View_Options;
    end case;

@@ -272,7 +272,8 @@ procedure Publish is
             Add_Row;
          elsif Is_Input then
             Add_Field;
-         elsif Y >= Top and then (Modal or else Info.Pages = 0) then
+         elsif Y >= Top and then (Modal or else Info.Pages = 0 or else (Tab.Reflowing and then Readable)) then
+            --  A reflowed row is the document's text as the reader sees it, so it is read as text.
             Add_Node (Role_Static_Text, S, L.X, Y, L.Width, 24);
          end if;
       end Add_Content;

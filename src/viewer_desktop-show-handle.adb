@@ -725,7 +725,7 @@ procedure Handle (E : Event) is
             Shortcut (1 + K.Key'Pos (Key) - K.Key'Pos (K.Key_1));
          when K.Tab => Execute (if E.Shift then Previous_Tab else Next_Tab);
          when K.Key_0 => Execute (if E.Shift then Actual_Size else Fit_Page);
-         when K.R => Execute (if E.Shift then Rotate_Left else Rotate_Right);
+         when K.R => Execute (if E.Alt then Reflow_View elsif E.Shift then Rotate_Left else Rotate_Right);
          when K.N => Execute (if E.Shift then New_Window else Add_Note);
          when K.W => Execute (if E.Shift then Close_Window else Close_Tab);
          when K.Page_Up | K.Page_Down => Page_Key;
@@ -787,6 +787,19 @@ procedure Handle (E : Event) is
                                     (Long_Float (if RTL then -E.DX else E.DX) * Scale)));
          return;
       end if;
+      --  The reflowed text scrolls by rows: an arrow one, the wheel one for every 24 pixels, at least one.
+      if Tab.Reflowing then
+         declare
+            Down : constant Boolean := Key = K.Down or else (Key /= K.Up and then E.DY < 0);
+            Rows : constant Natural := (if Key in K.Up | K.Down then 1 else Integer'Max (1, abs E.DY / 24));
+         begin
+            if Key in K.Up | K.Down or else E.DY /= 0 then
+               Tab.Reflow_Top := (if Down then Tab.Reflow_Top + Rows else Integer'Max (0, Tab.Reflow_Top - Rows));
+               Win.Dirty := True;
+            end if;
+         end;
+         return;
+      end if;
       Tab.X := Tab.X + Scale * Long_Float (E.DX + (case Key is when K.Left => 64, when K.Right => -64,
                                                    when others => 0));
       Tab.Y := Tab.Y + Scale * Long_Float (E.DY + (case Key is when K.Up => 64, when K.Down => -64,
@@ -813,6 +826,8 @@ procedure Handle (E : Event) is
          Execute (Pen_Tool);
       elsif Measuring then
          Execute (Measure);
+      elsif Tab.Reflowing then
+         Execute (Reflow_View);
       elsif Focused then
          Execute (Focus);
       elsif not Headless and then W.Full_Screen.Is_Full_Screen (Native) then

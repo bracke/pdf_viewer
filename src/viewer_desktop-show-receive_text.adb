@@ -50,7 +50,15 @@ begin
 
          begin
             Win.Dirty := True;
-            if Value.Kind = VT.Read_Aloud then
+            if Value.Kind = VT.Reflow then
+               if T.Reflowing and then T.Reflow_Page = Value.First.Page then
+                  T.Reflow := Value.Layout;
+                  T.Reflow_Ready := True;
+                  if Value.Code /= Success then
+                     Message := To_Unbounded_String (Text ("text_failed"));
+                  end if;
+               end if;
+            elsif Value.Kind = VT.Read_Aloud then
                if T.Page = Value.First.Page then
                   T.Spoken := (if Value.Code /= Success then To_Unbounded_String (Text ("text_failed"))
                                elsif Value.Empty then To_Unbounded_String (Text ("no_text"))

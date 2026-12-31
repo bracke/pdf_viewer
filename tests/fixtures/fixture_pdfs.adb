@@ -91,6 +91,32 @@ package body Fixture_PDFs is
           U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>")]);
    end Layout;
 
+   function Rich_Layout return Pdflib.Byte_Array is
+      Columns : Unbounded_String;
+   begin
+      for I in 1 .. 4 loop
+         Append (Columns, "BT /F 12 Tf 20 " & Number (270 - 14 * I) & " Td (Left column line " & Number (I)
+                 & " text) Tj ET BT /F 12 Tf 170 " & Number (270 - 14 * I) & " Td (Right column line "
+                 & Number (I) & " text) Tj ET ");
+      end loop;
+      return Build
+        ([Root, U ("<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"),
+          U (Page & "300 300] /Resources << /Font << /F 7 0 R /B 8 0 R /I 9 0 R >> /XObject << /Im 10 0 R >> >>"
+             & " /Contents 5 0 R >>"),
+          U (Page & "320 300] /Resources << /Font << /F 7 0 R >> >> /Contents 6 0 R >>"),
+          Stream ("", "1 0 0 rg BT /B 20 Tf 20 270 Td (Report) Tj ET 0 g BT /I 12 Tf 20 245 Td (In brief) Tj ET"
+                  & " BT /F 12 Tf 20 220 Td (Name) Tj 130 0 Td (Age) Tj ET"
+                  & " BT /F 12 Tf 20 204 Td (Ann) Tj 130 0 Td (31) Tj ET"
+                  & " BT /F 12 Tf 20 188 Td (Bob) Tj 130 0 Td (45) Tj ET"
+                  & " q 60 0 0 40 20 130 cm /Im Do Q BT /F 12 Tf 20 100 Td (After the picture) Tj ET"),
+          Stream ("", To_String (Columns)),
+          U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"),
+          U ("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"),
+          U ("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic /Encoding /WinAnsiEncoding >>"),
+          Stream ("/Type /XObject /Subtype /Image /Width 2 /Height 2 /ColorSpace /DeviceGray /BitsPerComponent 8",
+                  [Character'Val (64), Character'Val (128), Character'Val (128), Character'Val (64)])]);
+   end Rich_Layout;
+
    function Scripts return Pdflib.Byte_Array is
       function Map (Ranges, Pairs : String) return Unbounded_String is
         (Stream ("", "begincmap /CMapName /Viewer def 1 begincodespacerange " & Ranges

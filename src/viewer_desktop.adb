@@ -23,6 +23,7 @@ with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Pdflib.Search;
 with Viewer_Highlights;
 with Viewer_Text;
+with Viewer_Document_Files;
 with Glfw.Windows.Clipboard;
 with Guikit.Shared_Bytes;
 with Hostkit.Process;
@@ -273,7 +274,7 @@ package body Viewer_Desktop is
       Actual_Size, Zoom_Percent, Toggle_Cover, Show_Results, Show_Outline, Show_Annotations,
       Show_Local, Show_Thumbnails, Show_Overview, Toggle_Reload, Toggle_Dark, Toggle_System_Trust, Check_Online,
       Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
-      Present, Measure, Magnify, Read_Aloud, Copy_Region,
+      Present, Measure, Magnify, Read_Aloud, Reflow_View, Copy_Region,
       Split_View, Draw_Ink, Draw_Highlighter, Draw_Rectangle, Draw_Ellipse, Add_Text_Box, Draw_Line, Draw_Arrow,
       Draw_Polygon, Add_Stamp, Adjust_Drawings,
       Pen_Color, Pen_Width,
@@ -325,6 +326,12 @@ package body Viewer_Desktop is
       Media : Viewer_Media.Lists.Vector;
       Spoken_Page : Natural := 0;
       Spoken : Unbounded_String;
+      --  The page's text rewrapped to the window: whether it is shown, the page laid out (0 none asked for), its
+      --  layout once it is in, and the first row shown.
+      Reflowing : Boolean := False;
+      Reflow_Page, Reflow_Top : Natural := 0;
+      Reflow_Ready : Boolean := False;
+      Reflow : Viewer_Document_Files.Document;
       Reader : Reading;
       Slot : Natural := 0;
       Source : Unbounded_String;
@@ -478,7 +485,7 @@ package body Viewer_Desktop is
       Config.Present => Present,
       Config.Measure => Measure,
       Config.Magnify => Magnify,
-      Config.Read_Aloud => Read_Aloud,
+      Config.Read_Aloud => Read_Aloud, Config.Reflow_View => Reflow_View,
       Config.Copy_Region => Copy_Region,
       Config.Split_View => Split_View, Config.Draw_Ink => Draw_Ink, Config.Draw_Rectangle => Draw_Rectangle,
       Config.Draw_Ellipse => Draw_Ellipse, Config.Add_Text_Box => Add_Text_Box, Config.Draw_Line => Draw_Line,
@@ -550,6 +557,7 @@ package body Viewer_Desktop is
      [(Next_Tab, K.Tab, True, False, False), (Previous_Tab, K.Tab, True, True, False),
       (Fit_Page, K.Key_0, True, False, False), (Actual_Size, K.Key_0, True, True, False),
       (Rotate_Right, K.R, True, False, False), (Rotate_Left, K.R, True, True, False),
+      (Reflow_View, K.R, True, False, True),
       (Add_Note, K.N, True, False, False), (New_Window, K.N, True, True, False),
       (Close_Tab, K.W, True, False, False), (Close_Window, K.W, True, True, False),
       (Move_Tab_Left, K.Page_Up, True, True, False), (Move_Tab_Right, K.Page_Down, True, True, False),

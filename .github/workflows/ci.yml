@@ -282,10 +282,12 @@ jobs:
         run: ./bin/pdf_viewer --headless-gui tests/fixtures/basic.pdf
 
       - name: Run the test suite
+        # The binary itself, as Files runs its suite, so a failing assertion is in the log rather than in
+        # alire/alr_test_local.log, which the job does not keep.
         timeout-minutes: 60
         shell: bash
-        working-directory: pdf_viewer
-        run: alr --non-interactive test
+        working-directory: pdf_viewer/tests
+        run: ./bin/pdf_viewer_tests
 
       - name: Live GPU smoke (Linux, software Vulkan)
         # The full GLFW + Vulkan path under Xvfb with Mesa's lavapipe. The job
@@ -363,8 +365,9 @@ jobs:
       - name: Archive the Linux package
         if: steps.package_linux.outcome == 'success'
         shell: bash
+        # Written beside the staged tree, not in it, so tar does not read its own archive as it grows.
         working-directory: pdf_viewer/obj/package
-        run: tar -czf pdf_viewer-${{ matrix.platform }}.tar.gz .
+        run: tar -czf ../pdf_viewer-${{ matrix.platform }}.tar.gz .
 
       - name: Install Inno Setup (Windows)
         if: steps.release_build.outcome == 'success' && runner.os == 'Windows'
@@ -383,7 +386,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: pdf_viewer-${{ matrix.platform }}
-          path: pdf_viewer/obj/package/pdf_viewer-${{ matrix.platform }}.tar.gz
+          path: pdf_viewer/obj/pdf_viewer-${{ matrix.platform }}.tar.gz
           if-no-files-found: error
           compression-level: 0
 

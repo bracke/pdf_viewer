@@ -633,3 +633,49 @@ files.
 - Fault checks: with headings never recognised, the heading check failed; with
   a wrong CRC, the Word document failed (INVALID_CHECKSUM). Both restored; the
   suite passed 13 of 13.
+
+## Styled export and the reflow view, 31 December 2026
+
+At the user's request ("do 4 and 5"), the HTML, RTF and Word exports keep the
+look of the text, and a reflow view shows a page's text wrapped to the window.
+
+pdflib D68 gives each font of a display list its name without the subset
+prefix and a style (bold, italic, serif, fixed pitch) from its descriptor and
+name, and each glyph the Text_Run it comes from. Viewer_Document_Files now
+keeps runs of one style in each block, with the run's size from its font size
+and matrices and its colour from its fill. Columns are found from the line
+segments first: at least three wholly left and three wholly right of the
+middle, few across it, each side at least 0.45 of half the page wide; such a
+page is written left column first, and its lines are never a table. A table is
+two or more rows (lines within half a line of the same height on the page) of
+2 to 20 cells lined up one by one; it goes where its first line comes in
+pdflib's reading order. Pictures are the page's shown images of 16 points or
+more, at most 64, cut from a 150 DPI rendering and encoded as PNG. HTML puts a
+span per run, column-count on a two-column page and pictures as data URIs; RTF
+font and colour tables, \cols2 sections, \trowd tables and \pngblip
+pictures; Word w:rPr runs, w:cols sections, w:tbl tables and pictures as
+word/media parts with their relationships.
+
+The reflow view is a fourth text job, Reflow, run on the worker with the
+document's permission to copy text: the export's layout of one page, without
+pictures. The window wraps it with Guikit.Text_Preview.Wrap in a column of at
+most 72 characters, titles in blue and headings in gold (guikit draws text at
+one size), a table row to a line with its cells between bars. Ctrl+Alt+R
+toggles it (F4 already cycles the sidebar's sections), the arrows and wheel
+scroll it, Esc leaves it. Reflowed rows are published to the accessibility
+tree as static text.
+
+- State_Checks.Check_Document_Exports passed: a two-page document with a red
+  20-point Helvetica-Bold heading, a Times-Italic line, a three-row table, a
+  60 by 40 point picture and a two-column page gives each in HTML, RTF and Word
+  (styles, `<table>` / `\trowd` / `w:tbl`, a PNG data URI / `\pngblip` /
+  word/media/image1.png with its relationship, column-count / `\cols2` /
+  `w:cols w:num="2"`), the picture after the table and before the text below it.
+- Desktop_Checks.Reflow_Check passed: the heading, italic line and table rows
+  shown as rows, the next page's two columns left first and wrapped, scrolling,
+  and Esc showing the page again.
+- Fault checks, each restored: cells joined without bars failed Reflow_Check
+  ("bounded reflow 1"); Esc not leaving the view failed it ("reflow 0"); every
+  page one column failed both checks ("the left column first"). The suite
+  passed 13 of 13.
+- pdflib D68-01 passed with pdflib's 316 tests.

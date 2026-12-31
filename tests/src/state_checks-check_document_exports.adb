@@ -264,13 +264,97 @@ begin
          declare
             Page : constant String := Contents (Page_Path);
          begin
-            Assert (Count (Page, "<h1 dir=""auto"">Results</h1>") = 1, "the large line a heading: " & Page);
-            Assert (Count (Page, "<p dir=""auto"">The first part is continued here</p>") = 1,
+            Assert (Count (Page, "<h1 dir=""auto""><span style=""font-family:'Helvetica',sans-serif;font-size:24pt"">"
+                           & "Results</span></h1>") = 1, "the large line a heading in its font and size: " & Page);
+            Assert (Count (Page, "<p dir=""auto""><span style=""font-family:'Helvetica',sans-serif;font-size:12pt"">"
+                           & "The first part is continued here</span></p>") = 1,
                     "three lines one paragraph, the hyphen joined: " & Page);
-            Assert (Count (Page, "<p dir=""auto"">Another part</p>") = 1, "the gap a new paragraph: " & Page);
+            Assert (Count (Page, ">Another part</span></p>") = 1, "the gap a new paragraph: " & Page);
          end;
          D.Delete_File (Page_Path);
          D.Delete_File (Laid_Out);
+      end;
+      --  Styles, a table, a picture where it stands, and a page of two columns.
+      declare
+         Rich : constant String := Temp & "/rich.pdf";
+         Page_Path : constant String := Temp & "/rich.html";
+         RTF_Path : constant String := Temp & "/rich.rtf";
+         DOCX_Path : constant String := Temp & "/rich.docx";
+         Output : Ada.Streams.Stream_IO.File_Type;
+         Status : Zlib.Status_Code;
+         use type Zlib.Status_Code;
+         function Part (Name : String) return String is
+            Data : constant String := Contents (DOCX_Path);
+            Image : Zlib.Byte_Array (0 .. Data'Length - 1);
+         begin
+            for I in Data'Range loop
+               Image (I - Data'First) := Zlib.Byte (Character'Pos (Data (I)));
+            end loop;
+            declare
+               Bytes : constant Zlib.Byte_Array := Zlib.Extract_ZIP (Image, Name, Status);
+               Text : String (1 .. Bytes'Length);
+            begin
+               for I in Text'Range loop
+                  Text (I) := Character'Val (Natural (Bytes (Bytes'First + I - 1)));
+               end loop;
+               return Text;
+            end;
+         end Part;
+         function Before (Text, A, B : String) return Boolean is
+           (Ada.Strings.Fixed.Index (Text, A) in 1 .. Ada.Strings.Fixed.Index (Text, B) - 1);
+      begin
+         Ada.Streams.Stream_IO.Create (Output, Ada.Streams.Stream_IO.Out_File, Rich);
+         Pdflib.Byte_Array'Write (Ada.Streams.Stream_IO.Stream (Output), Fixture_PDFs.Rich_Layout);
+         Ada.Streams.Stream_IO.Close (Output);
+         Assert (Viewer_Page_Files.Save_Text (Store, Inspect (Rich), Rich, Page_Path, False, True) = Ready
+                 and then Viewer_Page_Files.Save_Text (Store, Inspect (Rich), Rich, RTF_Path, False, True) = Ready
+                 and then Viewer_Page_Files.Save_Text (Store, Inspect (Rich), Rich, DOCX_Path, False, True) = Ready,
+                 "the rich pages as HTML, RTF and Word");
+         declare
+            Page : constant String := Contents (Page_Path);
+         begin
+            Assert (Count (Page, "<h1 dir=""auto""><span style=""font-family:'Helvetica',sans-serif;font-size:20pt;"
+                           & "font-weight:bold;color:#FF0000"">Report</span></h1>") = 1,
+                    "the red bold heading: " & Page);
+            Assert (Count (Page, "<span style=""font-family:'Times',serif;font-size:12pt;font-style:italic"">"
+                           & "In brief</span>") = 1, "the italic line in its serif family: " & Page);
+            Assert (Count (Page, "<table>") = 1 and then Count (Page, "<tr>") = 3
+                    and then Count (Page, "<td dir=""auto"">") = 6 and then Count (Page, ">Ann</span></td>") = 1
+                    and then Count (Page, ">45</span></td></tr>") = 1, "three rows of two cells: " & Page);
+            Assert (Count (Page, "<img alt="""" style=""width:60pt;height:40pt"" src=""data:image/png;base64,iVBOR")
+                    = 1 and then Before (Page, "<img", "After the picture") and then Before (Page, "Bob", "<img"),
+                    "the picture, as large as on the page, where it stands: " & Page);
+            Assert (Count (Page, "<section style=""column-count:2;column-gap:24pt"">") = 1
+                    and then Count (Page, "Left column line 1 text") = 1
+                    and then Before (Page, "Left column line 4 text", "Right column line 1 text"),
+                    "the second page in two columns, the left one first: " & Page);
+         end;
+         declare
+            Text : constant String := Contents (RTF_Path);
+         begin
+            Assert (Count (Text, "{\colortbl;\red255\green0\blue0;}") = 1 and then Count (Text, "\cf1") = 1
+                    and then Count (Text, "\trowd") = 3 and then Count (Text, "\pngblip") = 1
+                    and then Count (Text, "\cols2") = 1 and then Count (Text, "\froman Times;") = 1,
+                    "rich text with its colours, table, picture and columns: " & Text);
+         end;
+         declare
+            Word : constant String := Part ("word/document.xml");
+            Picture : constant String := Part ("word/media/image1.png");
+         begin
+            Assert (Status = Zlib.Ok and then Picture'Length > 8
+                    and then Picture (Picture'First + 1 .. Picture'First + 3) = "PNG", "the picture's part");
+            Assert (Count (Word, "<w:tbl>") = 1 and then Count (Word, "<w:tc>") = 6
+                    and then Count (Word, "<a:blip r:embed=""rIdPicture1""/>") = 1
+                    and then Count (Word, "<w:cols w:num=""2"" w:space=""720""/>") = 1
+                    and then Count (Word, "<w:b/><w:bCs/><w:color w:val=""FF0000""/><w:sz w:val=""40""/>") = 1,
+                    "a Word document with its table, picture, columns and styles: " & Word);
+            Assert (Count (Part ("word/_rels/document.xml.rels"), "Target=""media/image1.png""") = 1
+                    and then Status = Zlib.Ok, "the picture's relationship");
+         end;
+         D.Delete_File (Page_Path);
+         D.Delete_File (RTF_Path);
+         D.Delete_File (DOCX_Path);
+         D.Delete_File (Rich);
       end;
       D.Delete_File (First);
       D.Delete_File (Second);
