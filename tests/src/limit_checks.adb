@@ -241,7 +241,7 @@ procedure Limit_Checks is
       Assert (F.Write (Dir & "/view.PDF", "x"), "case fixture");
       Viewer_Chooser.Browse (Folder, Dir);
       Assert (Folder.Names.Contains ("view.PDF")
-              and then Viewer_Chooser.Resolve (Folder, "view.PDF") = Dir & "/view.PDF"
+              and then Viewer_Chooser.Resolve (Folder, "view.PDF") = D.Compose (D.Full_Name (Dir), "view.PDF")
               and then Viewer_Chooser.Resolve (Folder, "") = ""
               and then Viewer_Chooser.Resolve (Folder, Dir) = Dir, "chooser paths");
       --  A root has no parent: Ada.Directories raises Use_Error for one.
@@ -311,10 +311,13 @@ begin
    Assert (Result /= Success, "absent source");
    Check_Preferences;
    Check_Chooser;
+   --  Windows removes no file that is open, the writer lock included.
+   F.Release (Store);
    D.Delete_Tree (Dir);
 exception
    when others =>  --  AQ: audited exception boundary. Stop workers and remove test data before propagating.
       Shutdown (App);
+      F.Release (Store);
       if D.Exists (Dir) then
          D.Delete_Tree (Dir);
       end if;

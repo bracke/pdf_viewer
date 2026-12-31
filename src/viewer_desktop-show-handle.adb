@@ -820,7 +820,9 @@ procedure Handle (E : Event) is
 
    procedure Leave is
    begin
-      if Snapping then
+      if Placing then
+         Execute (Stamp_Picture);
+      elsif Snapping then
          Execute (Copy_Region);
       elsif Pen.Active then
          Execute (Pen_Tool);
@@ -895,7 +897,8 @@ procedure Handle (E : Event) is
          Message := (if R.Scanning then To_Unbounded_String (Text ("search_cancelled")) else Null_Unbounded_String);
          R := (others => <>);
          Drag_Text := False;
-      elsif E.Click and then E.Shift and then not Cropping and then not Redacting and then Tab.Mapping.Width > 0
+      elsif E.Click and then E.Shift and then not Cropping and then not Redacting and then not Placing
+        and then Tab.Mapping.Width > 0
         and then Info.Pages > 0
         and then On_Canvas
       then

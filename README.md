@@ -360,6 +360,13 @@ Noto Sans Arabic, FreeSerif, Arial or Segoe UI found that has every letter is
 used instead, and the copy is refused when none has. An encrypted document's
 copy keeps its protection, and its permissions must allow changes.
 
+"Save a copy with a picture as" puts a picture, such as a logo or a scanned
+signature, on a page. Click two opposite corners of its box on the page; Escape
+or the command again stops. Then give the path of a PNG, JPEG, GIF, BMP, TIFF,
+WebP or SVG file, and the new PDF's path. The picture is fitted into the box with
+its proportions kept and centred, and stays transparent where it is. The open
+file is not changed.
+
 "Export comments as" writes the document's own comments, as the tab changed
 them (removed ones left out, new texts, colours and places taken), and the
 highlights, notes and drawings to an XFDF file, or an FDF file when the path
@@ -402,8 +409,9 @@ and the page, the thumbnails, the text found and the reflow view show the
 change at once. In a group of layers of which only one may be on, switching one
 on switches the others off. A locked layer cannot be switched, and headings
 that only name a group of layers do nothing. The switches last until the
-document is reopened. Printing, page images and the other exports still show
-the layers as the document sets them.
+document is reopened. Printing, page images and the text exports follow
+them: a printed PDF is a copy that starts with the layers as you switched them,
+and the PDF copies keep the document's own settings.
 
 Attached files are listed at the top of Details with their name, size, the
 page of a file pinned to a page, and their description, and the status bar
@@ -458,8 +466,12 @@ reader's computer a common one of its kind (sans serif, serif or fixed width).
 A page set in two columns is written in two; lines whose cells line up, two to
 twenty of them for at least two rows, become a table; and pictures are cut from
 the page as PNG at 150 DPI, at their size on the page, where they stand in the
-text. Links, lists and footnotes are not recognised. Both follow the
-document's permission to copy text.
+text. Links, lists and footnotes are not recognised. A path ending in .csv or
+.xlsx writes a spreadsheet instead: each table's cells go in cells of their own,
+every other heading or paragraph in a row of one cell, and pictures are left
+out. A CSV file (UTF-8, commas between cells) has an empty row between pages;
+an Excel workbook has a sheet for each page, named "Page 1" and on. Both
+follow the document's permission to copy text.
 
 Ctrl+K copies a region as an image: click two opposite corners and the
 pixels shown there, highlights included, go to the clipboard as PNG. Linux

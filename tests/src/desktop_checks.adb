@@ -743,6 +743,8 @@ procedure Desktop_Checks is
    procedure Redact_Check is separate;
    --  Saves a smaller copy and checks its picture was scaled down and its text kept.
    procedure Smaller_Check is separate;
+   --  A box drawn on the page and a copy saved with a picture in it (pdflib D73).
+   procedure Picture_Check is separate;
    --  The flattened copy saved through the window (pdflib D70): its annotations and form fields drawn into the page.
    procedure Flatten_Check is separate;
    procedure Stamp_Comment_Check is separate;
@@ -989,6 +991,7 @@ begin
    Print_Check;
    Media_Check;
    Redact_Check;
+   Picture_Check;
    Smaller_Check;
    Flatten_Check;
    Stamp_Comment_Check;

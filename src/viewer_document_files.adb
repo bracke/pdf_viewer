@@ -28,11 +28,13 @@ package body Viewer_Document_Files is
 
    function Is_Text_Path (Path : String) return Boolean is
      (Ending (Path) = "txt" or else Ending (Path) = "html" or else Ending (Path) = "htm"
-      or else Ending (Path) = "rtf" or else Ending (Path) = "docx");
+      or else Ending (Path) = "rtf" or else Ending (Path) = "docx" or else Ending (Path) = "csv"
+      or else Ending (Path) = "xlsx");
 
    function Format_Of (Path : String) return Text_Format is
      (if Ending (Path) = "txt" then Plain elsif Ending (Path) in "html" | "htm" then HTML
-      elsif Ending (Path) = "rtf" then RTF else DOCX);
+      elsif Ending (Path) = "rtf" then RTF elsif Ending (Path) = "csv" then CSV
+      elsif Ending (Path) = "xlsx" then XLSX else DOCX);
 
    function Is_Space (C : Wide_Wide_Character) return Boolean is
      (C in ' ' | Wide_Wide_Character'Val (9) | Wide_Wide_Character'Val (10) | Wide_Wide_Character'Val (13)
@@ -283,6 +285,116 @@ package body Viewer_Document_Files is
 
    function As_DOCX (Item : Document; Ok : in out Boolean) return String is separate;
 
+   --  Spreadsheets.
+
+   --  A cell of a sheet: its row and column from 1, and its text.
+   type Cell is record
+      Row, Column : Positive := 1;
+      Text : Unbounded_Wide_Wide_String;
+   end record;
+   package Cell_Vectors is new Ada.Containers.Vectors (Positive, Cell);
+   package Sheet_Vectors is new Ada.Containers.Vectors (Positive, Cell_Vectors.Vector, Cell_Vectors."=");
+
+   --  The document's cells, a sheet for each page: a table's cells where they stand, below the rows before it; each
+   --  heading and paragraph a row of one cell. Pictures are left out.
+   function Sheets (Item : Document) return Sheet_Vectors.Vector is
+      Result : Sheet_Vectors.Vector;
+      Current : Cell_Vectors.Vector;
+      Next_Row : Positive := 1;   --  the first row not used yet
+      Table_Row : Positive := 1;  --  the row a table's first row goes in
+      Table_Rows : Natural := 0;
+   begin
+      for Part of Item.Blocks loop
+         case Part.Kind is
+            when Paragraph | Heading | Title =>
+               if Part.Last_Run >= Part.First_Run then
+                  Current.Append (Cell'(Next_Row, 1, To_Unbounded_Wide_Wide_String (Text_Of (Item, Part))));
+                  Next_Row := Next_Row + 1;
+               end if;
+            when Page_Break =>
+               Result.Append (Current);
+               Current.Clear;
+               Next_Row := 1;
+            when Table_Start =>
+               Table_Row := Next_Row;
+               Table_Rows := Part.Rows;
+            when Table_Cell =>
+               Current.Append (Cell'(Table_Row + Part.Row - 1, Part.Column,
+                                To_Unbounded_Wide_Wide_String (Text_Of (Item, Part))));
+            when Table_End =>
+               Next_Row := Table_Row + Table_Rows;
+            when Picture =>
+               null;
+         end case;
+      end loop;
+      Result.Append (Current);
+      return Result;
+   end Sheets;
+
+   --  A CSV field: quoted when it holds a comma, a quote or a line break, its quotes doubled (RFC 4180).
+   function CSV_Field (Text : Wide_Wide_String) return String is
+      Plain_Text : constant String := UTF_8 (Text);
+      Quoted : Unbounded_String;
+      Needs : Boolean := False;
+   begin
+      for C of Plain_Text loop
+         if C = '"' then
+            Append (Quoted, """""");
+            Needs := True;
+         else
+            Append (Quoted, C);
+            Needs := Needs or else C in ',' | Character'Val (10) | Character'Val (13);
+         end if;
+      end loop;
+      return (if Needs then '"' & To_String (Quoted) & '"' else Plain_Text);
+   end CSV_Field;
+
+   --  Every page's rows, cells apart by commas, lines ended by CR LF, an empty line between pages.
+   function As_CSV (Item : Document) return String is
+      Line_End : constant String := [Character'Val (13), Character'Val (10)];
+      Result : Unbounded_String;
+      All_Sheets : constant Sheet_Vectors.Vector := Sheets (Item);
+   begin
+      for S in All_Sheets.First_Index .. All_Sheets.Last_Index loop
+         if S > All_Sheets.First_Index then
+            Append (Result, Line_End);
+         end if;
+         declare
+            Cells : Cell_Vectors.Vector renames All_Sheets (S);
+            Last_Row : Natural := 0;
+         begin
+            for C of Cells loop
+               Last_Row := Natural'Max (Last_Row, C.Row);
+            end loop;
+            for Row in 1 .. Last_Row loop
+               declare
+                  Width : Natural := 0;
+               begin
+                  for C of Cells loop
+                     if C.Row = Row then
+                        Width := Natural'Max (Width, C.Column);
+                     end if;
+                  end loop;
+                  for Column in 1 .. Width loop
+                     if Column > 1 then
+                        Append (Result, ",");
+                     end if;
+                     for C of Cells loop
+                        if C.Row = Row and then C.Column = Column then
+                           Append (Result, CSV_Field (To_Wide_Wide_String (C.Text)));
+                        end if;
+                     end loop;
+                  end loop;
+                  Append (Result, Line_End);
+               end;
+            end loop;
+         end;
+      end loop;
+      return To_String (Result);
+   end As_CSV;
+
+   function As_XLSX (Item : Document; Ok : in out Boolean) return String is separate;
+
    function Written (Item : Document; Format : Text_Format; Title : String; Ok : out Boolean) return String is
    begin
       Ok := True;
@@ -290,6 +402,8 @@ package body Viewer_Document_Files is
          when HTML => return As_HTML (Item, Title);
          when RTF => return As_RTF (Item);
          when DOCX => return As_DOCX (Item, Ok);
+         when CSV => return As_CSV (Item);
+         when XLSX => return As_XLSX (Item, Ok);
          when Plain =>
             Ok := False;
             return "";

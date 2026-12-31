@@ -377,6 +377,12 @@ procedure Handle_Dialog (E : Event) is
                                           Place => P.Bottom_Right, others => <>));
                Copy.Bates_Start := Long_Long_Integer'Value (To_String (Pending_Other));
                Copy.Bates_Digits := Length (Pending_Other);
+            when Stamp_Picture =>
+               --  The picture's bytes are read off the window's thread, as the copy is written (Export_File).
+               Copy.Pictures.Append
+                 (P.Page_Picture'(Page => Place_Page, X => Place_Box.Lower_Left.X, Y => Place_Box.Lower_Left.Y,
+                                  Width => Geometry.Width (Place_Box), Height => Geometry.Height (Place_Box),
+                                  Opacity => 1.0, others => <>));
             when others => null;
          end case;
          return Copy;
@@ -394,7 +400,7 @@ procedure Handle_Dialog (E : Event) is
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
                                     when Save_Flattened => Write_Flattened,
                                     when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
-                                    when Stamp_Footer .. Stamp_Bates => Write_Stamped,
+                                    when Stamp_Footer .. Stamp_Picture => Write_Stamped,
                                     when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
@@ -411,7 +417,8 @@ procedure Handle_Dialog (E : Event) is
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
                            Other_Crops => Crops_Of (To_String (Pending_Other)),
                            Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, Areas => T.Redactions,
-                           Keep_Images => Intent = Save_Smaller_Lossless, Stamp => Stamp_Of, others => <>);
+                           Keep_Images => Intent = Save_Smaller_Lossless, Stamp => Stamp_Of,
+                           Layers => Viewer_Layers.Choices (T.Layers), others => <>);
          Queued := True;
          Finish;
       end Queue_Export;
@@ -464,12 +471,18 @@ procedure Handle_Dialog (E : Event) is
                Field := Wide.Null_Unbounded_Wide_Wide_String;
                Caret := 0;
                Origin := 0;
-            elsif Dialog = Export_Path and then Intent in Stamp_Footer .. Stamp_Bates
+            elsif Dialog = Export_Path and then Intent in Stamp_Footer .. Stamp_Picture
               and then Length (Pending_Other) = 0
             then
                --  The text is chosen; now the new PDF.
                if Intent = Stamp_Bates and then not Is_Bates_Number (Input_Value) then
                   Message := To_Unbounded_String (Text ("stamp_bates_refused"));
+               elsif Intent = Stamp_Picture
+                 and then not (Ada.Directories.Exists (Input_Value)
+                               and then Ada.Directories."=" (Ada.Directories.Kind (Input_Value),
+                                                             Ada.Directories.Ordinary_File))
+               then
+                  Message := To_Unbounded_String (Text ("stamp_picture_missing"));
                else
                   Pending_Other := To_Unbounded_String (Input_Value);
                   Field := Wide.Null_Unbounded_Wide_Wide_String;

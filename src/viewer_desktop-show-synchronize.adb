@@ -149,6 +149,10 @@ procedure Synchronize is
            (Text (if Item.Result = Local.Ready
                   then (if Item.Kind = Write_Protected then "protected_saved" else "unprotected_saved")
                   elsif Item.Result = Local.Refused then "protect_refused" else "export_failed"));
+      elsif Item.Kind = Write_Stamped and then not Item.Stamp.Pictures.Is_Empty then
+         Message := To_Unbounded_String
+           (Text (if Item.Result = Local.Ready then "picture_saved"
+                  elsif Item.Result = Local.Refused then "picture_refused" else "export_failed"));
       elsif Item.Kind = Write_Stamped then
          Message := To_Unbounded_String
            (Text (if Item.Result = Local.Ready then "stamped_saved"

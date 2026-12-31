@@ -304,10 +304,14 @@ package body Viewer_Copies is
 
    function Write_Copy
      (Value : Local.Snapshot; Source, Path : String; Fills : Copies.Fill_Vectors.Vector;
-      Key : access constant Viewer_Sessions.Secret := null) return Local.Outcome
+      Key : access constant Viewer_Sessions.Secret := null; Marks : Boolean := True;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices) return Local.Outcome
    is
-      Items : constant Copies.Markup_Vectors.Vector := Markups (Value);
-      Changes : constant Copies.Edit_Vectors.Vector := Edits (Value);
+      Items : constant Copies.Markup_Vectors.Vector :=
+        (if Marks then Markups (Value) else Copies.Markup_Vectors.Empty_Vector);
+      Changes : constant Copies.Edit_Vectors.Vector :=
+        (if Marks then Edits (Value) else Copies.Edit_Vectors.Empty_Vector);
+      Values : constant Copies.Fill_Vectors.Vector := (if Marks then Fills else Copies.Fill_Vectors.Empty_Vector);
       Input : aliased Viewer_Sources.File;
       Library : Pdflib.Contexts.Context;
       Doc : Pdflib.Documents.Document;
@@ -324,8 +328,9 @@ package body Viewer_Copies is
             Put (Text);
          end Emit;
       begin
-         Copies.Write (Doc, Items, Fills, Changes, Emit'Access, Written,
-                       Font => Viewer_Stamp_Text.Appearance (Items, Fills, Viewer_Stamp_Text.Default_Fonts));
+         Copies.Write (Doc, Items, Values, Changes, Emit'Access, Written,
+                       Font => Viewer_Stamp_Text.Appearance (Items, Values, Viewer_Stamp_Text.Default_Fonts),
+                       Layers => Layers);
          Ok := Written = Pdflib.Success;
       end Fill;
    begin

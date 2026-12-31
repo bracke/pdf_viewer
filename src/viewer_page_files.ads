@@ -1,6 +1,7 @@
 with Imagelib;
 with Viewer_Image_Files;
 with Pdflib.Documents;
+with Pdflib.Optional_Content;
 with Viewer_Files;
 with Viewer_State;
 
@@ -32,9 +33,11 @@ package Viewer_Page_Files is
    --  @param Picture Receives the page as opaque RGBA.
    --  @param Ok Whether it rendered completely.
    --  @param Wanted The resolution asked for, lowered so the page fits Most_Pixels.
+   --  @param Layers The layers switched in the tab, which replace the document's own settings.
    procedure Render
      (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean;
-      Wanted : Long_Float := Export_DPI)
+      Wanted : Long_Float := Export_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
      with Pre => Doc.Is_Open;
 
    --  Write one page as an image: PNG, JPEG or TIFF, as Path's ending names (Viewer_Image_Files).
@@ -46,11 +49,14 @@ package Viewer_Page_Files is
    --  @param DPI The resolution asked for, lowered so the page fits Most_Pixels.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
+   --  @param Layers The layers switched in the tab, which replace the document's own settings.
    --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
    --  opens, Refused (path, permission, repaired document, a missing page or another file) or Failed.
    function Save_Page
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
-      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome;
 
    --  The most pages written as images at once.
    Most_Page_Files : constant := 10_000;
@@ -64,12 +70,15 @@ package Viewer_Page_Files is
    --  @param DPI The resolution asked for, lowered for each page so it fits Most_Pixels.
    --  @param Replace Explicit overwrite approval, for every page's file.
    --  @param Permitted Session export authorization.
+   --  @param Layers The layers switched in the tab, which replace the document's own settings.
    --  @return Ready, Exists when a page's file exists without approval, Needs_Password for an encrypted
    --  document no held password opens, Refused (path, permission, repaired document, more than
    --  Most_Page_Files pages, a page that does not render or another file) or Failed.
    function Save_Pages
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome;
 
    --  Write the document's text, page after page, in the format Path's ending names (Viewer_Document_Files):
    --  UTF-8 text with a form feed between pages, or HTML, RTF or Word with paragraphs and headings. Hidden text
@@ -77,14 +86,17 @@ package Viewer_Page_Files is
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.
    --  @param Source Original PDF path.
-   --  @param Path User-selected output ending in .txt, .html, .htm, .rtf or .docx.
+   --  @param Path User-selected output ending in .txt, .html, .htm, .rtf, .docx, .csv or .xlsx.
    --  @param Replace Explicit overwrite approval.
    --  @param Permitted Session export authorization.
+   --  @param Layers The layers switched in the tab: text of a layer that is off is left out.
    --  @return Ready, Exists without approval, Needs_Password for an encrypted document no held password
    --  opens, Refused (path, permission, repaired document or another file) or Failed.
    function Save_Text
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome;
+      Replace, Permitted : Boolean;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome;
 
    --  Write an unchanged copy of the document.
    --  @param Store Private directory to protect.

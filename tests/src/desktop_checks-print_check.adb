@@ -1,12 +1,17 @@
 with Ada.Environment_Variables;
 with Ada.Text_IO;
+with Hostkit.Host;
+with Hostkit.Printing;
 with Viewer_Printing;
 
 separate (Desktop_Checks)
 --  Ctrl+P finds the printers through a fake lpstat and opens the print dialog on the default one;
 --  page 2, two copies, both sides, A4 and portrait chosen with the keys reach a fake lp, so nothing
---  is printed; the preview shows the one sheet side, and Page Down stays on it.
+--  is printed; the preview shows the one sheet side, and Page Down stays on it. Windows prints through
+--  the system, which no fake stands in for: there the dialog opens on the system's default printer
+--  and nothing is sent.
 procedure Print_Check is
+   On_Windows : constant Boolean := Hostkit.Host."=" (Hostkit.Host.Current, Hostkit.Host.Windows);
    Folder : constant String := Ada.Directories.Full_Name (".") & "/print-" & Viewer_Files.Random_ID;
    Source : constant String := Folder & "/two.pdf";
    Log : constant String := Folder & "/log.txt";
@@ -104,7 +109,13 @@ procedure Print_Check is
                Stage := 1;
             end if;
          when 1 =>
-            if Has_Row ("print_printer") then
+            if Has_Row ("print_printer") and then On_Windows then
+               Assert (Value ("print_printer") = Hostkit.Printing.Default_Printer
+                       or else Hostkit.Printing.Default_Printer = "",
+                       "the system's default printer chosen: " & Value ("print_printer"));
+               Send.Stop := True;
+               Stage := 15;
+            elsif Has_Row ("print_printer") then
                Assert (Value ("print_printer") = "home", "the default printer chosen");
                Assert (Find (Guikit.Draw.Role_Static_Text, Bare (Text ("print_printer"))).Focused,
                        "the printer row ringed");
@@ -172,9 +183,10 @@ begin
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
                                 Observe_Tree => Capture'Access) and then Stage = 15,
            "printed from the dialog" & Stage'Image);
-   Assert (Logged ("-d") and then Logged ("home") and then Logged ("-n") and then Logged ("2")
-           and then Logged ("sides=two-sided-long-edge") and then Logged ("page-ranges=2") and then Logged (Source)
-           and then Logged ("media=A4") and then Logged ("orientation-requested=3"),
+   Assert (On_Windows
+           or else (Logged ("-d") and then Logged ("home") and then Logged ("-n") and then Logged ("2")
+                    and then Logged ("sides=two-sided-long-edge") and then Logged ("page-ranges=2")
+                    and then Logged (Source) and then Logged ("media=A4") and then Logged ("orientation-requested=3")),
            "lp was given the choices");
    Ada.Directories.Delete_Tree (Folder);
 exception

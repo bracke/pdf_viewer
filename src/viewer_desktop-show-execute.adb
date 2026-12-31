@@ -386,6 +386,7 @@ procedure Execute (Op : Command) is
          Measuring := not Measuring;
          Cropping := False;
          Redacting := False;
+         Placing := False;
          Measure_Points := 0;
          Message := To_Unbounded_String (Text (if Measuring then "measure_hint" else "measure_off"));
       elsif Presenting then

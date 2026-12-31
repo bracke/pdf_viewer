@@ -64,7 +64,7 @@ procedure Print_Key is
       Pending_Write := (Kind => Print_Job, Slot => T.Slot, Fills => Fill_List (T), Source => T.Source,
                         Target => To_Unbounded_String (Ada.Directories.Simple_Name (To_String (T.Source))),
                         Data => States (T.Slot).Data, Permitted => Allowed (App, T.Id, Print_Pages),
-                        Job => Print_Choice, others => <>);
+                        Job => Print_Choice, Layers => Viewer_Layers.Choices (T.Layers), others => <>);
       Queued := True;
       Message := To_Unbounded_String (Text ("print_sending"));
       Finish;

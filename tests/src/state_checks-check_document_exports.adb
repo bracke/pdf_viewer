@@ -3,6 +3,8 @@ with Pdflib.Page_Copies.Redactions;
 with Imagelib;
 with Viewer_Exchange;
 with Viewer_Flattenings;
+with Viewer_Page_Files;
+with Pdflib.Optional_Content;
 with Pdflib.Display_Lists;
 with Pdflib.Rendering;
 with Viewer_Redactions;
@@ -26,7 +28,14 @@ procedure Check_Document_Exports is
    Skipped : Natural;
 
    Line : Point_Lists.Vector;
-   function Contents (Path : String) return String is (To_String (F.Read (Path, 16 * 1_048_576)));
+   function Contents (Path : String) return String is
+   begin
+      return To_String (F.Read (Path, 16 * 1_048_576));
+   exception
+      when F.File_Error =>  --  AQ: audited exception boundary. Name the file a check could not read.
+         Assert (False, "could not read " & Path);
+         return "";
+   end Contents;
    function Count (Text : String; Part : String) return Natural is (Ada.Strings.Fixed.Count (Text, Part));
 
    --  Path as Kind, decoded; Label names it in failures.
@@ -354,6 +363,58 @@ begin
             Assert (Count (Part ("word/_rels/document.xml.rels"), "Target=""media/image1.png""") = 1
                     and then Status = Zlib.Ok, "the picture's relationship");
          end;
+         --  The same pages as a spreadsheet: the table's cells as cells, each other line a row of its own.
+         declare
+            CRLF : constant String := [Character'Val (13), Character'Val (10)];
+            Sheet_Path : constant String := Temp & "/rich.csv";
+            Book_Path : constant String := Temp & "/rich.xlsx";
+         begin
+            Assert (Viewer_Page_Files.Save_Text (Store, Inspect (Rich), Rich, Sheet_Path, False, True) = Ready
+                    and then Viewer_Page_Files.Save_Text (Store, Inspect (Rich), Rich, Book_Path, False, True) = Ready,
+                    "the rich pages as CSV and Excel");
+            declare
+               Sheet : constant String := Contents (Sheet_Path);
+               First_Page : constant String := "Report" & CRLF & "In brief" & CRLF & "Name,Age" & CRLF & "Ann,31"
+                 & CRLF & "Bob,45" & CRLF & "After the picture" & CRLF & CRLF;
+            begin
+               Assert (Sheet'Length > First_Page'Length
+                       and then Sheet (Sheet'First .. Sheet'First + First_Page'Length - 1) = First_Page
+                       and then Count (Sheet, CRLF & CRLF & "Left column line 1 text Left column line 2 text") = 1
+                       and then Count (Sheet, "line 4 text" & CRLF & "Right column line 1 text") = 1,
+                       "CSV: the first page's rows, an empty line, then the second page: " & Sheet);
+            end;
+            DOCX_Path_As_Book :
+            declare
+               Saved : constant String := Contents (Book_Path);
+               Output_Book : Ada.Streams.Stream_IO.File_Type;
+            begin
+               --  Part reads DOCX_Path, so the workbook goes there for reading.
+               Ada.Streams.Stream_IO.Create (Output_Book, Ada.Streams.Stream_IO.Out_File, DOCX_Path);
+               String'Write (Ada.Streams.Stream_IO.Stream (Output_Book), Saved);
+               Ada.Streams.Stream_IO.Close (Output_Book);
+               declare
+                  First_Sheet : constant String := Part ("xl/worksheets/sheet1.xml");
+                  Second_Sheet : constant String := Part ("xl/worksheets/sheet2.xml");
+                  Book : constant String := Part ("xl/workbook.xml");
+                  function Cell (Reference, Text : String) return String is
+                    ("<c r=""" & Reference & """ t=""inlineStr""><is><t xml:space=""preserve"">" & Text
+                     & "</t></is></c>");
+               begin
+                  Assert (Status = Zlib.Ok and then Count (Book, "<sheet name=""Page 1""") = 1
+                          and then Count (Book, "<sheet name=""Page 2""") = 1, "Excel: a sheet a page " & Book);
+                  Assert (Count (First_Sheet, "<row r=""3"">" & Cell ("A3", "Name") & Cell ("B3", "Age") & "</row>")
+                          = 1 and then Count (First_Sheet, Cell ("B5", "45")) = 1
+                          and then Count (First_Sheet, Cell ("A6", "After the picture")) = 1
+                          and then Count (Second_Sheet, "<c r=""A1"" t=""inlineStr""><is><t xml:space=""preserve"">"
+                                          & "Left column line 1 text") = 1
+                          and then Count (Second_Sheet, "<c r=""A2"" t=""inlineStr""><is><t xml:space=""preserve"">"
+                                          & "Right column line 1 text") = 1,
+                          "Excel: the table's cells where they stand " & First_Sheet);
+               end;
+            end DOCX_Path_As_Book;
+            D.Delete_File (Sheet_Path);
+            D.Delete_File (Book_Path);
+         end;
          D.Delete_File (Page_Path);
          D.Delete_File (RTF_Path);
          D.Delete_File (DOCX_Path);
@@ -475,6 +536,43 @@ begin
       Assert (Differing (Shown, Flat_Page) < 8, "the flattened page looks as the marked page with its annotations:"
               & Differing (Shown, Flat_Page)'Image);
       D.Delete_File (Flat_Path);
+   end;
+   --  The text and page images follow the layers switched in the tab.
+   declare
+      Layered : constant String := Temp & "/layered.pdf";
+      Words : constant String := Temp & "/layered.txt";
+      Choices : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices;
+   begin
+      Assert (F.Write (Layered, [for B of Fixture_PDFs.Layered => Character'Val (B)]), "layered fixture");
+      declare
+         --  The text saved with Choices, read only once the save is known to have written it.
+         function Saved_Text (Label : String; With_Choices : Boolean) return String is
+            Saved : constant Outcome :=
+              (if With_Choices
+               then Viewer_Page_Files.Save_Text (Store, Inspect (Layered), Layered, Words, True, True, Choices)
+               else Viewer_Page_Files.Save_Text (Store, Inspect (Layered), Layered, Words, True, True));
+         begin
+            Assert (Saved = Ready, Label & " saved: " & Saved'Image);
+            return Contents (Words);
+         end Saved_Text;
+      begin
+         declare
+            Text : constant String := Saved_Text ("the layered text", False);
+         begin
+            Assert (Count (Text, "Alpha words") = 1 and then Count (Text, "Beta words") = 0,
+                    "the text as the document sets its layers: " & Text);
+         end;
+         Choices (1) := (6, True);
+         Choices (2) := (5, False);
+         declare
+            Text : constant String := Saved_Text ("the switched text", True);
+         begin
+            Assert (Count (Text, "Alpha words") = 0 and then Count (Text, "Beta words") = 1,
+                    "the text as the tab switched them: " & Text);
+         end;
+      end;
+      D.Delete_File (Words);
+      D.Delete_File (Layered);
    end;
    D.Delete_File (Two);
    D.Delete_File (Annotated);

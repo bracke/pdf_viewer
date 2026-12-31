@@ -42,6 +42,7 @@ a11y = { path = "../a11ykit" }
 regexp = { path = "../regexp" }
 zlib = { path = "../zlib" }
 cryptolib = { path = "../cryptolib" }
+shaping = { path = "../shaping" }
 messages = { path = "../messages" }
 i18n = { path = "../i18n" }
 httpclient = { path = "../httpclient" }

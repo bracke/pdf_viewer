@@ -494,10 +494,15 @@ package body Viewer_Printing is
    function Print
      (Value : Viewer_State.Snapshot; Source : String; Job : Options;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector; Title : String;
-      Host : Hostkit.Host.Kind := Hostkit.Host.Current) return Viewer_State.Outcome
+      Host : Hostkit.Host.Kind := Hostkit.Host.Current;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome
    is
+      use type Pdflib.Optional_Content.Layer_Id;
       Pages : Choices.Vector;
-      With_Marks : constant Boolean := Job.Marks and then Viewer_Copies.Has_Marks (Value, Fills);
+      Marked : constant Boolean := Job.Marks and then Viewer_Copies.Has_Marks (Value, Fills);
+      --  Printed from a copy when it has marks or the layers were switched.
+      With_Marks : constant Boolean := Marked or else (for some C of Layers => C.Layer /= 0);
       Held : aliased Viewer_Sessions.Secret;
       Found : Boolean;
       Folder : constant String := Hostkit.Fs.Create_Temporary_Directory ("pdf-viewer-print");
@@ -585,7 +590,7 @@ package body Viewer_Printing is
       end if;
       Result := Local.Ready;
       if With_Marks then
-         Result := Viewer_Copies.Write_Copy (Value, Source, Copy, Fills, Key);
+         Result := Viewer_Copies.Write_Copy (Value, Source, Copy, Fills, Key, Marks => Marked, Layers => Layers);
       end if;
       if Result = Local.Ready then
          Result := (if As_Pictures (Value, Host) or else As_Sheets (Job, Host) then With_Printed (Pictures'Access)

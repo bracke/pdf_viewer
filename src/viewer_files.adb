@@ -27,6 +27,11 @@ package body Viewer_Files is
       Store.Root := Null_Unbounded_String;
    end Finalize;
 
+   procedure Release (Store : in out Owner) is
+   begin
+      Finalize (Store);
+   end Release;
+
    function Folder (Store : Owner) return String is (To_String (Store.Root));
 
    function Writable (Store : Owner) return Boolean is (Hostkit.Locks.Is_Held (Store.Guard));

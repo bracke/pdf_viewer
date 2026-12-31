@@ -2,6 +2,8 @@ with Ada.Directories;
 with Ada.Strings.Fixed;
 with Fixture_PDFs;
 with GNAT.OS_Lib;
+with Hostkit.Fs;
+with Hostkit.Host;
 with Pdflib; use Pdflib;
 with Pdflib.Contexts;
 with Pdflib.Documents;
@@ -102,17 +104,26 @@ begin
       begin
          OS.Close (New_FD);
          Require (Written = Data'Length, "replacement write");
-         OS.Rename_File (Other.all, Name.all, Moved);
-         Require (Moved, "replacement rename");
+         Moved := Hostkit.Fs.Replace_File (Other.all, Name.all);
+         --  Windows refuses to replace a file that is open without shared deletion, so there nothing can take
+         --  the open document's place; elsewhere the replacement must be seen.
+         Require (Moved or else Hostkit.Host."=" (Hostkit.Host.Current, Hostkit.Host.Windows), "replacement rename");
+         if not Moved then
+            Ada.Directories.Delete_File (Other.all);
+         end if;
       exception
          when others =>  --  AQ: audited exception boundary. Remove the replacement and propagate.
-            Ada.Directories.Delete_File (Other.all);
+            if Ada.Directories.Exists (Other.all) then
+               Ada.Directories.Delete_File (Other.all);
+            end if;
             OS.Free (Other);
             raise;
       end;
       OS.Free (Other);
+      if Moved then
+         Reject_Stale;
+      end if;
    end;
-   Reject_Stale;
    Cleanup;
 exception
    when others =>  --  AQ: audited exception boundary. Close the document and remove the scratch file.

@@ -21,6 +21,7 @@ plan baseline. This table records the versions actually inspected and built.
 | project_tools | project_tools | project_tools.gpr | 0.1.0 | e10adc26e2ef1ece624a9341f837e29567a21b72 | Processes.Run, Run_Status and Capture for development checks |
 | humanize | humanize | humanize.gpr | 0.5.0 | 60c99ebd3d4080e92b8455fba47adc9c50f19fc3 | Formatting through Guikit |
 | textrender | textrender | textrender.gpr | 1.1.0 | 3db6a70dff43a1fabcf95c437deeb0f76f0e1dc7 | UI fonts through Guikit and PDF fonts through pdflib |
+| shaping | shaping | shaping.gpr | 0.1.0-dev | 0782a6439bef5efb898923f081e8e0f528387086 | Glyphs of joining scripts, such as Hindi and Arabic, through Guikit, 31 December 2026 |
 | imagelib | imagelib | imagelib.gpr | 0.1.0-dev | 2593e255a4e527fd4eb313e59b2bd2bf12a30ab6 | TIFF glyphs through pdflib |
 | jpeglib | jpeglib | jpeglib.gpr | 0.1.0-dev | 12ce7f18d1fde1ee1394dff018c80ec7745809cf | Native JPEG, JPEG 2000 and JBIG2 through pdflib |
 | giflib | giflib | giflib.gpr | 0.1.0-dev | 7dd79761a619c719c89c622e2d913cd95ddd8231 | Native GIF through imagelib |

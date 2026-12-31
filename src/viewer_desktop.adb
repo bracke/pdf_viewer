@@ -269,7 +269,7 @@ package body Viewer_Desktop is
       Insert_Blank_Page, Remove_Blank_Pages, Redact_Areas, Remove_Redactions, Split_PDF, Save_Redacted, Save_Smaller,
       Save_Smaller_Lossless, Save_Flattened, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
       Stamp_Watermark,
-      Stamp_Bates, Export_Comments, Import_Comments, Change_Theme,
+      Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Change_Theme,
       Change_Language, Shortcuts, Show_Settings, Reset_Settings,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
@@ -519,6 +519,7 @@ package body Viewer_Desktop is
       Config.Protect_Copy => Protect_Copy, Config.Unprotect_Copy => Unprotect_Copy,
       Config.Stamp_Footer => Stamp_Footer, Config.Stamp_Header => Stamp_Header,
       Config.Stamp_Watermark => Stamp_Watermark, Config.Stamp_Bates => Stamp_Bates,
+      Config.Stamp_Picture => Stamp_Picture,
       Config.Export_Comments => Export_Comments, Config.Import_Comments => Import_Comments,
       Config.Switch_Pane => Switch_Pane];
    --  The fixed keys: with Ctrl, or Cmd on macOS, and alone.

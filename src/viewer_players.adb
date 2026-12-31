@@ -143,6 +143,8 @@ package body Viewer_Players is
             Before := Played;
          end if;
          Current := Value;
+         --  Where it stands first, so whoever sees the new phase sees where the media stopped.
+         Link.Set_Position (Played);
          Link.Set_Phase (Value);
       end Change;
 

@@ -7,7 +7,8 @@ with Pdflib.Text;
 --  A document's text as a word processor or browser reads it, written as HTML, RTF or Word (.docx), chosen by the
 --  file's ending, or as plain text. From the lines and glyphs pdflib extracts it recovers headings and paragraphs,
 --  each run of text in its font's family, weight, slant, size and colour, tables of aligned cells, pages set in two
---  columns, and the pictures placed on the page where they stand.
+--  columns, and the pictures placed on the page where they stand. Its tables also go to a spreadsheet, as CSV or
+--  Excel (.xlsx).
 package Viewer_Document_Files is
 
    --  A text file format.
@@ -15,9 +16,15 @@ package Viewer_Document_Files is
    --  @enum HTML A web page: headings, paragraphs, tables and pictures, a rule between pages.
    --  @enum RTF Rich text: as HTML, page breaks between pages.
    --  @enum DOCX A Word document (Office Open XML): as RTF.
-   type Text_Format is (Plain, HTML, RTF, DOCX);
+   --  @enum CSV A spreadsheet's comma-separated values (RFC 4180, UTF-8): a table's cells as cells, each other
+   --  block as a row of one cell, an empty row between pages.
+   --  @enum XLSX An Excel workbook (Office Open XML): as CSV, a sheet for each page.
+   type Text_Format is (Plain, HTML, RTF, DOCX, CSV, XLSX);
 
-   --  Whether a path ends in .txt, .html, .htm, .rtf or .docx, in any case.
+   --  The spreadsheet formats, which keep no pictures.
+   subtype Sheet_Format is Text_Format range CSV .. XLSX;
+
+   --  Whether a path ends in .txt, .html, .htm, .rtf, .docx, .csv or .xlsx, in any case.
    --  @param Path The path.
    --  @return True for one of them.
    function Is_Text_Path (Path : String) return Boolean;

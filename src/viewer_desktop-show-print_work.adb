@@ -16,7 +16,8 @@ begin
       Request.Result := Local.Ready;
    elsif Request.Permitted then
       Request.Result := Viewer_Printing.Print
-        (Request.Data, To_String (Request.Source), Request.Job, Request.Fills, To_String (Request.Target));
+        (Request.Data, To_String (Request.Source), Request.Job, Request.Fills, To_String (Request.Target),
+         Layers => Request.Layers);
    else
       Request.Result := Local.Refused;
    end if;

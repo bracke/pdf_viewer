@@ -116,7 +116,7 @@ procedure State_Checks is
       Config.Pen_Width := 8;
       Config.Image_DPI := 600;
       Assert (Settings.Save (Store, Config) and then Settings.Load (Second, Loaded)
-              and then Loaded.Recent.First_Element = Original and then Config.Bindings = Loaded.Bindings
+              and then Loaded.Recent.First_Element = D.Full_Name (Original) and then Config.Bindings = Loaded.Bindings
               and then not Loaded.Separate_Cover and then Loaded.Pen_Color = 1 and then Loaded.Pen_Width = 8
               and then Loaded.Image_DPI = 600,
               "preferences");
@@ -781,10 +781,15 @@ begin
            and then not Settings.Load (Store, Loaded) and then not Loaded.Writable
            and then not Settings.Save (Store, Loaded), "future preferences");
    S.Shutdown (App);
+   --  Windows removes no file that is open, the writer lock included.
+   F.Release (Store);
+   F.Release (Second);
    D.Delete_Tree (Temp);
 exception
    when others =>  --  AQ: audited exception boundary. Stop the session and remove its profile before propagating.
       S.Shutdown (App);
+      F.Release (Store);
+      F.Release (Second);
       if D.Exists (Temp) then
          D.Delete_Tree (Temp);
       end if;

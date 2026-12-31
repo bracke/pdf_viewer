@@ -23,12 +23,13 @@ begin
          return Viewer_Copies.Save (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.Fills);
       when Write_PNG =>
          return Viewer_Page_Files.Save_Page
-           (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted, Item.DPI);
+           (Store, Item.Data, Source, Target, Item.Page, Item.Replace, Item.Permitted, Item.DPI, Item.Layers);
       when Write_All_PNG =>
          return Viewer_Page_Files.Save_Pages
-           (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.DPI);
+           (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.DPI, Item.Layers);
       when Write_Text =>
-         return Viewer_Page_Files.Save_Text (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted);
+         return Viewer_Page_Files.Save_Text
+           (Store, Item.Data, Source, Target, Item.Replace, Item.Permitted, Item.Layers);
       when Write_Copy =>
          return Viewer_Page_Files.Save_As (Store, Item.Data, Source, Target, Item.Replace);
       when Write_In_Place | Write_Pages_In_Place =>
@@ -61,9 +62,23 @@ begin
          return Viewer_Page_Copies.Save_Protected
            (Store, Item.Data, Source, Target, Item.Replace, Remove => Item.Kind = Write_Unprotected);
       when Write_Stamped =>
-         return Viewer_Page_Copies.Save_Stamped
-           (Store, Item.Data, Source, Target, Item.Stamp, Item.Replace,
-            Viewer_Stamp_Text.Stamp_Fonts (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf")));
+         declare
+            Stamp : Pdflib.Page_Copies.Stamping := Item.Stamp;
+         begin
+            --  A picture's bytes come from the file chosen for it; one too large to read is left empty, which
+            --  the copy refuses.
+            for Picture of Stamp.Pictures loop
+               begin
+                  Picture.Data := Viewer_Files.Read (To_String (Item.Other), Pdflib.Page_Copies.Max_Picture_Bytes);
+               exception
+                  when Viewer_Files.File_Error =>
+                     Picture.Data := Null_Unbounded_String;
+               end;
+            end loop;
+            return Viewer_Page_Copies.Save_Stamped
+              (Store, Item.Data, Source, Target, Stamp, Item.Replace,
+               Viewer_Stamp_Text.Stamp_Fonts (Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf")));
+         end;
       when Write_Comments =>
          return Viewer_Exchange.Save (Store, Item.Data, Source, Target, Item.Replace);
       when Write_Attachment =>

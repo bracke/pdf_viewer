@@ -726,3 +726,77 @@ document's layers, joined across merged documents with their base states.
 - CI: run 52942775189 failed to build on Linux and Windows because the
   workflow pinned pdflib before D68. The pin is moved; it needs pdflib's D69 to
   D71 commit once pushed.
+
+## Printing and exports follow layers, and spreadsheets, 31 December 2026
+
+At the user's request ("do printing following layers, spreadsheet export"),
+printing, page images and the text exports use the layers switched in Details,
+and "Save the text as" writes CSV and Excel spreadsheets.
+
+pdflib D72 lets Annotation_Copies.Write start a copy with layer choices: its
+update names a new /OCProperties whose /D lists each chosen group in /ON or
+/OFF and whose /AS usage entries leave the chosen groups out, so the copy
+shows them as chosen when viewed and printed. Printing writes that copy when
+layers were switched, with or without the marks as the job asks, and the
+pictures printed or exported are drawn with the choices; the text export
+builds its pages with them. The PDF copies keep the document's own settings.
+
+The spreadsheet formats reuse the table finding of the Word export: a table's
+cells go in their cells, below the rows before it, every other heading or
+paragraph in a row of one cell, and pictures are not cut. CSV (RFC 4180,
+UTF-8, CR LF) puts an empty row between pages; the Excel workbook has a sheet
+a page of inline strings, zipped as the Word package is.
+
+- State_Checks.Check_Printing passed: a print with Beta switched on and Alpha
+  off hands lp a copy whose layers start "Alpha off, Beta on", without notes;
+  without switches the document itself goes.
+- State_Checks.Check_Document_Exports passed: the layered fixture's text
+  follows the switches; the rich fixture as CSV starts with its six rows and
+  "Name,Age", and as Excel has a sheet a page with the table at A3:B5.
+- pdflib D72-01 passed with pdflib's 323 tests; fault check: the /AS entries'
+  groups kept failed D72-01 ("VIEW: the copy wwrrrr").
+- Fault checks, each restored: printing without the layer choices failed A07
+  ("printed with the layers switched"); the text export without them failed
+  A07 ("the text as the tab switched them").
+- The suite passed 13 of 13 on Linux.
+- Windows CI fixes for run 52960084828's eight failures, still to be seen on
+  Windows: .gitattributes checks every file out byte for byte (the toolbar
+  icons' CR LF broke their parser); the checks release the writer lock before
+  removing their folders; paths are compared as Windows spells them; the
+  replaced-source fixture uses Hostkit's replacing rename; and the print check
+  stops at the dialog on Windows, where no stand-in spooler runs.
+
+## Pictures on pages, 31 December 2026
+
+At the user's request ("do 2", placing a picture on a page), "Save a copy with
+a picture as" puts a picture in a box drawn on a page into a new PDF.
+
+pdflib D73 gives Page_Copies.Stamping a list of pictures, each an encoded image
+Imagelib decodes, a page (or every page), a box on the page as shown and an
+opacity. Each is written once as a FlateDecode RGB image with a DeviceGray soft
+mask when it is not opaque, and the stamp form of D61 draws it fitted into its
+box, proportions kept and centred.
+
+The command uses the two clicks of cropping and redaction: the box is canonical,
+on the page clicked, which is the space the stamp form draws in. The picture
+file is checked to exist when its path is given and read on the writer's
+thread as the copy is written; one that does not decode is refused.
+
+- pdflib D73-01 (placement, transparency, fading, every page with a page turned
+  by /Rotate) and D73-02 (refusals) passed with pdflib's 325 tests; fault
+  checks: no soft mask failed D73-01 ("the pictures as images with their
+  transparency"), a picture stretched to its box failed it ("keeps its
+  proportions").
+- CI run 52960084828: Linux passed; macOS on ARM passed 12 of 13, the media
+  check reading a pause before the player had posted where it stopped, which
+  Viewer_Players now posts before the phase; macOS on Intel aborted at once
+  without output, so CI now prints macOS's crash report when the suite fails.
+- Desktop_Checks.Picture_Check passed in A04, with the suite at 13 of 13: the
+  command switched off with Escape and on again, a box of one click refused,
+  a box around the page's middle drawn, a path with no picture refused, and
+  the red picture saved; the copy is red at the middle, the page's at its
+  corners, and keeps its text. Fault checks, each restored: the picture file
+  not read failed A04 (the copy refused, stage 23); the box put at the page's
+  left edge failed it ("the picture at the page's middle").
+- Guikit's e3080aa draws joining scripts through the new shaping crate, which
+  every application pins; the three manifests now pin it.

@@ -18,6 +18,9 @@ package Viewer_Files is
    --  @param Store Lock holder.
    --  @return True only while holding the writer lock.
    function Writable (Store : Owner) return Boolean;
+   --  Release the writer lock and forget the folder, so the folder can be removed; Acquire takes it again.
+   --  @param Store Lock holder.
+   procedure Release (Store : in out Owner);
    --  Retrieve the directory prefix.
    --  @param Store Open store.
    --  @return Directory with separator, or empty when unavailable.

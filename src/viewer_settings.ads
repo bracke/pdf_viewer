@@ -149,6 +149,7 @@ package Viewer_Settings is
    --  @enum Stamp_Header Save a copy with a header on every page.
    --  @enum Stamp_Watermark Save a copy with a faint watermark across every page.
    --  @enum Stamp_Bates Save a copy with Bates numbers in the corner of every page.
+   --  @enum Stamp_Picture Save a copy with a picture, such as a logo or a signature, in a box drawn on a page.
    --  @enum Export_Comments Save the marks as an XFDF or FDF file other PDF readers import.
    --  @enum Import_Comments Add the annotations of an XFDF or FDF file as marks.
    --  @enum Switch_Pane Work in the other pane of a split view.
@@ -178,7 +179,7 @@ package Viewer_Settings is
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
                    Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
-                   Stamp_Watermark, Stamp_Bates, Export_Comments, Import_Comments, Reflow_View,
+                   Stamp_Watermark, Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Reflow_View,
                    Save_Flattened);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;

@@ -54,7 +54,7 @@ function Enabled (Op : Command) return Boolean is
          when Protect_Copy => Change_Enabled (Viewer_Copies.Protection),
          when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)
            and then States (Tabs (Current).Slot).Data.Encrypted,
-         when Stamp_Footer .. Stamp_Bates => Change_Enabled (Viewer_Copies.Modify),
+         when Stamp_Footer .. Stamp_Picture => Change_Enabled (Viewer_Copies.Modify),
          when Export_Comments => Has_State,
          when Import_Comments => Can_Edit,
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,

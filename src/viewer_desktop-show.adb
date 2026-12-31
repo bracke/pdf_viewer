@@ -85,6 +85,8 @@ is
       Page : Positive := 1;
       --  The resolution of page images.
       DPI : Positive range 36 .. 1200 := 150;
+      --  The layers switched in the tab, which printing and page and text exports follow.
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
       --  The chosen pages of a new PDF of pages, and the other document of a merge with its page list.
       Choices : Pdflib.Page_Copies.Choice_Vectors.Vector;
@@ -249,7 +251,7 @@ is
       elsif Intent = Save_Flattened then "flattened_hint"
       elsif Intent = Sign_Copy then (if Length (Pending_Other) = 0 then "sign_key_hint" else "sign_target_hint")
       elsif Intent = Protect_Copy then "protect_hint" elsif Intent = Unprotect_Copy then "unprotect_hint"
-      elsif Intent in Stamp_Footer .. Stamp_Bates then
+      elsif Intent in Stamp_Footer .. Stamp_Picture then
         (if Length (Pending_Other) > 0 then "stamp_target_hint"
          else Ada.Characters.Handling.To_Lower (Intent'Image) & "_hint")
       elsif Intent = Export_Comments then "export_comments_hint"
@@ -310,10 +312,13 @@ is
    Measure_Points, Measure_Page : Natural := 0;
    Measure_From, Measure_To : Geometry.Point := (0.0, 0.0);
    --  Cropping takes two clicks too: Crop_Points of them so far, the first at Crop_From on Crop_Page.
-   --  Marking areas for redaction takes the same two clicks.
-   Cropping, Redacting : Boolean := False;
+   --  Marking areas for redaction takes the same two clicks, and so does the box of a picture to place, which
+   --  Placing ends with Place_Box on Place_Page, canonical, for the dialogs that follow.
+   Cropping, Redacting, Placing : Boolean := False;
    Crop_Points, Crop_Page : Natural := 0;
    Crop_From : Geometry.Point := (0.0, 0.0);
+   Place_Page : Positive := 1;
+   Place_Box : Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
    --  A forward search still to show in the first tab: its source file and
    --  line, with Line = 0 once it is done.
    Forward_File : Unbounded_String;

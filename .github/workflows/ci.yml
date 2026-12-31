@@ -156,12 +156,14 @@ jobs:
           clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
           clone_at textrender c9b7cc165e5dfb0522cd8afe59c3c03d34c7ac68
           clone_at guikit 9dc23e974bd4b0dbd1631115551759ea4434b69f
+          # Pinned by the manifests for guikit's joining scripts; this guikit does not build it yet.
+          clone_at shaping 400097f2577878594de765406a394c0701a8ffec
           clone_at regexp da252cface76b32991eb4bb7f0f8c82aa65192e6
           clone_at hostkit 0f1dfe8683775074973ac15e15609ad0ad778364
           # The a11y crate keeps the historical a11ykit repository name.
           clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
           # Documents: pdflib and its codecs, and the files the viewer writes.
-          clone_at pdflib 06ac1a05f75dde9163e4a37ac486b0b89d0debed
+          clone_at pdflib 12b757dec31c83d64880c61d68170d374ba8f9ea
           clone_at zlib 46fb5585bfbdadaaf160a0ca68938e01b285f126
           clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
           clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd
@@ -288,6 +290,13 @@ jobs:
         shell: bash
         working-directory: pdf_viewer/tests
         run: ./bin/pdf_viewer_tests
+
+      - name: Show the crash report (macOS)
+        # The suite has stopped with a bare abort on Intel macOS and printed nothing; the report macOS keeps
+        # names the thread and frames that aborted.
+        if: failure() && runner.os == 'macOS'
+        shell: bash
+        run: tail -n 400 ~/Library/Logs/DiagnosticReports/pdf_viewer_tests*
 
       - name: Live GPU smoke (Linux, software Vulkan)
         # The full GLFW + Vulkan path under Xvfb with Mesa's lavapipe. The job

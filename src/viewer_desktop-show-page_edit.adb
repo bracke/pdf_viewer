@@ -42,12 +42,14 @@ begin
       when Crop_Pages =>
          Cropping := not Cropping;
          Redacting := False;
+         Placing := False;
          Crop_Points := 0;
          Measuring := False;
          Message := To_Unbounded_String (Text (if Cropping then "crop_hint" else "crop_off"));
       when Redact_Areas =>
          Redacting := not Redacting;
          Cropping := False;
+         Placing := False;
          Crop_Points := 0;
          Measuring := False;
          Message := To_Unbounded_String (Text (if Redacting then "redact_hint" else "redact_off"));

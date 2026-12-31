@@ -42,7 +42,8 @@ package body Viewer_Page_Files is
 
    procedure Render
      (Doc : Pdflib.Documents.Document; Page : Positive; Picture : out Imagelib.Image; Ok : out Boolean;
-      Wanted : Long_Float := Export_DPI)
+      Wanted : Long_Float := Export_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
    is
       Descriptor : Pdflib.Pages.Page_Descriptor;
       List : Pdflib.Display_Lists.Display_List;
@@ -61,11 +62,11 @@ package body Viewer_Page_Files is
          if DPI = 0.0 then
             return;
          end if;
-         List.Build (Doc, Page, Log, Result, Image_Resolution => DPI / 72.0);
+         List.Build (Doc, Page, Log, Result, Image_Resolution => DPI / 72.0, Layers => Layers);
          if Result = Pdflib.Unsupported_Feature then
             --  As on screen: what pdflib can draw, the rest left out.
             List.Build (Doc, Page, Log, Result, Mode => Pdflib.Display_Lists.Best_Effort,
-                        Image_Resolution => DPI / 72.0);
+                        Image_Resolution => DPI / 72.0, Layers => Layers);
          end if;
       end if;
       if Result in Pdflib.Success | Pdflib.Incomplete_Rendering and then List.Is_Built then
@@ -179,11 +180,12 @@ package body Viewer_Page_Files is
    --  Page as an image in Format, through Put.
    procedure Put_Page
      (Doc : Pdflib.Documents.Document; Page : Positive; Format : Viewer_Image_Files.Image_Format;
-      DPI : Viewer_Image_Files.Resolution; Put : not null access procedure (Data : String); Ok : out Boolean)
+      DPI : Viewer_Image_Files.Resolution; Put : not null access procedure (Data : String); Ok : out Boolean;
+      Layers : Pdflib.Optional_Content.Layer_Choices)
    is
       Picture : Imagelib.Image;
    begin
-      Render (Doc, Page, Picture, Ok, Long_Float (DPI));
+      Render (Doc, Page, Picture, Ok, Long_Float (DPI), Layers);
       if Ok then
          declare
             Data : constant Imagelib.Byte_Array :=
@@ -198,7 +200,9 @@ package body Viewer_Page_Files is
 
    function Save_Page
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String; Page : Positive;
-      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome
    is
       procedure Fill
         (Doc : Pdflib.Documents.Document; Input : in out Viewer_Sources.File;
@@ -206,7 +210,7 @@ package body Viewer_Page_Files is
       is
          pragma Unreferenced (Input);
       begin
-         Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok);
+         Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok, Layers);
       end Fill;
       function Write is new Write_Checked (Viewer_Image_Files.Ending (Path), Fill);
    begin
@@ -218,7 +222,9 @@ package body Viewer_Page_Files is
 
    function Save_Pages
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI) return Viewer_State.Outcome
+      Replace, Permitted : Boolean; DPI : Viewer_Image_Files.Resolution := Default_DPI;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome
    is
       Ending : constant String := Viewer_Image_Files.Ending (Path);
       --  The path chosen names no file of its own, so only its form counts here.
@@ -255,7 +261,7 @@ package body Viewer_Page_Files is
             Rendered : Boolean := True;
             procedure Produce (Put : not null access procedure (Data : String); Ok : out Boolean) is
             begin
-               Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok);
+               Put_Page (Doc, Page, Viewer_Image_Files.Format_Of (Path), DPI, Put, Ok, Layers);
                Rendered := Ok;
             end Produce;
          begin
@@ -274,7 +280,9 @@ package body Viewer_Page_Files is
 
    function Save_Text
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path : String;
-      Replace, Permitted : Boolean) return Viewer_State.Outcome
+      Replace, Permitted : Boolean;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome
    is
       Format : constant Viewer_Document_Files.Text_Format :=
         (if Viewer_Document_Files.Is_Text_Path (Path) then Viewer_Document_Files.Format_Of (Path)
@@ -297,7 +305,8 @@ package body Viewer_Page_Files is
                if Page > 1 and then Format = Viewer_Document_Files.Plain then
                   Put ([1 => Character'Val (12)]);
                end if;
-               List.Build (Doc, Page, Log, Code, Mode => Pdflib.Display_Lists.Best_Effort, Annotations => False);
+               List.Build (Doc, Page, Log, Code, Mode => Pdflib.Display_Lists.Best_Effort, Annotations => False,
+                           Layers => Layers);
                if Code in Pdflib.Success | Pdflib.Incomplete_Rendering then
                   Pdflib.Text.Extract (List, Data, Log, Code, (Include_Invisible => False, others => <>));
                   Read := Code in Pdflib.Success | Pdflib.Incomplete_Rendering | Pdflib.Incomplete_Text;
@@ -307,7 +316,10 @@ package body Viewer_Page_Files is
                      Put (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode (Pdflib.Text.Text (Data)));
                   end if;
                elsif Read then
-                  Viewer_Document_Files.Add_Page (List, Data, Pictures_Of (List), Written_Document);
+                  Viewer_Document_Files.Add_Page
+                    (List, Data,
+                     (if Format in Viewer_Document_Files.Sheet_Format then Viewer_Document_Files.Picture_Vectors.Empty
+                      else Pictures_Of (List)), Written_Document);
                else
                   --  An empty page still begins a page of its own.
                   Viewer_Document_Files.Add_Empty_Page (Written_Document);

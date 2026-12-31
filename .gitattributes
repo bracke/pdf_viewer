@@ -1,0 +1,3 @@
+# Every file is checked out byte for byte, on Windows too: the icons, catalogs and fixtures the programs and tests
+# read keep their LF line ends, and no PDF fixture is changed.
+* -text

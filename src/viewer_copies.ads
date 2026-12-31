@@ -2,6 +2,7 @@ with Ada.Containers.Indefinite_Ordered_Sets;
 with Pdflib.Annotation_Copies;
 with Pdflib.Contexts;
 with Pdflib.Documents;
+with Pdflib.Optional_Content;
 with Pdflib.Security;
 with Viewer_Files;
 with Viewer_Sessions;
@@ -115,10 +116,15 @@ package Viewer_Copies is
    --  @param Path Where to write; replaced if present.
    --  @param Fills Field values entered in the tab.
    --  @param Key The password, as for Open.
+   --  @param Marks Whether the marks, field values and annotation changes go in; without them only the layers
+   --  change.
+   --  @param Layers The layers switched in the tab, which the copy starts with (pdflib D72).
    --  @return Ready, Needs_Password, Refused or Failed, as for Save.
    function Write_Copy
      (Value : Viewer_State.Snapshot; Source, Path : String; Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector;
-      Key : access constant Viewer_Sessions.Secret := null) return Viewer_State.Outcome;
+      Key : access constant Viewer_Sessions.Secret := null; Marks : Boolean := True;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome;
    --  Write the copy.
    --  @param Store Private directory to protect.
    --  @param Value Frozen state of the document.

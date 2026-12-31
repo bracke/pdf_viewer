@@ -2,9 +2,19 @@
 
 ## Unreleased
 
+* "Save a copy with a picture as" (pdflib D73): two clicks draw a box on the page, then a PNG, JPEG or other picture
+  goes into it, fitted with its proportions kept and its transparency kept, in a new PDF.
+* The media player gives where it stopped before it says it has paused or ended, so a pause read at once is where
+  the sound stopped.
+* CI prints macOS's crash report when the suite aborts there.
+* Guikit draws joining scripts through the shaping crate, which the three manifests now pin.
+* Spreadsheets: "Save the text as" with a path ending in .csv or .xlsx writes the tables' cells as cells, each other
+  line a row of one cell; CSV puts an empty row between pages, and Excel a sheet for each page.
+* Printing, page images and the text exports follow the layers switched in Details. A printed PDF is a copy that
+  starts with them (pdflib D72), without marks when marks are left out.
 * Layers (pdflib D69): Details lists a document's layers, indented as it groups them, and Enter or a click switches
   one on or off; the page, thumbnails, text and reflow view follow. Groups of which one may be on and locked layers
-  keep their rules. Printing and exports still use the document's own setting.
+  keep their rules.
 * "Save flattened copy as" (pdflib D70) writes a copy whose comments, marks and filled-in fields are drawn into its
   pages and can no longer be changed; links stay and the form is left out.
 * Reflow view: Ctrl+Alt+R shows the page's text wrapped to the window in one column, headings in colour, tables

@@ -62,8 +62,31 @@ function Crop_Click return Boolean is
          Message := To_Unbounded_String (Text ("area_marked"));
       end if;
    end Mark_Area;
+   --  The box with canonical corners A and B on this page for a picture, then the dialog for its file.
+   procedure Place (A, B : Geometry.Point) is
+      Box : constant Geometry.Rectangle :=
+        ((Long_Float'Min (A.X, B.X), Long_Float'Min (A.Y, B.Y)),
+         (Long_Float'Max (A.X, B.X), Long_Float'Max (A.Y, B.Y)));
+   begin
+      Crop_Points := 0;
+      if Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
+         Message := To_Unbounded_String (Text ("picture_too_small"));
+      else
+         Placing := False;
+         Place_Page := Tab.Page;
+         Place_Box := Box;
+         Intent := Stamp_Picture;
+         Pending_Other := Null_Unbounded_String;
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+         Dialog := Export_Path;
+      end if;
+   end Place;
 begin
-   if not (Cropping or else Redacting) or else Tab.Mapping.Width = 0 or else Info.Pages = 0 or else not On_Canvas then
+   if not (Cropping or else Redacting or else Placing) or else Tab.Mapping.Width = 0 or else Info.Pages = 0
+     or else not On_Canvas
+   then
       return False;
    end if;
    Find_Page;
@@ -74,6 +97,8 @@ begin
          Message := To_Unbounded_String (Text ("loading"));
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Redacting then
          Mark_Area (Crop_From, P);
+      elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Placing then
+         Place (Crop_From, P);
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page then
          Finish (Geometry.Apply (Page.From_Canonical, Crop_From), Geometry.Apply (Page.From_Canonical, P));
       else

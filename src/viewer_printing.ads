@@ -3,6 +3,7 @@ with Hostkit;
 with Hostkit.Host;
 with Hostkit.Printing;
 with Pdflib.Annotation_Copies;
+with Pdflib.Optional_Content;
 with Pdflib.Page_Copies;
 with Viewer_State;
 
@@ -137,13 +138,16 @@ package Viewer_Printing is
    --  @param Fills Field values entered in the tab.
    --  @param Title The job's name in the queue.
    --  @param Host The system, which decides how the pages travel.
+   --  @param Layers The layers switched in the tab: the pages are printed from a copy that starts with them.
    --  @return Ready when the printer's queue took the job; Needs_Password for an encrypted
    --  document that opens only with its password, which the caller holds in Viewer_Copies.Save_Key;
    --  Refused for a page list that does not read or a changed source; Failed otherwise.
    function Print
      (Value : Viewer_State.Snapshot; Source : String; Job : Options;
       Fills : Pdflib.Annotation_Copies.Fill_Vectors.Vector; Title : String;
-      Host : Hostkit.Host.Kind := Hostkit.Host.Current) return Viewer_State.Outcome;
+      Host : Hostkit.Host.Kind := Hostkit.Host.Current;
+      Layers : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices)
+      return Viewer_State.Outcome;
 
    --  Whether a job goes as pictures rather than as a PDF.
    --  @param Value The document's state.

@@ -41,6 +41,7 @@ regexp = { path = "../../regexp" }
 pdf_viewer = { path = ".." }
 zlib = { path = "../../zlib" }
 cryptolib = { path = "../../cryptolib" }
+shaping = { path = "../../shaping" }
 messages = { path = "../../messages" }
 i18n = { path = "../../i18n" }
 httpclient = { path = "../../httpclient" }

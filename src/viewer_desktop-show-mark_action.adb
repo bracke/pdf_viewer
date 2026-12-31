@@ -91,6 +91,14 @@ begin
          Viewer_Copies.New_Key.Drop;
          Viewer_Copies.New_Owner_Key.Drop;
          Dialog := Export_Path;
+      when Stamp_Picture =>
+         --  Two clicks give the picture's box on a page (Crop_Click), then the picture file and the new PDF.
+         Placing := not Placing;
+         Cropping := False;
+         Redacting := False;
+         Crop_Points := 0;
+         Measuring := False;
+         Message := To_Unbounded_String (Text (if Placing then "stamp_picture_place" else "stamp_picture_off"));
       when Stamp_Footer .. Stamp_Bates =>
          --  The text first, then the new PDF.
          Pending_Other := Null_Unbounded_String;

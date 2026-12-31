@@ -2,6 +2,9 @@ with Ada.Environment_Variables;
 with Ada.Text_IO;
 with Hostkit;
 with Hostkit.Host;
+with Fixture_PDFs;
+with Pdflib.Layers;
+with Pdflib.Optional_Content;
 with Pdflib.Testing.Encryptor;
 with Pdflib.Testing.Writer;
 with Viewer_Printing;
@@ -68,6 +71,24 @@ procedure Check_Printing is
       Pdflib.Annotations.Get_Annotations (Doc, 1, List, Log_List, Code);
       return List.Length;
    end Spooled_Notes;
+
+   --  The layers of a spooled PDF as "name:on" or "name:off", in order.
+   function Spooled_Layers (Path : String) return String is
+      Doc : Pdflib.Documents.Document;
+      List : Pdflib.Layers.Layer_List;
+      Log_List : Pdflib.Diagnostics.Diagnostic_List;
+      Text : Unbounded_String;
+   begin
+      Pdflib.Documents.Open_File (Doc, Path, Pdflib.Limits.Default_Profile, Code, Repair => False);
+      Assert (Code = Pdflib.Success, "spooled PDF opens " & Code'Image);
+      Pdflib.Layers.Get_Layers (Doc, List, Log_List, Code);
+      for I in 1 .. List.Length loop
+         Append (Text, Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode
+                   (Ada.Strings.Wide_Wide_Unbounded.To_Wide_Wide_String (List.Element (I).Name))
+                 & (if List.Element (I).Initially_On then ":on " else ":off "));
+      end loop;
+      return To_String (Text);
+   end Spooled_Layers;
 
    procedure Reset_Spool is
    begin
@@ -137,6 +158,25 @@ begin
    Reset_Spool;
    Assert (P.Print (Marked, Two_Pages, Job, Empty, "Two", Hostkit.Host.Linux) = Ready
            and then Has (Logged, Two_Pages), "marks left out on request");
+   --  Layers switched in the tab: printed from a copy that starts with them, without marks when asked.
+   declare
+      Layered : constant String := Temp & "/print-layers.pdf";
+      Choices : Pdflib.Optional_Content.Layer_Choices := Pdflib.Optional_Content.No_Layer_Choices;
+   begin
+      Assert (F.Write (Layered, [for B of Fixture_PDFs.Layered => Character'Val (B)]), "layered fixture");
+      Choices (1) := (6, True);
+      Choices (2) := (5, False);
+      Reset_Spool;
+      Assert (P.Print (Inspect (Layered), Layered, Job, Empty, "Layers", Hostkit.Host.Linux, Choices) = Ready,
+              "printed with the layers switched");
+      Assert (Spooled_Layers (Spool & "/spooled-1.pdf") = "Alpha:off Beta:on Gamma:on Delta:off ",
+              "the PDF lp was given starts with the tab's layers: " & Spooled_Layers (Spool & "/spooled-1.pdf"));
+      Assert (Spooled_Notes (Spool & "/spooled-1.pdf") = 0, "and without marks");
+      Reset_Spool;
+      Assert (P.Print (Inspect (Layered), Layered, Job, Empty, "Layers", Hostkit.Host.Linux) = Ready
+              and then Has (Logged, Layered), "without switched layers the document itself");
+      D.Delete_File (Layered);
+   end;
    --  A queue that refuses.
    Env.Set ("FAKE_SPOOLER_EXIT", "1");
    Assert (P.Print (Marked, Two_Pages, Job, Empty, "Two", Hostkit.Host.Linux) = Failed, "a refusing queue");
