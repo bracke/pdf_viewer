@@ -173,7 +173,7 @@ jobs:
           clone_at tomllib e79115f9a823e14435e8bee077cec7fa68f5c1be
           # Media in documents: videolib and its audiolib.
           clone_at videolib bcca58ac1a4ea2d6963ea7bf6f63f5e2f2099efd
-          clone_at audiolib e2673d7ce66d0a3e51c3be6ea1c6bb1b91fd1636
+          clone_at audiolib f5d0d9c4f28a4cd16c04249f6ea96bf81acea968
           # Revocation checks, and i18n's pre-build tools (download_tzdb:
           # httpclient with ssllib and truststores, tarlib, awklib on regexp).
           clone_at httpclient f18937757194b441d92f50cdd2e4c609b57c0741
