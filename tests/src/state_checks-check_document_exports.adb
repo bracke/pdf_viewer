@@ -178,6 +178,8 @@ begin
          D.Delete_File (Viewer_Page_Copies.Part_Path (JPEG_Path, 1));
          D.Delete_File (Viewer_Page_Copies.Part_Path (JPEG_Path, 2));
          D.Delete_File (Temp & "/low.tif");
+         --  Windows deletes no file that is still open.
+         Pdflib.Documents.Close (Doc);
          D.Delete_File (Boxed);
       end;
       --  Text in a base font the document does not embed, drawn from the bundled standard fonts.
