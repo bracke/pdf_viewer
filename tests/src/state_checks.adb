@@ -772,7 +772,7 @@ begin
 
    Check_Recovery;
    Check_Settings_Form;
-   Config.Recent.Append (Original);
+   Config.Recent.Append (D.Full_Name (Original));
    Assert (not Settings.Save (Store, Config), "duplicate recent paths");
    Config.Recent.Clear;
    Assert (Settings.Save (Store, Config)
