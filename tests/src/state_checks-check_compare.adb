@@ -1,9 +1,11 @@
 with Ada.Containers;
 with Pdflib.Testing.Writer;
+with Pdflib.Text;
 with Viewer_Compare;
 separate (State_Checks)
 --  Comparing versions: the diff of word lists, short and long enough to be split at unique words, the cap on
---  changes, the changes' kinds, pages, text and boxes, and two real PDFs compared without being written.
+--  changes, the changes' kinds, pages, text and boxes, two real PDFs compared without being written, and their
+--  drawing compared.
 procedure Check_Compare is
    package C renames Viewer_Compare;
    use type C.Change_Kind;
@@ -52,21 +54,28 @@ procedure Check_Compare is
       return Result;
    end Diffed;
 
-   --  A two-page PDF whose pages show First and Second.
-   function Document (First, Second : String) return String is
+   --  A PDF whose first two pages show First and Second, the first with Mark drawn after its words, and a third,
+   --  blank page when Blank_Third.
+   function Document (First, Second : String; Mark : String := ""; Blank_Third : Boolean := False) return String is
       W : Pdflib.Testing.Writer.Writer;
       Page : constant String := "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] "
         & "/Resources << /Font << /F 7 0 R >> >> /Contents ";
    begin
       W.Header;
       W.Object (1, "<< /Type /Catalog /Pages 2 0 R >>");
-      W.Object (2, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>");
+      W.Object (2, (if Blank_Third then "<< /Type /Pages /Kids [3 0 R 4 0 R 8 0 R] /Count 3 >>"
+                    else "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>"));
       W.Object (3, Page & "5 0 R >>");
       W.Object (4, Page & "6 0 R >>");
-      W.Stream (5, "", "BT /F 12 Tf 12 60 Td (" & First & ") Tj ET");
+      W.Stream (5, "", "BT /F 12 Tf 12 60 Td (" & First & ") Tj ET " & Mark);
       W.Stream (6, "", "BT /F 12 Tf 12 60 Td (" & Second & ") Tj ET");
       W.Object (7, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
-      W.Classic_Xref ("<< /Size 8 /Root 1 0 R >>");
+      if Blank_Third then
+         W.Object (8, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 100] >>");
+         W.Classic_Xref ("<< /Size 9 /Root 1 0 R >>");
+      else
+         W.Classic_Xref ("<< /Size 8 /Root 1 0 R >>");
+      end if;
       return [for B of W.Bytes => Character'Val (B)];
    end Document;
 
@@ -151,9 +160,46 @@ procedure Check_Compare is
       Assert (Inspect (Older).Digest = Before_Old.Digest and then Inspect (Newer).Digest = Before_New.Digest,
               "neither file written");
    end Check_Files;
+
+   --  The same words with a box drawn beside them, and a blank page added: both are drawing changes, in page
+   --  order after the word changes of their page, located where they differ.
+   procedure Check_Drawn is
+      Plain : constant String := Temp & "/compare-plain.pdf";
+      Marked : constant String := Temp & "/compare-marked.pdf";
+      Words_1 : constant String := "The quick brown fox";
+      Changes : C.Change_Vectors.Vector;
+      Complete : Boolean;
+      Marked_Digest : Viewer_Sessions.Fingerprint;
+   begin
+      Assert (F.Write (Plain, Document (Words_1, "Second page words"))
+              and then F.Write (Marked, Document (Words_1, "Second page more words", "0 0 1 rg 200 10 40 30 re f",
+                                                  Blank_Third => True)), "drawing fixtures");
+      Marked_Digest := Inspect (Marked).Digest;
+      Assert (C.Compare (Marked, Marked_Digest, False, Plain, Changes, Complete) = Ready and then Complete,
+              "drawings compared");
+      Assert (Changes.Length = 3, "a box, a word and a page:" & Changes.Length'Image);
+      Assert (Changes (1).Kind = C.Drawn and then Changes (1).Page = 1 and then Changes (1).Before = ""
+              and then Changes (1).After = "" and then Changes (1).Boxes.Length = 1, "the box is drawn differently");
+      declare
+         B : constant Pdflib.Text.Quad := Changes (1).Boxes (1).Box;
+      begin
+         --  To within a pixel at Drawing_DPI: an edge pixel drawn only in part may match.
+         Assert (B (1).X in 190.0 .. 201.5 and then B (3).X in 238.5 .. 250.0 and then B (1).Y in 0.0 .. 11.5
+                 and then B (3).Y in 38.5 .. 50.0,
+                 "the change covers the box:" & B (1).X'Image & B (1).Y'Image & B (3).X'Image & B (3).Y'Image);
+      end;
+      Assert (Changes (2).Kind = C.Added and then Changes (2).Page = 2 and then Changes (2).After = "more",
+              "the moved words count only as the added word");
+      Assert (Changes (3).Kind = C.Drawn and then Changes (3).Page = 3 and then Changes (3).Other_Page = 2
+              and then Changes (3).Boxes (1).Box (3).X = 300.0 and then Changes (3).Boxes (1).Box (3).Y = 100.0,
+              "the added page differs as a whole");
+      Assert (C.Compare (Marked, Marked_Digest, False, Marked, Changes, Complete) = Ready and then Changes.Is_Empty,
+              "a drawing matches itself");
+   end Check_Drawn;
 begin
    Check_Short;
    Check_Long;
    Check_Describe;
    Check_Files;
+   Check_Drawn;
 end Check_Compare;

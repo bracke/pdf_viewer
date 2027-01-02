@@ -18,6 +18,8 @@ package Viewer_Attachments is
    --  @field Placed Whether Rect holds that annotation's place.
    --  @field Rect The annotation's place in canonical page space.
    --  @field Embedded Whether its bytes are in the document, so it can be saved.
+   --  @field Exact Its file name as the document gives it, exact UTF-8, for a copy that leaves it out.
+   --  @field Listed Whether it is in the document's own list of files, so a copy can leave it out.
    type Summary is record
       Index : Positive := 1;
       Name, Description : Ada.Strings.Unbounded.Unbounded_String;
@@ -27,6 +29,8 @@ package Viewer_Attachments is
       Placed : Boolean := False;
       Rect : Pdflib.Geometry.Rectangle;
       Embedded : Boolean := False;
+      Exact : Ada.Strings.Unbounded.Unbounded_String;
+      Listed : Boolean := False;
    end record;
    --  Attachments in listing order.
    package Lists is new Ada.Containers.Vectors (Positive, Summary);

@@ -5,9 +5,11 @@ with Pdflib.Geometry;
 with Viewer_Sessions;
 with Viewer_State;
 with Viewer_Text;
---  Comparing the open document with another version of it, word by word. Both files are only read: their words
---  are extracted page by page, the two word sequences are diffed, and each run of differing words becomes one
---  change, located in the open document so the viewer can list it and tint its words on the page.
+--  Comparing the open document with another version of it, by its words and by its drawing. Both files are only
+--  read: their words are extracted page by page, the two word sequences are diffed, and each run of differing
+--  words becomes one change. Then pages of the same number are drawn and compared pixel by pixel, and each area
+--  whose drawing differs away from the changed words becomes a change too. Every change is located in the open
+--  document so the viewer can list it and tint it on the page.
 package Viewer_Compare is
    --  The most words read from either document; a longer one is refused.
    Most_Words : constant := 500_000;
@@ -17,6 +19,14 @@ package Viewer_Compare is
    Most_Shown : constant := 160;
    --  The most boxes kept for one change.
    Most_Boxes : constant := 64;
+   --  The resolution pages are drawn at to compare their drawing.
+   Drawing_DPI : constant := 48.0;
+   --  The side in pixels of the squares compared as one; a square differs when any of its pixels does.
+   Cell : constant := 4;
+   --  How far one channel of a pixel may differ, out of 255, and still count as the same.
+   Tolerance : constant := 32;
+   --  The most pages whose drawing is compared; later pages are compared by their words only.
+   Most_Drawn_Pages : constant := 1_000;
 
    --  One word of a document.
    --  @field Page Its page.
@@ -43,14 +53,17 @@ package Viewer_Compare is
    --  @enum Added Words only the open document has.
    --  @enum Removed Words only the other document has.
    --  @enum Changed Words the open document has in place of others.
-   type Change_Kind is (Added, Removed, Changed);
+   --  @enum Drawn The drawing differs, away from any changed words: pictures, lines, colours, annotations, words
+   --  that moved, or a page of another size. A page only the open document has is drawn differently as a whole.
+   type Change_Kind is (Added, Removed, Changed, Drawn);
    --  One change as the viewer shows it.
    --  @field Kind What it does.
    --  @field Page Its page in the open document.
    --  @field Other_Page Its page in the other document.
-   --  @field Before The other document's words, shortened to Most_Shown bytes.
+   --  @field Before The other document's words, shortened to Most_Shown bytes; empty for Drawn.
    --  @field After The open document's words, shortened likewise.
-   --  @field Boxes Where it is in the open document: its words, or a thin bar where removed words stood.
+   --  @field Boxes Where it is in the open document: its words, a thin bar where removed words stood, or the area
+   --  whose drawing differs.
    type Change is record
       Kind : Change_Kind := Changed;
       Page, Other_Page : Positive := 1;
@@ -85,7 +98,17 @@ package Viewer_Compare is
    function Read_Words (Doc : Pdflib.Documents.Document; Words : out Word_Vectors.Vector; Complete : out Boolean)
                         return Boolean;
 
-   --  Compare the open document's file with another PDF. Neither file is written.
+   --  Add the areas whose drawing differs between pages of the same number, leaving out those that touch a changed
+   --  word, and keep the changes in page order.
+   --  @param Older The other document.
+   --  @param Doc The open document.
+   --  @param Changes The word changes from Describe; receives the drawing changes among them.
+   --  @param Complete Set False when a page could not be drawn, a page past Most_Drawn_Pages was left out or
+   --  Most_Changes were reached.
+   procedure Add_Drawn
+     (Older, Doc : Pdflib.Documents.Document; Changes : in out Change_Vectors.Vector; Complete : in out Boolean)
+     with Pre => Older.Is_Open and then Doc.Is_Open;
+   --  Compare the open document's file with another PDF, by its words and its drawing. Neither file is written.
    --  @param Source The open document's path, checked against Digest.
    --  @param Digest The open document's fingerprint.
    --  @param Repair Whether the open document was opened with repair.

@@ -9,7 +9,9 @@ procedure Crop_Marks is
 begin
    if Tab.Mapping.Width = 0 then
       return;
-   elsif (Cropping or else Redacting or else Placing) and then Crop_Points = 1 and then Crop_Page = Tab.Page then
+   elsif (Cropping or else Redacting or else Placing or else Linking) and then Crop_Points = 1
+     and then Crop_Page = Tab.Page
+   then
       Bar (Crop_From, Crop_From, (if Redacting then 4 else 3));
    end if;
    --  Areas marked for redaction, in red; their corners are canonical already.

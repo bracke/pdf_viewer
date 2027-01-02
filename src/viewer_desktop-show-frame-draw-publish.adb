@@ -226,7 +226,7 @@ procedure Publish is
                    (if Info.Password /= None then Text ("password")
                     elsif Searching then Text ("find_text")
                     elsif Entering then Text (if Zooming then "zoom_percent" else "go_to")
-                    else Text (Field_Hint)),
+                    else Text (Field_Hint) & Field_Note),
                    L.X, Y, L.Width, 24,
                    Description => (if Info.Password /= None then ""
                                    elsif Searching then UTF.Encode (Wide.To_Wide_Wide_String (Draft.Query))
@@ -290,7 +290,9 @@ procedure Publish is
          end if;
       elsif Searching and then Y = Search_Top + 5 and then Dialog = Reading_Page then
          Add_Search_Row;
-      elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys and then Y >= 154 then
+      elsif Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys | Folder_Hits | Batch_Choice
+        and then Y >= 154
+      then
          declare
             I : constant Positive := Integer'Max (1, Mark_Index - 4) + (Y - 154) / 28;
          begin

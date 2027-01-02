@@ -1,3 +1,4 @@
+with Ada.Strings.Fixed;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Guikit.Shared_Bytes;
 with Imagelib;
@@ -96,6 +97,90 @@ procedure Picture_Check is
       return Wide = 20 and then High = 20 and then Guikit.Shared_Bytes.Length (Pixels) = 4 * 20 * 20
         and then Guikit.Shared_Bytes.Element (Pixels, 1) = 255 and then Guikit.Shared_Bytes.Element (Pixels, 2) = 0;
    end Previewed;
+   --  The picture's size as the dialog shows it, "W x H", or empty while it is not shown.
+   function Size_Shown return String is
+      Opening : constant String := " %, ";
+   begin
+      for N of Tree loop
+         declare
+            Name : constant String := Ada.Strings.Unbounded.To_String (N.Name);
+            From : constant Natural := Ada.Strings.Fixed.Index (Name, Opening);
+            To : constant Natural := Ada.Strings.Fixed.Index (Name, " pt, ");
+         begin
+            if From > 0 and then To > From then
+               return Name (From + Opening'Length .. To - 1);
+            end if;
+         end;
+      end loop;
+      return "";
+   end Size_Shown;
+   Before : Ada.Strings.Unbounded.Unbounded_String;
+   --  The box's lower left corner as the dialog shows it, X and Y in points; 0, 0 while it is not shown.
+   procedure Corner_Shown (X, Y : out Natural) is
+      Opening : constant String := " pt, " & Text ("picture_at") & " ";
+   begin
+      X := 0;
+      Y := 0;
+      for N of Tree loop
+         declare
+            Name : constant String := Ada.Strings.Unbounded.To_String (N.Name);
+            From : constant Natural := Ada.Strings.Fixed.Index (Name, Opening);
+            To : constant Natural := (if From = 0 then 0 else Ada.Strings.Fixed.Index (Name, ").", From));
+            Comma : constant Natural := (if From = 0 then 0 else Ada.Strings.Fixed.Index (Name, ", ", From + 4));
+         begin
+            if From > 0 and then Comma > From and then To > Comma then
+               X := Natural'Value (Name (From + Opening'Length .. Comma - 1));
+               Y := Natural'Value (Name (Comma + 2 .. To - 1));
+               return;
+            end if;
+         end;
+      end loop;
+   end Corner_Shown;
+   --  The corner before the keys.
+   Start_X, Start_Y : Natural := 0;
+   --  Whether the corner shown is 10 points above the first.
+   function Moved_Up return Boolean is
+      X, Y : Natural;
+   begin
+      Corner_Shown (X, Y);
+      return X = Start_X and then Y = Start_Y + 10;
+   end Moved_Up;
+   --  The first size, its width given by the number before " x ".
+   function Side return Natural is
+      Shown : constant String := Ada.Strings.Unbounded.To_String (Before);
+   begin
+      return Natural'Value (Shown (Shown'First .. Ada.Strings.Fixed.Index (Shown, " x ") - 1));
+   end Side;
+   --  The first size 20 points wider.
+   function Widened return String is
+      Shown : constant String := Ada.Strings.Unbounded.To_String (Before);
+      Cut : constant Natural := Ada.Strings.Fixed.Index (Shown, " x ");
+   begin
+      return Ada.Strings.Fixed.Trim (Natural'Image (Side + 20), Ada.Strings.Left) & Shown (Cut .. Shown'Last);
+   end Widened;
+   --  Whether the preview is faded to half: the red picture's alpha 127.
+   function Faded return Boolean is
+      Pixels : Guikit.Shared_Bytes.Bytes;
+      Wide, High : Natural;
+   begin
+      Viewer_Picture_Preview.Take (Pixels, Wide, High, 50);
+      return Wide = 20 and then Guikit.Shared_Bytes.Element (Pixels, 4) = 127
+        and then Guikit.Shared_Bytes.Element (Pixels, 1) = 255;
+   end Faded;
+   Pressed : Natural := 0;
+   --  Key with Alt, and Shift when Wider, Times times, then stage Next.
+   procedure Press (Key : K.Key; Wider : Boolean; Times : Positive; Send : in out Viewer_Desktop.Input;
+                    Next : Natural) is
+   begin
+      Send.Key := Key;
+      Send.Alt := True;
+      Send.Shift := Wider;
+      Pressed := Pressed + 1;
+      if Pressed = Times then
+         Pressed := 0;
+         Stage := Next;
+      end if;
+   end Press;
    --  Placing switched on and off again with Escape, then on: a box too small refused, a box around the page's
    --  middle drawn, a path with no picture refused and erased, the red picture given, and the copy saved.
    procedure Steps (Send : in out Viewer_Desktop.Input) is
@@ -202,17 +287,28 @@ procedure Picture_Check is
             Send.Key := K.Enter;
             Stage := 32;
          when 32 =>
-            if Shows (Text ("stamp_target_hint")) and then Previewed then
+            if Shows (Text ("stamp_target_hint")) and then Previewed and then Size_Shown /= "" then
+               Before := Ada.Strings.Unbounded.To_Unbounded_String (Size_Shown);
+               Corner_Shown (Start_X, Start_Y);
                Stage := 33;
             end if;
-         when 33 => Type_In (One_Page, Send, 34);
-         when 34 =>
+         --  Faded to half, made 20 points wider and moved 10 points up, all shown before the file is asked for.
+         when 33 => Press (K.Page_Down, False, 5, Send, 34);
+         when 34 => Press (K.Right, True, 4, Send, 35);
+         when 35 => Press (K.Up, False, 2, Send, 36);
+         when 36 =>
+            if Shows (Text ("picture_opacity") & " 50 %") and then Size_Shown = Widened and then Faded and then Moved_Up
+            then
+               Stage := 37;
+            end if;
+         when 37 => Type_In (One_Page, Send, 38);
+         when 38 =>
             Send.Key := K.Enter;
-            Stage := 35;
-         when 35 =>
+            Stage := 39;
+         when 39 =>
             if Ada.Directories.Exists (One_Page) then
                Send.Stop := True;
-               Stage := 36;
+               Stage := 40;
             end if;
          when others => null;
       end case;
@@ -313,13 +409,60 @@ procedure Picture_Check is
          return P.R > 200 and then P.G < 60 and then P.B < 60;
       end;
    end Red_At;
+   --  Whether that pixel is red at half opacity over white.
+   function Pink_At (Path : String; Page : Positive; X, Y : Natural) return Boolean is
+      Doc : Pdflib.Documents.Document;
+      List : Pdflib.Display_Lists.Display_List;
+      Messages : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status;
+      Surface : Pdflib.Rendering.Surface;
+   begin
+      Open (Path, Doc);
+      Pdflib.Display_Lists.Build (List, Doc, Page, Messages, Result);
+      Assert (Pdflib."=" (Result, Pdflib.Success), "the copy draws " & Result'Image);
+      Pdflib.Rendering.Render (List, 72.0, Surface, Messages, Result);
+      Assert (Pdflib."=" (Result, Pdflib.Success), "the copy renders " & Result'Image);
+      declare
+         P : constant Pdflib.Rendering.Pixel_Value := Pdflib.Rendering.Pixel (Surface, X, 199 - Y);
+      begin
+         return P.R > 200 and then P.G in 90 .. 170 and then P.B in 90 .. 170;
+      end;
+   end Pink_At;
+   --  The lower left corner of the picture on page 1 of the PDF at Path: the least X and Y, from the lower left
+   --  corner at 72 DPI, of a pixel whose green is well below white's.
+   procedure Corner (Path : String; X, Y : out Natural) is
+      Doc : Pdflib.Documents.Document;
+      List : Pdflib.Display_Lists.Display_List;
+      Messages : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status;
+      Surface : Pdflib.Rendering.Surface;
+   begin
+      X := 200;
+      Y := 200;
+      Open (Path, Doc);
+      Pdflib.Display_Lists.Build (List, Doc, 1, Messages, Result);
+      Pdflib.Rendering.Render (List, 72.0, Surface, Messages, Result);
+      Assert (Pdflib."=" (Result, Pdflib.Success), "the copy renders " & Result'Image);
+      for Row in 0 .. 199 loop
+         for Column in 0 .. 199 loop
+            declare
+               P : constant Pdflib.Rendering.Pixel_Value := Pdflib.Rendering.Pixel (Surface, Column, 199 - Row);
+            begin
+               if P.R > 200 and then P.G < 180 and then P.B < 180 then
+                  X := Natural'Min (X, Column);
+                  Y := Natural'Min (Y, Row);
+               end if;
+            end;
+         end loop;
+      end loop;
+   end Corner;
 begin
    Ada.Directories.Create_Directory (Folder);
    Write (Source, Letters);
    Write (Picture, Red);
    Inputs.Append (Source);
    Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
-                                Observe_Tree => Capture'Access) and then Stage = 36,
+                                Observe_Tree => Capture'Access) and then Stage = 40,
            "boxes drawn on the page and copies with a picture saved" & Stage'Image & Index'Image);
    --  With Shift the picture covers the box around the middle of both pages; the pages around it are the pages'.
    for Page in 1 .. 2 loop
@@ -327,9 +470,18 @@ begin
       Assert (not Red_At (Target, Page, 10, 10) and then not Red_At (Target, Page, 190, 190),
               "the corners of page" & Page'Image & " left as they were");
    end loop;
-   --  Without it, on the page clicked only.
-   Assert (Red_At (One_Page, 1, 100, 100) and then not Red_At (One_Page, 2, 100, 100),
-           "the picture on the page clicked only");
+   --  Without it, on the page clicked only, at half opacity: red over white, pink. Its square box was made 20
+   --  points wider, which centres the square picture 10 to the right of the box's corner, and moved 10 up.
+   declare
+      Moved_X, Moved_Y : Natural;
+   begin
+      Corner (One_Page, Moved_X, Moved_Y);
+      Assert (Pink_At (One_Page, 1, Moved_X + 5, Moved_Y + 5)
+              and then not Pink_At (One_Page, 2, Moved_X + 5, Moved_Y + 5),
+              "the faded picture on the page clicked only");
+      Assert (Moved_X in Start_X + 8 .. Start_X + 12 and then Moved_Y in Start_Y + 8 .. Start_Y + 12,
+              "the picture where its box was moved:" & Start_X'Image & Start_Y'Image & Moved_X'Image & Moved_Y'Image);
+   end;
    Assert (Text_Of (Target) = "AAAABBBB", "the copy keeps the page's text " & Text_Of (Target));
    Assert (Ada.Strings.Unbounded.To_String (Viewer_Files.Read (Source)) = [for B of Letters => Character'Val (B)],
            "the source is unchanged");

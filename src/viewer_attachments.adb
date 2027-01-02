@@ -30,7 +30,11 @@ package body Viewer_Attachments is
               (Summary'(Index => I, Name => Viewer_Details.Safe (Info.Name),
                         Description => Viewer_Details.Safe (Info.Description), Size => Info.Size,
                         Size_Known => Info.Size_Known, Page => Info.Page, Placed => Info.Placed,
-                        Rect => Info.Rect, Embedded => Info.Embedded));
+                        Rect => Info.Rect, Embedded => Info.Embedded,
+                        Exact => Ada.Strings.Unbounded.To_Unbounded_String
+                          (Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode
+                             (Ada.Strings.Wide_Wide_Unbounded.To_Wide_Wide_String (Info.Name))),
+                        Listed => Pdflib.Attachments."=" (Info.Source, Pdflib.Attachments.Document_Files)));
          end;
       end loop;
    end Read;

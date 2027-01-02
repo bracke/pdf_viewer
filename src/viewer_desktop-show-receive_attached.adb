@@ -25,6 +25,7 @@ begin
                                       Caption => To_Unbounded_String (File_Caption (F)),
                                       Field_Name => F.Name, File => (if F.Embedded then F.Index else Natural'(0)),
                                       File_Page => (if F.Placed then F.Page else 0), Bounds => F.Rect,
+                                      Full_Text => F.Exact, Removable => F.Listed,
                                       others => <>));
             end loop;
             if Partial then

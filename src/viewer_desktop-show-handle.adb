@@ -820,7 +820,16 @@ procedure Handle (E : Event) is
 
    procedure Leave is
    begin
-      if Placing then
+      if Sketching then
+         Execute (Draw_Signature);
+      elsif Signing then
+         Signing := False;
+         Message := To_Unbounded_String (Text ("signature_off"));
+      elsif Linking then
+         Linking := False;
+         Crop_Points := 0;
+         Message := To_Unbounded_String (Text ("link_area_off"));
+      elsif Placing then
          Execute (Stamp_Picture);
       elsif Snapping then
          Execute (Copy_Region);
@@ -937,6 +946,8 @@ procedure Handle (E : Event) is
          Chooser_Input;
       elsif Info.Password /= None then
          Password_Input;
+      elsif Sketching and then Key = K.Enter then
+         Finish_Sketch;
       elsif Draw_Event then
          Draw_Input;
       elsif Key = K.Escape and then Info_Room > 0 then

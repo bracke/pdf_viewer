@@ -35,6 +35,21 @@ begin
          Message := To_Unbounded_String (Text ("picture_unreadable"));
       end if;
    end;
+   --  The signature decoder follows the chosen signature picture, so the marks placed with it show it.
+   declare
+      Started : Boolean;
+   begin
+      if Settings.Signature_Picture /= Signature_Decoded then
+         Viewer_Signature_Picture.Forget;
+         Signature_Decoded := Null_Unbounded_String;
+      end if;
+      if Length (Settings.Signature_Picture) > 0 and then Length (Signature_Decoded) = 0 then
+         Viewer_Signature_Picture.Start (To_String (Settings.Signature_Picture), Started);
+         if Started then
+            Signature_Decoded := Settings.Signature_Picture;
+         end if;
+      end if;
+   end;
    if Split and then (Tabs (Left_Tab).Id = 0 or else Tabs (Right_Tab).Id = 0 or else Left_Tab = Right_Tab
                       or else Current not in Left_Tab | Right_Tab)
    then

@@ -1,5 +1,6 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
+with Pdflib.Annotations;
 with Pdflib.Geometry;
 with Viewer_Files;
 with Viewer_Layout;
@@ -18,10 +19,11 @@ package Viewer_State is
    --  @enum Text_Box User text in the rectangle between two corners.
    --  @enum Line A straight line between two points.
    --  @enum Arrow A straight line with an arrowhead at its second point.
+   --  @enum Picture A signature picture filling the rectangle between two corners; Body_Text is its file's path.
    type Mark_Kind is
-     (Bookmark, Highlight, Note, Ink, Highlighter, Rectangle, Ellipse, Text_Box, Line, Arrow, Polygon, Stamp);
+     (Bookmark, Highlight, Note, Ink, Highlighter, Rectangle, Ellipse, Text_Box, Line, Arrow, Polygon, Stamp, Picture);
    --  Kinds drawn by hand on a page.
-   subtype Drawing_Kind is Mark_Kind range Ink .. Stamp;
+   subtype Drawing_Kind is Mark_Kind range Ink .. Picture;
    --  Drawings that follow the pointer as strokes of many points: ink and the wide, see-through highlighter pen.
    subtype Freehand_Kind is Mark_Kind range Ink .. Highlighter;
    --  Points of one stroke in canonical page space.
@@ -46,6 +48,12 @@ package Viewer_State is
    --  @field Color Palette slot.
    --  @field Strokes Drawing geometry on Page: ink strokes, one stroke of two opposite corners, or a line's ends.
    --  @field Width A drawing's line width in points.
+   --  @field Opacity How opaque a picture is drawn, in percent.
+   --  @field Reply_To A note that replies to an earlier note of the same page: that note's Id; spaces for none.
+   --  @field Reply_To_Annotation A note that replies to the document's own annotation at this position in its
+   --  page's annotation list; 0 for none. A note replies to one at most.
+   --  @field State A reply's review status of what it answers (pdflib D91); No_State for an ordinary note.
+   --  @field Icon The icon a note shows in copies and comment files (pdflib D93); never Other_Icon.
    type Mark is record
       Id : String (1 .. 32) := [others => ' '];
       Created, Modified : String (1 .. 19) := [others => ' '];
@@ -57,6 +65,11 @@ package Viewer_State is
       Color : Natural range 0 .. 5 := 0;
       Strokes : Stroke_Lists.Vector;
       Width : Natural range 1 .. 12 := 2;
+      Opacity : Positive range 5 .. 100 := 100;
+      Reply_To : String (1 .. 32) := [others => ' '];
+      Reply_To_Annotation : Natural := 0;
+      State : Pdflib.Annotations.Review_State := Pdflib.Annotations.No_State;
+      Icon : Pdflib.Annotations.Note_Icon := Pdflib.Annotations.Comment;
    end record;
    --  Up to 256 marks per digest.
    package Marks is new Ada.Containers.Vectors (Positive, Mark);
@@ -98,6 +111,9 @@ package Viewer_State is
    --  @field Frame Where copies put it, in canonical units.
    --  @field Recoloured Whether copies give it the colour of palette slot Color.
    --  @field Color The new colour's palette slot.
+   --  @field Retargeted Whether copies send the link to Target_Page, or with Target_Page 0 to URI.
+   --  @field Target_Page The page the link goes to, or 0 for URI.
+   --  @field URI The web address the link opens, printable ASCII, at most 2048 bytes.
    type Annotation_Change is record
       Page, Position : Positive := 1;
       Removed, Retexted : Boolean := False;
@@ -107,6 +123,9 @@ package Viewer_State is
       Frame : Pdflib.Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
       Recoloured : Boolean := False;
       Color : Natural range 0 .. 5 := 0;
+      Retargeted : Boolean := False;
+      Target_Page : Natural := 0;
+      URI : Ada.Strings.Unbounded.Unbounded_String;
    end record;
    --  Annotation changes in the order they were first made.
    package Annotation_Changes is new Ada.Containers.Vectors (Positive, Annotation_Change);
@@ -216,7 +235,7 @@ package Viewer_State is
    --  @param Items The marks to add.
    --  @return How many were added.
    function Put_All (Value : in out Snapshot; Items : Marks.Vector) return Natural;
-   --  Remove one mark.
+   --  Remove one mark, and the replies to it and to them.
    --  @param Value State to edit.
    --  @param Index Existing mark.
    procedure Remove (Value : in out Snapshot; Index : Positive);
@@ -234,23 +253,32 @@ package Viewer_State is
    --  Forget the changes that can be undone and redone.
    --  @param Value State to edit.
    procedure Forget_History (Value : in out Snapshot);
-   --  Whether a mark's note, label or quote holds Filter, ignoring case. Every mark holds an empty filter.
+   --  Whether a mark's note, label or quote holds Filter, ignoring case, or the words Described gives it, such as
+   --  its kind, status and icon in the interface language. Every mark holds an empty filter.
    --  @param Item A mark.
    --  @param Filter UTF-8 text to look for.
+   --  @param Described The UTF-8 words naming a mark; null for none.
    --  @return Whether it is found.
-   function Matches (Item : Mark; Filter : String) return Boolean;
+   function Matches
+     (Item : Mark; Filter : String; Described : access function (Item : Mark) return String := null) return Boolean;
    --  How many marks hold Filter.
    --  @param Entries Marks in order.
    --  @param Filter UTF-8 text to look for.
+   --  @param Described The UTF-8 words naming a mark; null for none.
    --  @return The number of matching marks.
-   function Listed_Count (Entries : Marks.Vector; Filter : String) return Natural;
+   function Listed_Count
+     (Entries : Marks.Vector; Filter : String; Described : access function (Item : Mark) return String := null)
+      return Natural;
    --  The index in Entries of the Position-th mark that holds Filter.
    --  @param Entries Marks in order.
    --  @param Filter UTF-8 text to look for.
    --  @param Position Its place among the matching marks.
+   --  @param Described The UTF-8 words naming a mark; null for none.
    --  @return Its index in Entries.
-   function Listed (Entries : Marks.Vector; Filter : String; Position : Positive) return Positive
-     with Pre => Position <= Listed_Count (Entries, Filter);
+   function Listed
+     (Entries : Marks.Vector; Filter : String; Position : Positive;
+      Described : access function (Item : Mark) return String := null) return Positive
+     with Pre => Position <= Listed_Count (Entries, Filter, Described);
    --  Record completion without losing newer edits.
    --  @param Value Shared state.
    --  @param Revision Successfully written revision.

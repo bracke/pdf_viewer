@@ -1,3 +1,7 @@
+with Viewer_Signature_Art;
+with Viewer_Accessibility;
+with Viewer_Folder_Search;
+with Viewer_Archival;
 separate (Viewer_Desktop.Show)
 procedure Handle_Dialog (E : Event) is
    T : View renames Tabs (Current);
@@ -12,6 +16,8 @@ procedure Handle_Dialog (E : Event) is
          return;
       end if;
       Dialog := Reading_Page;
+      Batch_Stamping := False;
+      Batch_Protecting := False;
       Field := Wide.Null_Unbounded_Wide_Wide_String;
       Finding := False;
    end Finish;
@@ -32,6 +38,18 @@ procedure Handle_Dialog (E : Event) is
          Finish;
       end if;
    end Leave_Dialog;
+   --  Runs the batch the folder, target and kind chosen make, on the writer task.
+   procedure Queue_Batch (Kind : Viewer_Batch.Action; Stamp : Pdflib.Page_Copies.Stamping := (others => <>)) is
+   begin
+      Pending_Write := (Kind => Batch_Job, Other => Pending_Other, Target => Batch_Target, Batch_Kind => Kind,
+                        Part => Viewer_Archival.Level_Of (Settings.Archival_Level), Stamp => Stamp,
+                        Shrink => Settings.Picture_Resolution, Quality => Settings.Picture_Quality, others => <>);
+      Queued := True;
+      Pending_Other := Null_Unbounded_String;
+      Batch_Target := Null_Unbounded_String;
+      Finish;
+      Message := To_Unbounded_String (Text ("batch_working"));
+   end Queue_Batch;
    --  The print dialog's rows: printer, pages, copies, sides and marks. Up and Down choose a row,
    --  Left and Right change it, the page list is typed, and Enter prints.
    procedure Print_Key is separate;
@@ -70,6 +88,11 @@ procedure Handle_Dialog (E : Event) is
                Owner_Step := False;
             else
                Viewer_Copies.New_Owner_Key.Hold (Entry_Text);
+               Owner_Step := False;
+               if Batch_Protecting then
+                  Queue_Batch (Viewer_Batch.Password_Protected);
+                  return;
+               end if;
                Pending_Write := (Kind => Write_Protected, Slot => Tabs (Current).Slot, Source => Tabs (Current).Source,
                                  Target => Pending_Other, Data => States (Tabs (Current).Slot).Data, others => <>);
                Owner_Step := False;
@@ -80,6 +103,46 @@ procedure Handle_Dialog (E : Event) is
          when others => Type_Character (Entry_Text, E.Char);
       end case;
    end New_Password_Key;
+   --  While the placed picture is shown, Alt and the arrows move its box five points, Alt, Shift and the arrows
+   --  make it five points wider or taller (Right and Up) or narrower or shorter (Left and Down), and Alt and Page Up
+   --  or Page Down make it ten percent more or less opaque.
+   function Adjust_Picture return Boolean is
+      Step : constant Long_Float := 5.0;
+      Low : Geometry.Point renames Place_Box.Lower_Left;
+      High : Geometry.Point renames Place_Box.Upper_Right;
+      procedure Resize (Width, Height : Long_Float) is
+      begin
+         High.X := Long_Float'Max (Low.X + Step, High.X + Width);
+         High.Y := Long_Float'Max (Low.Y + Step, High.Y + Height);
+      end Resize;
+      procedure Shift_By (X, Y : Long_Float) is
+      begin
+         Low := (Low.X + X, Low.Y + Y);
+         High := (High.X + X, High.Y + Y);
+      end Shift_By;
+   begin
+      if not (Previewing_Picture and then E.Alt)
+        or else Key not in K.Left | K.Right | K.Up | K.Down | K.Page_Up | K.Page_Down
+      then
+         return False;
+      end if;
+      case Key is
+         when K.Page_Up => Place_Opacity := Natural'Min (100, Place_Opacity + 10);
+         when K.Page_Down => Place_Opacity := Natural'Max (10, Place_Opacity - 10);
+         when others =>
+            declare
+               X : constant Long_Float := (case Key is when K.Left => -Step, when K.Right => Step, when others => 0.0);
+               Y : constant Long_Float := (case Key is when K.Down => -Step, when K.Up => Step, when others => 0.0);
+            begin
+               if E.Shift then
+                  Resize (X, Y);
+               else
+                  Shift_By (X, Y);
+               end if;
+            end;
+      end case;
+      return True;
+   end Adjust_Picture;
    --  Trust a certificate file, or stop trusting all, on the writer task.
    procedure Trust_Dialog is
    begin
@@ -184,6 +247,142 @@ procedure Handle_Dialog (E : Event) is
       end;
    end Assign_Key;
 
+   --  The folder to search, then the text; then the search runs on the writer task.
+   procedure Folder_Key is
+   begin
+      if Key /= K.Enter then
+         Edit (Field, E, 4096);
+      elsif Wide.Length (Field) = 0 then
+         null;
+      elsif Length (Pending_Other) = 0 then
+         Pending_Other := To_Unbounded_String (Input_Value);
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+      else
+         Pending_Write := (Kind => Folder_Search_Job, Other => Pending_Other,
+                           Target => To_Unbounded_String (Input_Value), others => <>);
+         Queued := True;
+         Pending_Other := Null_Unbounded_String;
+         Finish;
+         Message := To_Unbounded_String (Text ("folder_searching"));
+      end if;
+   end Folder_Key;
+
+   --  A batch's folder, then the folder for its copies; then the kind of copy is chosen from a list.
+   procedure Batch_Key is
+      package P renames Pdflib.Page_Copies;
+      Watermark : P.Stamping;
+   begin
+      if Key /= K.Enter then
+         Edit (Field, E, 4096);
+      elsif Wide.Length (Field) = 0 then
+         null;
+      elsif Batch_Stamping then
+         Watermark.Stamps.Append (P.Page_Stamp'(Text => Field, Place => P.Across, Size => 0.0, Gray => 0.5,
+                                                  Opacity => 0.3));
+         Queue_Batch (Viewer_Batch.Watermarked, Watermark);
+      elsif Length (Pending_Other) = 0 then
+         Pending_Other := To_Unbounded_String (Input_Value);
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+      else
+         Batch_Target := To_Unbounded_String (Input_Value);
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+         Mark_Index := 1;
+         Dialog := Batch_Choice;
+      end if;
+   end Batch_Key;
+
+   --  The pictures for a new PDF, then its path; then its paper is chosen from a list.
+   procedure Pictures_Key is
+   begin
+      if Key /= K.Enter then
+         Edit (Field, E, 4096);
+      elsif Wide.Length (Field) = 0 then
+         null;
+      elsif Length (Pending_Other) = 0 then
+         Pending_Other := To_Unbounded_String (Input_Value);
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+      else
+         Batch_Target := To_Unbounded_String (Input_Value);
+         Field := Wide.Null_Unbounded_Wide_Wide_String;
+         Caret := 0;
+         Origin := 0;
+         Mark_Index := 2;
+         Dialog := Batch_Choice;
+      end if;
+   end Pictures_Key;
+
+   --  Choose the kind of copy a batch makes; the batch then runs on the writer task.
+   procedure Batch_Pick is
+      Kinds : constant Natural := Viewer_Batch.Action'Pos (Viewer_Batch.Action'Last) + 1;
+   begin
+      if Intent = Pictures_To_PDF then
+         --  The paper: a page of each picture's shape, A4 or Letter.
+         Move (3);
+         if Key = K.Enter and then Mark_Index in 1 .. 3 then
+            Pending_Write := (Kind => Pictures_Job, Other => Pending_Other, Target => Batch_Target,
+                              Paper => Pdflib.Picture_Documents.Paper'Val (Mark_Index - 1), others => <>);
+            Queued := True;
+            Pending_Other := Null_Unbounded_String;
+            Batch_Target := Null_Unbounded_String;
+            Finish;
+            Message := To_Unbounded_String (Text ("pictures_working"));
+         end if;
+         return;
+      end if;
+      Move (Kinds);
+      if Key /= K.Enter or else Mark_Index not in 1 .. Kinds then
+         return;
+      end if;
+      case Viewer_Batch.Action'Val (Mark_Index - 1) is
+         when Viewer_Batch.Password_Protected =>
+            --  The passwords first, as for one protected copy.
+            Batch_Protecting := True;
+            Viewer_Copies.New_Key.Drop;
+            Viewer_Copies.New_Owner_Key.Drop;
+            Clear (Entry_Text);
+            Owner_Step := False;
+            Dialog := New_Password;
+         when Viewer_Batch.Watermarked =>
+            --  The text first.
+            Batch_Stamping := True;
+            Field := Wide.Null_Unbounded_Wide_Wide_String;
+            Caret := 0;
+            Origin := 0;
+            Dialog := Pick_Input;
+         when others => Queue_Batch (Viewer_Batch.Action'Val (Mark_Index - 1));
+      end case;
+   end Batch_Pick;
+
+   --  Choose a folder search's hit: its file opens, or comes forward when open, at the hit's page.
+   procedure Open_Hit is
+   begin
+      Move (Folder_Found.Last_Index);
+      if Key = K.Enter and then Mark_Index in 1 .. Folder_Found.Last_Index then
+         declare
+            Chosen : constant Viewer_Folder_Search.Hit := Folder_Found (Mark_Index);
+            Path : constant String := To_String (Chosen.Path);
+         begin
+            Finish;
+            Add (Path);
+            if Tabs (Current).Source = Chosen.Path then
+               if Tabs (Current).Restored then
+                  Jump (Chosen.Page);
+               else
+                  Tabs (Current).Wanted := Chosen.Page;
+               end if;
+            end if;
+         end;
+      end if;
+   end Open_Hit;
+
    procedure Open_Recent is
    begin
       Move (Settings.Recent.Last_Index);
@@ -263,7 +462,7 @@ procedure Handle_Dialog (E : Event) is
 
       procedure Manage_Mark is
          Filter : constant String := Input_Value;
-         Count : constant Natural := Local.Listed_Count (V.Entries, Filter);
+         Count : constant Natural := Local.Listed_Count (V.Entries, Filter, Mark_Words'Access);
          Index : Positive;
       begin
          if Find_Input then
@@ -271,7 +470,7 @@ procedure Handle_Dialog (E : Event) is
          end if;
          Move (Count);
          if Mark_Index <= Count then
-            Index := Local.Listed (V.Entries, Filter, Mark_Index);
+            Index := Local.Listed (V.Entries, Filter, Mark_Index, Mark_Words'Access);
             declare
                M : Local.Mark := V.Entries (Index);
             begin
@@ -383,7 +582,7 @@ procedure Handle_Dialog (E : Event) is
                  (P.Page_Picture'(Page => (if Place_Every then 0 else Place_Page), X => Place_Box.Lower_Left.X,
                                   Y => Place_Box.Lower_Left.Y,
                                   Width => Geometry.Width (Place_Box), Height => Geometry.Height (Place_Box),
-                                  Opacity => 1.0, others => <>));
+                                  Opacity => Long_Float (Place_Opacity) / 100.0, others => <>));
             when others => null;
          end case;
          return Copy;
@@ -401,12 +600,15 @@ procedure Handle_Dialog (E : Event) is
                                     when Save_Smaller | Save_Smaller_Lossless => Write_Smaller,
                                     when Save_Flattened => Write_Flattened,
                                     when Save_Linearized => Write_Linearized,
+                                    when Save_Summary | Save_Summary_Pages => Write_Summary,
+                                    when Save_Archival => Write_Archival,
                                     when Sign_Copy => Write_Signed, when Unprotect_Copy => Write_Unprotected,
                                     when Stamp_Footer .. Stamp_Picture => Write_Stamped,
                                     when Export_Comments => Write_Comments, when Import_Comments => Read_Comments,
                                     when Save_Attachment => Write_Attachment, when others => Write_MD),
                            Slot => T.Slot, Page => (if Intent = Save_Attachment then Mark_Index else T.Page),
                            DPI => Settings.Image_DPI,
+                           Part => Viewer_Archival.Level_Of (Settings.Archival_Level),
                            Fills => Fill_List (T), Source => T.Source,
                            Target => To_Unbounded_String (Input_Value),
                            Extension => To_Unbounded_String
@@ -419,7 +621,11 @@ procedure Handle_Dialog (E : Event) is
                            Other => Pending_Other, List => Pending_List, Crops => T.Crops,
                            Other_Crops => Crops_Of (To_String (Pending_Other)),
                            Outline => T.Outline_Edit, Outline_Edited => T.Outline_Edited, Areas => T.Redactions,
-                           Keep_Images => Intent = Save_Smaller_Lossless, Stamp => Stamp_Of,
+                           Keep_Images => Intent = Save_Smaller_Lossless, Shrink => Settings.Picture_Resolution,
+                           Quality => Settings.Picture_Quality, Stamp => Stamp_Of,
+                           Names => (if Intent in Save_Summary | Save_Summary_Pages then Summary_Words
+                                     else (others => <>)),
+                           With_Pages => Intent = Save_Summary_Pages,
                            Layers => Viewer_Layers.Choices (T.Layers), others => <>);
          Queued := True;
          Finish;
@@ -439,12 +645,379 @@ procedure Handle_Dialog (E : Event) is
          end if;
       end Keep_Annotation_Text;
 
-      procedure Accept_Field is
+      --  An accessible copy's answers in turn: the language, the title, each picture's alternative text (an empty
+      --  one leaves it without), then the new file. Each picture is asked for with its page shown.
+      procedure Accessible_Answer is
+         package C renames Pdflib.Annotation_Copies;
+         Answer : constant String := Input_Value;
+         Count : constant Natural := Natural (Accessible_Figures.Length);
+         procedure Ask (Value : String) is
+         begin
+            Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (Value));
+            Caret := Wide.Length (Field);
+            Origin := 0;
+         end Ask;
+         procedure Next is
+         begin
+            Accessible_Step := Accessible_Step + 1;
+            if Describing then
+               Ask ("");
+               if Accessible_Figures (Accessible_Step - 1).Page > 0 then
+                  Jump (Accessible_Figures (Accessible_Step - 1).Page);
+               end if;
+            else
+               Ask ("");
+            end if;
+         end Next;
+      begin
+         case Accessible_Step is
+            when 0 =>
+               if Answer /= "" and then not Viewer_Accessibility.Valid_Language (Answer) then
+                  Message := To_Unbounded_String (Text ("accessible_language_refused"));
+                  return;
+               end if;
+               Accessible_Fixes.Language := To_Unbounded_String (Answer);
+               Accessible_Step := 1;
+               Ask (To_String (Accessible_Old.Title));
+            when 1 =>
+               Accessible_Fixes.Title := To_Unbounded_String (Answer);
+               Accessible_Fixes.Show_Title := Answer /= "" or else Length (Accessible_Old.Title) > 0;
+               Next;
+            when others =>
+               if Describing then
+                  if Answer /= "" then
+                     Accessible_Fixes.Alternatives.Append
+                       (C.Alternative'(Element => Accessible_Figures (Accessible_Step - 1).Element,
+                                       Text => To_Unbounded_String (Answer)));
+                  end if;
+                  Next;
+               elsif Answer = "" then
+                  null;
+               elsif not C.Any (Accessible_Fixes) then
+                  Message := To_Unbounded_String (Text ("accessible_nothing"));
+                  Finish;
+               else
+                  Pending_Write := (Kind => Write_Accessible, Slot => T.Slot, Source => T.Source,
+                                    Target => To_Unbounded_String (Answer), Data => V, Fills => Fill_List (T),
+                                    Fixes => Accessible_Fixes, others => <>);
+                  Queued := True;
+                  Finish;
+               end if;
+         end case;
+         if Accessible_Step > Count + 2 then
+            Finish;
+         end if;
+      end Accessible_Answer;
+      --  The next answer for a copy with other properties: the title, the author, the subject and the keywords, each
+      --  shown as it is and taken when changed, then the new PDF.
+      procedure Properties_Answer is
+         Answer : constant String := Input_Value;
+         function Changed (Old : Unbounded_String) return Unbounded_String is
+           (if Answer = To_String (Old) then Null_Unbounded_String else To_Unbounded_String (Answer));
+         procedure Ask (Value : Unbounded_String) is
+         begin
+            Field := Wide.To_Unbounded_Wide_Wide_String (UTF.Decode (To_String (Value)));
+            Caret := Wide.Length (Field);
+            Origin := 0;
+         end Ask;
+      begin
+         case Accessible_Step is
+            when 0 =>
+               Accessible_Fixes.Title := Changed (Accessible_Old.Title);
+               Ask (Accessible_Old.Author);
+            when 1 =>
+               Accessible_Fixes.Author := Changed (Accessible_Old.Author);
+               Ask (Accessible_Old.Subject);
+            when 2 =>
+               Accessible_Fixes.Subject := Changed (Accessible_Old.Subject);
+               Ask (Accessible_Old.Keywords);
+            when 3 =>
+               Accessible_Fixes.Keywords := Changed (Accessible_Old.Keywords);
+               Ask (Null_Unbounded_String);
+            when others =>
+               if Answer = "" then
+                  return;
+               elsif not Pdflib.Annotation_Copies.Any (Accessible_Fixes) then
+                  Message := To_Unbounded_String (Text ("properties_nothing"));
+               else
+                  Pending_Write := (Kind => Write_Accessible, Slot => T.Slot, Source => T.Source,
+                                    Target => To_Unbounded_String (Answer), Data => V, Fills => Fill_List (T),
+                                    Fixes => Accessible_Fixes, Fix_Intent => Save_Properties, others => <>);
+                  Queued := True;
+               end if;
+               Finish;
+               return;
+         end case;
+         Accessible_Step := Accessible_Step + 1;
+      end Properties_Answer;
+
+      --  The label ranges typed, such as "1 i, 5 1, 20 A-1": each a page and the first page's label, whose end says
+      --  how the range is numbered and from what: digits decimal, i v x l c d m Roman in their case, one other
+      --  letter letters in its case, nothing the prefix only; what is before it is the prefix. False when a range
+      --  is not so, or the pages do not start at 1 and rise within the document.
+      function Parse_Labels (Typed : String; Into : out Pdflib.Annotation_Copies.Label_Vectors.Vector)
+        return Boolean
+      is
+         package C renames Pdflib.Annotation_Copies;
+         Count : constant Natural := Inspect (App, T.Id).Pages;
+         First : Positive := Typed'First;
+         function Roman_Value (Numeral : String) return Natural is
+            function Digit (Ch : Character) return Integer is
+              (case Ada.Characters.Handling.To_Lower (Ch) is
+                  when 'i' => 1, when 'v' => 5, when 'x' => 10, when 'l' => 50, when 'c' => 100, when 'd' => 500,
+                  when 'm' => 1000, when others => 0);
+            Total : Integer := 0;
+         begin
+            --  A digit before a larger one is subtracted, as in iv.
+            for I in Numeral'Range loop
+               if I < Numeral'Last and then Digit (Numeral (I)) < Digit (Numeral (I + 1)) then
+                  Total := Total - Digit (Numeral (I));
+               else
+                  Total := Total + Digit (Numeral (I));
+               end if;
+            end loop;
+            return Natural'Max (1, Total);
+         end Roman_Value;
+      begin
+         Into.Clear;
+         while First <= Typed'Last loop
+            declare
+               Stop : constant Natural :=
+                 (if Ada.Strings.Fixed.Index (Typed (First .. Typed'Last), ",") = 0 then Typed'Last
+                  else Ada.Strings.Fixed.Index (Typed (First .. Typed'Last), ",") - 1);
+               Part : constant String := Ada.Strings.Fixed.Trim (Typed (First .. Stop), Ada.Strings.Both);
+               Space : constant Natural := Ada.Strings.Fixed.Index (Part, " ");
+               Item : C.Label_Range;
+            begin
+               First := Stop + 2;
+               if Space = 0 or else Space = Part'First
+                 or else not (for all Ch of Part (Part'First .. Space - 1) => Ch in '0' .. '9')
+                 or else Space - Part'First > 6
+               then
+                  return False;
+               end if;
+               Item.First_Page := Natural'Max (1, Natural'Value (Part (Part'First .. Space - 1)));
+               declare
+                  Label : constant String := Ada.Strings.Fixed.Trim (Part (Space + 1 .. Part'Last), Ada.Strings.Both);
+                  Tail : Natural := Label'Last + 1;
+               begin
+                  if Label'Length > 0 and then Label (Label'Last) in '0' .. '9' then
+                     while Tail > Label'First and then Label (Tail - 1) in '0' .. '9' loop
+                        Tail := Tail - 1;
+                     end loop;
+                     if Label'Last - Tail > 6 then
+                        return False;
+                     end if;
+                     Item.Style := C.Decimal;
+                     Item.Start := Natural'Max (1, Natural'Value (Label (Tail .. Label'Last)));
+                  elsif Label'Length > 0 and then Label (Label'Last) in 'i' | 'v' | 'x' | 'l' | 'c' | 'd' | 'm' then
+                     while Tail > Label'First and then Label (Tail - 1) in 'i' | 'v' | 'x' | 'l' | 'c' | 'd' | 'm' loop
+                        Tail := Tail - 1;
+                     end loop;
+                     Item.Style := C.Lower_Roman;
+                     Item.Start := Natural'Max (1, Roman_Value (Label (Tail .. Label'Last)));
+                  elsif Label'Length > 0 and then Label (Label'Last) in 'I' | 'V' | 'X' | 'L' | 'C' | 'D' | 'M' then
+                     while Tail > Label'First and then Label (Tail - 1) in 'I' | 'V' | 'X' | 'L' | 'C' | 'D' | 'M' loop
+                        Tail := Tail - 1;
+                     end loop;
+                     Item.Style := C.Upper_Roman;
+                     Item.Start := Natural'Max (1, Roman_Value (Label (Tail .. Label'Last)));
+                  elsif Label'Length > 0 and then Label (Label'Last) in 'a' .. 'z' then
+                     Tail := Label'Last;
+                     Item.Style := C.Lower_Letters;
+                     Item.Start := Character'Pos (Label (Label'Last)) - Character'Pos ('a') + 1;
+                  elsif Label'Length > 0 and then Label (Label'Last) in 'A' .. 'Z' then
+                     Tail := Label'Last;
+                     Item.Style := C.Upper_Letters;
+                     Item.Start := Character'Pos (Label (Label'Last)) - Character'Pos ('A') + 1;
+                  else
+                     Item.Style := C.No_Numbers;
+                  end if;
+                  Item.Prefix := To_Unbounded_String (Label (Label'First .. Tail - 1));
+               end;
+               if Item.First_Page > Count
+                 or else (Into.Is_Empty and then Item.First_Page /= 1)
+                 or else (not Into.Is_Empty and then Item.First_Page <= Into.Last_Element.First_Page)
+                 or else Natural (Into.Length) >= C.Max_Label_Ranges
+               then
+                  return False;
+               end if;
+               Into.Append (Item);
+            end;
+         end loop;
+         return True;
+      end Parse_Labels;
+
+      --  A link's target typed: a page number within the document, or a web address with its scheme and no spaces.
+      function Parse_Target (Answer : String; Page : out Natural; URI : out Unbounded_String) return Boolean is
+         Count : constant Natural := Inspect (App, T.Id).Pages;
+      begin
+         Page := 0;
+         URI := Null_Unbounded_String;
+         if Answer'Length in 1 .. 6 and then (for all Ch of Answer => Ch in '0' .. '9')
+           and then Natural'Value (Answer) in 1 .. Count
+         then
+            Page := Natural'Value (Answer);
+            return True;
+         elsif Answer'Length in 1 .. Pdflib.Annotation_Copies.Max_URI
+           and then (for all Ch of Answer => Ch in '!' .. '~')
+           and then Ada.Strings.Fixed.Index (Answer, ":") > 1
+         then
+            URI := To_Unbounded_String (Answer);
+            return True;
+         end if;
+         return False;
+      end Parse_Target;
+
+      --  The signature picture's path: kept in the settings when a file is there, then placing starts if the
+      --  picture was asked for to sign with.
+      procedure Signature_Answer is
+         Path : constant String := Input_Value;
+      begin
+         if Path'Length = 0 or else Path'Length > Viewer_Settings.Longest_Signature
+           or else not Ada.Directories.Exists (Path)
+           or else Ada.Directories."/=" (Ada.Directories.Kind (Path), Ada.Directories.Ordinary_File)
+         then
+            Message := To_Unbounded_String (Text ("stamp_picture_missing"));
+            return;
+         end if;
+         Settings.Signature_Picture := To_Unbounded_String (Path);
+         Settings_Dirty := Can_Write and then Settings.Writable;
+         Finish;
+         if Intent = Sign_With_Picture then
+            Start_Signing;
+         else
+            Message := To_Unbounded_String (Text ("signature_chosen"));
+         end if;
+      end Signature_Answer;
+
+      --  The name to sign with, set as an SVG signature picture that becomes the setting; placing starts.
+      --  The comment filter given, shown in Annotations unless Details is open.
+      procedure Filter_Answer is
+         Words : constant String := Ada.Strings.Fixed.Trim (Input_Value, Ada.Strings.Both);
+      begin
+         T.Comment_Filter := To_Unbounded_String (Words);
+         Finish;
+         if Panel_Mode not in Details | Annotations then
+            Set_Section (Annotations);
+         end if;
+         T.Row := 1;
+         Message := To_Unbounded_String (if Words'Length = 0 then Text ("filter_cleared")
+                                         else Text ("filter_set") & " " & Words);
+      end Filter_Answer;
+      procedure Typed_Answer is
+         SVG : constant String := Viewer_Signature_Art.Typed (Input_Value);
+      begin
+         if SVG'Length = 0 then
+            Message := To_Unbounded_String (Text ("signature_name_refused"));
+            return;
+         end if;
+         declare
+            Path : constant String := Keep_Signature (SVG);
+         begin
+            if Path'Length = 0 or else Path'Length > Viewer_Settings.Longest_Signature then
+               Message := To_Unbounded_String (Text ("signature_not_kept"));
+               return;
+            end if;
+            Settings.Signature_Picture := To_Unbounded_String (Path);
+            Settings_Dirty := Can_Write and then Settings.Writable;
+         end;
+         Finish;
+         Start_Signing;
+      end Typed_Answer;
+
+      --  The link's new target, kept with the document's other annotation changes.
+      procedure Retarget_Answer is
+         S : Record_State renames States (T.Slot);
+         C : Local.Annotation_Change := Annotating;
+      begin
+         if not Parse_Target (Input_Value, C.Target_Page, C.URI) then
+            Message := To_Unbounded_String (Text ("link_refused"));
+            return;
+         end if;
+         C.Retargeted := True;
+         if Local.Put_Change (S.Data, C) then
+            S.Due := Time_First;
+            Message := To_Unbounded_String (Text ("link_retargeted"));
+         else
+            Message := To_Unbounded_String (Text ("limit"));
+         end if;
+         Finish;
+      end Retarget_Answer;
+
+      --  The next answer for a copy with an attached file, page labels or a link, then the new PDF.
+      procedure Fix_Answer is
+         package C renames Pdflib.Annotation_Copies;
+         Answer : constant String := Input_Value;
+         procedure Next is
+         begin
+            Accessible_Step := Accessible_Step + 1;
+            Field := Wide.Null_Unbounded_Wide_Wide_String;
+            Caret := 0;
+            Origin := 0;
+            Message := Null_Unbounded_String;
+         end Next;
+         Final : constant Natural :=
+           (case Intent is when Attach_File => 2, when Remove_Attachment => 0, when others => 1);
+      begin
+         if Accessible_Step = Final then
+            if Answer /= "" then
+               Pending_Write := (Kind => Write_Accessible, Slot => T.Slot, Source => T.Source,
+                                 Target => To_Unbounded_String (Answer), Data => V, Fills => Fill_List (T),
+                                 Fixes => Accessible_Fixes, Fix_Intent => Intent, Attach_Path => Pending_Other,
+                                 others => <>);
+               Queued := True;
+               Finish;
+            end if;
+            return;
+         end if;
+         case Intent is
+            when Attach_File =>
+               if Accessible_Step = 0 then
+                  if Answer = "" or else not Ada.Directories.Exists (Answer)
+                    or else Ada.Directories."/=" (Ada.Directories.Kind (Answer), Ada.Directories.Ordinary_File)
+                  then
+                     Message := To_Unbounded_String (Text ("attach_unreadable"));
+                     return;
+                  end if;
+                  Pending_Other := To_Unbounded_String (Answer);
+                  Accessible_Fixes.Attachments.Append
+                    (C.Attachment'(Name => To_Unbounded_String (Ada.Directories.Simple_Name (Answer)), others => <>));
+               else
+                  declare
+                     File : C.Attachment := Accessible_Fixes.Attachments.First_Element;
+                  begin
+                     File.Description := To_Unbounded_String (Answer);
+                     Accessible_Fixes.Attachments.Replace_Element (1, File);
+                  end;
+               end if;
+            when Set_Page_Labels =>
+               Accessible_Fixes.Set_Labels := True;
+               if not Parse_Labels (Answer, Accessible_Fixes.Labels) then
+                  Message := To_Unbounded_String (Text ("labels_refused"));
+                  return;
+               end if;
+            when Add_Link =>
+               declare
+                  L : C.Link := Accessible_Fixes.Links.First_Element;
+               begin
+                  if not Parse_Target (Answer, L.Target_Page, L.URI) then
+                     Message := To_Unbounded_String (Text ("link_refused"));
+                     return;
+                  end if;
+                  Accessible_Fixes.Links.Replace_Element (1, L);
+               end;
+            when others => null;
+         end case;
+         Next;
+      end Fix_Answer;
+      procedure Accept_Other is
       begin
          if Key = K.Enter and then (Wide.Length (Field) > 0 or else Editing > 0) then
             if Dialog = Edit_Note and then Can_Edit then
                declare
                   M : Local.Mark := (if Editing > 0 then V.Entries (Editing)
+                                     elsif Intent = Reply_Comment then Replying
                                      elsif Pen.Boxing then
                                        (Kind => (if Pen.Tool = Local.Stamp then Local.Stamp else Local.Text_Box),
                                         Page => Pen.Box_Page,
@@ -503,6 +1076,28 @@ procedure Handle_Dialog (E : Event) is
          else
             Edit (Field, E, 4096);
          end if;
+      end Accept_Other;
+      procedure Accept_Field is
+      begin
+         if Key = K.Enter and then Dialog = Export_Path
+           and then Intent in Attach_File | Set_Page_Labels | Add_Link | Remove_Attachment
+         then
+            Fix_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent in Sign_With_Picture | Choose_Signature then
+            Signature_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent = Type_Signature then
+            Typed_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent = Filter_Comments then
+            Filter_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent = Retarget_Link then
+            Retarget_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent = Save_Properties then
+            Properties_Answer;
+         elsif Key = K.Enter and then Dialog = Export_Path and then Intent = Save_Accessible then
+            Accessible_Answer;
+         else
+            Accept_Other;
+         end if;
       end Accept_Field;
 
       --  The note dialog edits an annotation's text when changing one, else a mark or a path.
@@ -551,9 +1146,9 @@ procedure Handle_Dialog (E : Event) is
          when Confirm_Action => Confirm_Change;
          when Confirm_Overwrite =>
             if Key = K.Enter and then Pending_Write.Data.Digest = V.Digest
-              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller
-                          | Write_Flattened | Write_Linearized | Write_Signed
-                          | Write_Protected | Write_Unprotected | Write_Stamped | Write_Comments
+              and then (Pending_Write.Kind in Write_Copy | Write_Pages | Write_Redacted | Write_Smaller | Write_Summary
+                          | Write_Flattened | Write_Linearized | Write_Archival | Write_Signed
+                          | Write_Protected | Write_Unprotected | Write_Stamped | Write_Comments | Write_Accessible
                         or else Allowed (App, T.Id, Export_Text))
             then
                Pending_Write.Replace := True;
@@ -574,7 +1169,9 @@ procedure Handle_Dialog (E : Event) is
       end case;
    end Write_Dialog;
 begin
-   if Dialog in Save_Error | Save_Password | Print_Setup | New_Password then
+   if Adjust_Picture then
+      null;
+   elsif Dialog in Save_Error | Save_Password | Print_Setup | New_Password then
       Write_Dialog;
    elsif Key = K.Escape then
       Leave_Dialog;
@@ -582,6 +1179,16 @@ begin
       Assign_Key;
    elsif Dialog = Trust_List then
       Remove_Trusted;
+   elsif Dialog = Batch_Choice then
+      Batch_Pick;
+   elsif Dialog = Pick_Input and then Intent = Pictures_To_PDF then
+      Pictures_Key;
+   elsif Dialog = Pick_Input and then Intent = Batch_Copies then
+      Batch_Key;
+   elsif Dialog = Folder_Hits then
+      Open_Hit;
+   elsif Dialog = Pick_Input and then Intent = Search_Folder then
+      Folder_Key;
    elsif Dialog = Recent_List then
       Open_Recent;
    elsif Dialog = Confirm_Action and then Intent = Recent_Files then

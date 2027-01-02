@@ -1,6 +1,7 @@
 with Ada.Characters.Handling;
 with Ada.Strings.Unbounded;
 with Guikit.Draw;
+with Viewer_Archival;
 package body Viewer_Settings_Form is
    use Ada.Strings.Unbounded;
    package Panel renames Guikit.Settings_Panel;
@@ -21,6 +22,9 @@ package body Viewer_Settings_Form is
    Widths : constant array (1 .. 4) of Positive := [1, 2, 4, 8];
    --  The resolutions page images may be saved at.
    Resolutions : constant array (1 .. 4) of Positive := [72, 150, 300, 600];
+   --  The resolutions smaller copies scale pictures down to, and their JPEG qualities.
+   Shrinks : constant array (1 .. 5) of Positive := [72, 96, 150, 200, 300];
+   Qualities : constant array (1 .. 3) of Positive := [50, 75, 90];
    Layouts : constant array (0 .. 3) of access constant String :=
      [new String'("single"), new String'("spread"), new String'("continuous"), new String'("continuous_spread")];
 
@@ -86,11 +90,31 @@ package body Viewer_Settings_Form is
       for W of Widths loop
          Option (Image (W), Image (W) & " pt");
       end loop;
+      Result.Append (Panel.Field'(Key => To_Unbounded_String (Signature_Key),
+                      Label => To_Unbounded_String (Text ("settings_signature")), Kind => Panel.Text,
+                      Value => Settings.Signature_Picture,
+                      Help => To_Unbounded_String (Text ("settings_signature_help")), others => <>));
+      Result.Append (Panel.Field'(Key => To_Unbounded_String (Opacity_Key),
+                      Label => To_Unbounded_String (Text ("settings_signature_opacity")), Kind => Panel.Number,
+                      Value => To_Unbounded_String (Image (Settings.Signature_Opacity)),
+                      Min => 5, Max => 100, others => <>));
       Section ("settings_export");
       Choice (DPI_Key, "settings_image_dpi", Image (Settings.Image_DPI));
       for R of Resolutions loop
          Option (Image (R), Image (R) & " dpi");
       end loop;
+      Choice (Archival_Key, "settings_archival_level", Image (Settings.Archival_Level));
+      for P in Viewer_Archival.Levels'Range loop
+         Option (Image (P), Viewer_Archival.Name_Of (Viewer_Archival.Level_Of (P)));
+      end loop;
+      Choice (Shrink_Key, "settings_picture_resolution", Image (Settings.Picture_Resolution));
+      for R of Shrinks loop
+         Option (Image (R), Image (R) & " ppi");
+      end loop;
+      Choice (Quality_Key, "settings_picture_quality", Image (Settings.Picture_Quality));
+      Option ("50", Text ("quality_low"));
+      Option ("75", Text ("quality_medium"));
+      Option ("90", Text ("quality_high"));
       Section ("settings_signatures");
       Switch_Field (Trust_Key, "toggle_system_trust", Settings.System_Trust);
       Switch_Field (Revocation_Key, "toggle_auto_revocation", Settings.Auto_Revocation);
@@ -131,7 +155,7 @@ package body Viewer_Settings_Form is
    end Apply_Name;
 
    function Apply (Settings : in out Viewer_Settings.Config; Key, Value : String) return Boolean is
-      N : constant Integer := (if Key = Editor_Key then -1 else Number (Value));
+      N : constant Integer := (if Key = Editor_Key or else Key = Signature_Key then -1 else Number (Value));
       Before : constant Viewer_Settings.Config := Settings;
       use type Viewer_Settings.Config;
    begin
@@ -147,6 +171,16 @@ package body Viewer_Settings_Form is
          Settings.Pen_Width := N;
       elsif Key = DPI_Key and then (for some R of Resolutions => R = N) then
          Settings.Image_DPI := N;
+      elsif Key = Shrink_Key and then (for some R of Shrinks => R = N) then
+         Settings.Picture_Resolution := N;
+      elsif Key = Quality_Key and then (for some Q of Qualities => Q = N) then
+         Settings.Picture_Quality := N;
+      elsif Key = Archival_Key and then N in Viewer_Archival.Levels'Range then
+         Settings.Archival_Level := N;
+      elsif Key = Opacity_Key and then N in 5 .. 100 then
+         Settings.Signature_Opacity := N;
+      elsif Key = Signature_Key and then Value'Length <= Viewer_Settings.Longest_Signature then
+         Settings.Signature_Picture := To_Unbounded_String (Value);
       elsif Key = Editor_Key and then Value'Length <= Longest_Editor then
          Settings.Source_Editor := To_Unbounded_String (Value);
       end if;

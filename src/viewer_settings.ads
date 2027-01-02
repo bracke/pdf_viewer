@@ -90,6 +90,23 @@ package Viewer_Settings is
    --  @enum Reflow_View Show the page's text rewrapped to the window.
    --  @enum Save_Flattened Save a copy whose annotations and form fields are part of its pages.
    --  @enum Save_Linearized Save a copy laid out for fast web view, its first page first.
+   --  @enum Save_Summary Save a summary of the comments, page by page, as a new PDF.
+   --  @enum Save_Summary_Pages Save the pages, each followed by the summary of its comments, as a new PDF.
+   --  @enum Save_Archival Save a copy that meets the PDF/A level chosen in the settings, for archiving.
+   --  @enum Check_Archival Check whether the document meets the chosen PDF/A level, and what keeps it from it.
+   --  @enum Check_Accessibility Check the document against the accessibility rules of PDF/UA-1 that can be judged
+   --  from the file.
+   --  @enum Save_Accessible Save a copy with the language, the title shown, and alternative text for the pictures
+   --  and formulas without it, each asked for in turn.
+   --  @enum Save_Properties Save a copy with another title, author, subject or keywords, each asked for in turn.
+   --  @enum Pictures_To_PDF Make a new PDF with a page for each picture of a folder, or for one picture, and open it.
+   --  @enum Attach_File Save a copy with a file attached, and a description for it.
+   --  @enum Set_Page_Labels Save a copy with other page labels, such as i, ii for the first pages, or none.
+   --  @enum Add_Link Save a copy with a link over the selected text, or over an area clicked at two corners, to a
+   --  page or a web address.
+   --  @enum Remove_Attachment Save a copy without the attached file chosen in Details.
+   --  @enum Search_Folder Search the PDFs of a folder for a text, and open one where it was found.
+   --  @enum Batch_Copies Make one kind of copy of every PDF in a folder, into another folder.
    --  @enum Copy_Region Copy a part of the page as an image.
    --  @enum Split_View Show two tabs side by side.
    --  @enum Draw_Ink Draw freehand on the page.
@@ -115,6 +132,16 @@ package Viewer_Settings is
    --  @enum Move_Tab_Left Move the current tab one place towards the start of the tab bar.
    --  @enum Move_Tab_Right Move the current tab one place towards the end of the tab bar.
    --  @enum Recolour_Annotation Give the selected annotation of the document the pen colour in copies.
+   --  @enum Retarget_Link Send the link chosen in Details to another page or web address in copies.
+   --  @enum Reply_Comment Answer the note chosen among the local marks, or the comment chosen in Details, with a
+   --  reply kept as a note of its own.
+   --  @enum Set_Note_Icon Move the chosen note's icon on: comment, key, note, help, new paragraph, paragraph, insert.
+   --  @enum Sort_Comments Move the order of the comments in Details and Annotations on: page order, author, date,
+   --  kind, status.
+   --  @enum Filter_Comments List in Details and Annotations only the comments whose kind, author, status or text
+   --  holds the words given; empty words list them all.
+   --  @enum Set_Review_Status Move the chosen comment's review status on: accepted, rejected, cancelled, completed,
+   --  cleared.
    --  @enum Arrange_Pages Save chosen pages, in the order given, as a new PDF.
    --  @enum Merge_PDF Save the document with another PDF appended as a new PDF.
    --  @enum Save_In_Place Write the marks, fields and annotation changes into the PDF itself.
@@ -151,6 +178,10 @@ package Viewer_Settings is
    --  @enum Stamp_Watermark Save a copy with a faint watermark across every page.
    --  @enum Stamp_Bates Save a copy with Bates numbers in the corner of every page.
    --  @enum Stamp_Picture Save a copy with a picture, such as a logo or a signature, in a box drawn on a page.
+   --  @enum Sign_With_Picture Put the signature picture where the page is clicked next, as a mark.
+   --  @enum Choose_Signature Choose the picture that Sign_With_Picture places.
+   --  @enum Draw_Signature Draw a signature with the pen on the page; Enter keeps it as the signature picture.
+   --  @enum Type_Signature Type a name to sign with, set as the signature picture in a flowing italic.
    --  @enum Export_Comments Save the marks as an XFDF or FDF file other PDF readers import.
    --  @enum Import_Comments Add the annotations of an XFDF or FDF file as marks.
    --  @enum Switch_Pane Work in the other pane of a split view.
@@ -173,15 +204,26 @@ package Viewer_Settings is
                    Draw_Line, Draw_Arrow, Draw_Polygon, Add_Stamp, Adjust_Drawings, Pen_Color, Pen_Width, Undo_Mark,
                    Redo_Mark, Edit_Annotation, Remove_Annotation, Restore_Annotation, New_Window, Move_To_Window,
                    Close_Window, Move_Tab_Left, Move_Tab_Right,
-                   Recolour_Annotation, Arrange_Pages, Merge_PDF, Save_In_Place, Save_Pages_In_Place, Crop_Pages,
-                   Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
+                   Recolour_Annotation, Retarget_Link, Reply_Comment, Set_Review_Status, Set_Note_Icon, Filter_Comments,
+                   Sort_Comments,
+                   Arrange_Pages,
+                   Merge_PDF,
+                   Save_In_Place,
+                   Save_Pages_In_Place,
+                   Crop_Pages, Remove_Crops, Add_Outline_Entry, Rename_Outline_Entry, Remove_Outline_Entry,
                    Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page, Toggle_System_Trust, Check_Online,
                    Toggle_Auto_Revocation, Print_Document, Compare_Documents, Play_Media, Pause_Media, Stop_Media,
                    Redact_Areas, Remove_Redactions, Save_Redacted, Save_Smaller, Save_Smaller_Lossless,
                    Sign_Copy, Switch_Pane, Show_Settings, Reset_Settings, Show_Overview, Insert_Blank_Page,
                    Remove_Blank_Pages, Split_PDF, Protect_Copy, Unprotect_Copy, Stamp_Footer, Stamp_Header,
-                   Stamp_Watermark, Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Reflow_View,
-                   Save_Flattened, Save_Linearized);
+                   Stamp_Watermark, Stamp_Bates, Stamp_Picture, Sign_With_Picture, Choose_Signature, Draw_Signature,
+                   Type_Signature, Export_Comments,
+                   Import_Comments, Reflow_View,
+                   Save_Flattened, Save_Linearized, Save_Summary, Save_Summary_Pages, Save_Archival, Check_Archival,
+                   Check_Accessibility, Save_Accessible,
+                   Save_Properties, Pictures_To_PDF, Attach_File, Set_Page_Labels, Add_Link, Remove_Attachment,
+                   Search_Folder,
+                   Batch_Copies);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.
    type Shortcuts is array (1 .. 35) of Action;
    --  Recent local paths.
@@ -189,6 +231,8 @@ package Viewer_Settings is
    --  Most windows and tabs a saved session keeps.
    Session_Windows : constant := 4;
    Session_Tabs : constant := 32;
+   --  The longest signature picture path kept, in bytes of UTF-8.
+   Longest_Signature : constant := 4_096;
    --  The open documents of one window when the viewer last quit.
    --  @field Files Tab paths in tab order.
    --  @field Active The selected tab, from 1, or 0 for none.
@@ -212,8 +256,15 @@ package Viewer_Settings is
    --  not only on request. Off unless the user turns it on.
    --  @field Advance_Seconds Seconds per page when a presentation advances by itself.
    --  @field Image_DPI The resolution pages are saved at as images, in dots per inch.
+   --  @field Archival_Level The PDF/A level checked against and written: 1 to 8 for PDF/A-1a, -1b, -2a, -2b, -2u,
+   --  -3a, -3b and -3u.
+   --  @field Picture_Resolution The pixels per inch pictures are scaled down to in smaller copies.
+   --  @field Picture_Quality The JPEG quality of pictures written as JPEG in smaller copies.
    --  @field Pen_Color The palette slot of new drawings.
    --  @field Pen_Width The line width of new drawings, in points.
+   --  @field Signature_Picture The picture "Sign with picture" places, as a path of at most Longest_Signature
+   --  bytes of UTF-8; empty until one is chosen. Only the path is kept, never the picture.
+   --  @field Signature_Opacity How opaque a newly placed signature picture is, in percent.
    --  @field Source_Editor Program and arguments that open a source line, split at spaces; %f stands for the
    --  file and %l for the line. Empty shows the line in the status bar instead.
    --  @field Bindings Digit and Alt letter shortcuts.
@@ -235,8 +286,13 @@ package Viewer_Settings is
       Auto_Revocation : Boolean := False;
       Advance_Seconds : Positive range 1 .. 3600 := 10;
       Image_DPI : Positive range 36 .. 1200 := 150;
+      Archival_Level : Positive range 1 .. 8 := 4;
+      Picture_Resolution : Positive range 36 .. 2_400 := 150;
+      Picture_Quality : Positive range 1 .. 100 := 75;
       Pen_Color : Natural range 0 .. 5 := 4;
       Pen_Width : Positive range 1 .. 12 := 2;
+      Signature_Picture : Ada.Strings.Unbounded.Unbounded_String;
+      Signature_Opacity : Positive range 5 .. 100 := 100;
       Source_Editor : Ada.Strings.Unbounded.Unbounded_String;
       Bindings : Shortcuts := [others => Unassigned];
       Recovered : Boolean := False;

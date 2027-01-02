@@ -60,6 +60,9 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       if Is_Present (D.Member (Obj, "width")) then
          M.Width := Number (Obj, "width");
       end if;
+      if Is_Present (D.Member (Obj, "opacity")) then
+         M.Opacity := Number (Obj, "opacity");
+      end if;
       if D.Length (Strokes) > Most_Strokes then
          raise Bad;
       end if;
@@ -91,6 +94,18 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       M.Page := Number (Obj, "page");
       M.Color := Number (Obj, "color");
       M.Body_Text := To_Unbounded_String (Text (Obj, "note"));
+      if Is_Present (D.Member (Obj, "reply_to")) then
+         M.Reply_To := Text (Obj, "reply_to");
+      end if;
+      if Is_Present (D.Member (Obj, "reply_to_annotation")) then
+         M.Reply_To_Annotation := Number (Obj, "reply_to_annotation");
+      end if;
+      if Is_Present (D.Member (Obj, "state")) then
+         M.State := Pdflib.Annotations.State_Of (Text (Obj, "state"), "");
+      end if;
+      if Is_Present (D.Member (Obj, "icon")) then
+         M.Icon := Pdflib.Annotations.Icon_Of (Text (Obj, "icon"));
+      end if;
       if not V.Encrypted then
          M.Label := To_Unbounded_String (Text (Obj, "label"));
          M.Quote := To_Unbounded_String (Text (Obj, "quote"));
@@ -125,7 +140,7 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       end loop;
    end Read_Fields;
 
-   --  A change's new frame and colour, which older files and unmoved annotations do not have.
+   --  A change's new frame, colour and link target, which older files and other changes do not have.
    procedure Read_Frame (Obj : Node; C : in out Annotation_Change) is
    begin
       if Is_Present (D.Member (Obj, "frame_left")) then
@@ -136,6 +151,11 @@ function Decode (Data : String; Value : in out Snapshot) return Outcome is
       if Is_Present (D.Member (Obj, "color")) then
          C.Recoloured := True;
          C.Color := Number (Obj, "color");
+      end if;
+      if Is_Present (D.Member (Obj, "target_page")) then
+         C.Retargeted := True;
+         C.Target_Page := Number (Obj, "target_page");
+         C.URI := To_Unbounded_String (Text (Obj, "uri"));
       end if;
    end Read_Frame;
 

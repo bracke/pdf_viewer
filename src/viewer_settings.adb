@@ -156,11 +156,33 @@ package body Viewer_Settings is
       if D.Find ("pen_color") /= No_Node then
          Value.Pen_Color := Natural (D.As_Integer (D.Find ("pen_color")));
       end if;
+      if D.Find ("signature_picture") /= No_Node
+        and then D.As_String (D.Find ("signature_picture"))'Length <= Longest_Signature
+      then
+         Value.Signature_Picture :=
+           Ada.Strings.Unbounded.To_Unbounded_String (D.As_String (D.Find ("signature_picture")));
+      end if;
+      if D.Find ("signature_opacity") /= No_Node
+        and then D.As_Integer (D.Find ("signature_opacity")) in 5 .. 100
+      then
+         Value.Signature_Opacity := Positive (D.As_Integer (D.Find ("signature_opacity")));
+      end if;
+      if D.Find ("picture_resolution") /= No_Node
+        and then D.As_Integer (D.Find ("picture_resolution")) in 36 .. 2_400
+      then
+         Value.Picture_Resolution := Positive (D.As_Integer (D.Find ("picture_resolution")));
+      end if;
+      if D.Find ("picture_quality") /= No_Node and then D.As_Integer (D.Find ("picture_quality")) in 1 .. 100 then
+         Value.Picture_Quality := Positive (D.As_Integer (D.Find ("picture_quality")));
+      end if;
       if D.Find ("pen_width") /= No_Node then
          Value.Pen_Width := Positive (D.As_Integer (D.Find ("pen_width")));
       end if;
       if D.Find ("advance_seconds") /= No_Node then
          Value.Advance_Seconds := Positive (D.As_Integer (D.Find ("advance_seconds")));
+      end if;
+      if D.Find ("archival_level") /= No_Node then
+         Value.Archival_Level := Positive (D.As_Integer (D.Find ("archival_level")));
       end if;
       if D.Find ("image_dpi") /= No_Node then
          Value.Image_DPI := Positive (D.As_Integer (D.Find ("image_dpi")));
@@ -255,8 +277,13 @@ package body Viewer_Settings is
       D.Set (Root, "auto_revocation", D.New_Boolean (Value.Auto_Revocation));
       D.Set (Root, "advance_seconds", D.New_Integer (Long_Long_Integer (Value.Advance_Seconds)));
       D.Set (Root, "image_dpi", D.New_Integer (Long_Long_Integer (Value.Image_DPI)));
+      D.Set (Root, "archival_level", D.New_Integer (Long_Long_Integer (Value.Archival_Level)));
+      D.Set (Root, "picture_resolution", D.New_Integer (Long_Long_Integer (Value.Picture_Resolution)));
+      D.Set (Root, "picture_quality", D.New_Integer (Long_Long_Integer (Value.Picture_Quality)));
       D.Set (Root, "pen_color", D.New_Integer (Long_Long_Integer (Value.Pen_Color)));
       D.Set (Root, "pen_width", D.New_Integer (Long_Long_Integer (Value.Pen_Width)));
+      D.Set (Root, "signature_picture", D.New_String (Ada.Strings.Unbounded.To_String (Value.Signature_Picture)));
+      D.Set (Root, "signature_opacity", D.New_Integer (Long_Long_Integer (Value.Signature_Opacity)));
       D.Set (Root, "source_editor", D.New_String (Ada.Strings.Unbounded.To_String (Value.Source_Editor)));
       for Item of Value.Bindings loop
          D.Append (Keys, D.New_String (Item'Image));

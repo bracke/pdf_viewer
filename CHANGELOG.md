@@ -2,6 +2,65 @@
 
 ## Unreleased
 
+* "Change note icon" (pdflib D93) moves the chosen note's icon through the seven standard icons, kept in copies
+  and comment files; "Filter comments" lists in Details and Annotations only the comments whose kind, author,
+  status or text holds the words given, and the marks list's find also matches kinds, statuses and icons;
+  "Sort comments" orders them by page order, author, date, kind or status.
+
+* "Set review status" (pdflib D91) moves the chosen note's or comment's status through Accepted, Rejected,
+  Cancelled and Completed, kept as a reply that copies and comment files carry; "Save comment summary as" and
+  "Save pages with comment summary as" (pdflib D92) write the comments page by page as a new PDF, alone or after
+  each page; the settings panel chooses the resolution and quality of pictures in smaller copies.
+
+* "Reply to comment" (pdflib D89) answers a local note or one of the document's comments with a reply that is
+  listed in its thread and written into copies as a reply; "Type signature" and "Draw signature" make the
+  signature picture from a typed name or from strokes drawn on the page.
+
+* "Sign with picture" (pdflib D88) puts the signature picture where the page is clicked, as a mark that is
+  dragged and resized like a drawing and saved with the other marks; "Choose signature picture" and the settings
+  panel pick the picture, of which only the path is kept, and its opacity.
+
+* "Change link target" (pdflib D87) sends a link already in the document to another page or web address in
+  copies, and "Remove annotation from copies" now also leaves a link out.
+
+* "Save copy without attached file as" (pdflib D86) leaves out the attached file chosen in Details, and "Save
+  copy with link as" takes an area clicked at two corners when no text is selected.
+* "Save copy with attached file as", "Save copy with page labels as" and "Save copy with link as" (pdflib D85):
+  a file attached with a description, page labels typed as ranges such as `1 i, 5 1`, or removed, and a link over
+  the selected text to a page or a web address.
+* "New PDF from pictures" (pdflib D84): a page for each picture of a folder, or for one picture, on pages of the
+  picture's shape, A4 or Letter, opened when made.
+* "Save copy with properties as" (pdflib D83): the title, author, subject and keywords, each shown as it is and
+  written when changed.
+* "Save accessible copy as" (pdflib D82): the language, the title, shown instead of the file name, and
+  alternative text for each tagged picture and formula without one, asked for in turn with each picture's page
+  shown, written as an update after the document's bytes with the marks and filled-in fields.
+* A placed picture is faded with Alt and Page Up or Page Down, moved with Alt and the arrows and resized with Alt,
+  Shift and the arrows while it is shown; the field names its opacity and size, and the preview fades with it.
+* "Batch copies" also makes copies with passwords, asked for once and wiped when the batch ends, and copies with a
+  watermark across every page.
+* PDF/A-1a (pdflib D81): the level A rules with every PDF/A-1b one, the copy in PDF 1.4.
+* "Check accessibility" (pdflib D79): the document checked against the rules of PDF/UA-1 that can be judged from
+  the file, on a background task; the message names each problem with its first page.
+* PDF/A-2a and PDF/A-3a (pdflib D80): two more levels in the settings, which now list all eight in order; an
+  untagged document, content outside the tags, tags of unknown types or no document language is refused.
+* "Batch copies": PDF/A, smaller, fast web view or flattened copies of every PDF in a folder and the folders
+  inside it, written under the same paths below another folder on a background task; protected and damaged files
+  passed over, no file replaced, and the copies written, refused and passed over counted.
+* PDF/A-2u and PDF/A-3u (pdflib D78): two more levels in the settings; text that maps to no Unicode is refused,
+  and fonts whose text comes from their program get a Unicode map in the copy.
+* "Search folder": the PDFs of a folder and the folders inside it searched for a text on a background task, case and
+  line breaks ignored, protected and damaged files counted as not searchable; the places found are listed with
+  their file, page and text, and Enter opens the file at that page.
+* PDF/A levels (pdflib D77): the settings choose PDF/A-1b, -2b or -3b under Export, and "Check PDF/A" and "Save
+  PDF/A copy as" follow it, the message naming the level. PDF/A-1b copies are PDF 1.4 with the standard fonts as
+  CFF programs and refuse transparency, JPEG 2000 and layers; PDF/A-3b copies keep attached files.
+* "Check PDF/A" and "Save PDF/A copy as" (pdflib D76): the check names what keeps the document from PDF/A-2b, each
+  problem with its first page, and whether a copy can fix it; the copy, written off the window's thread with the
+  marks and filled-in fields first, gets XMP metadata, an sRGB output profile, the standard fonts embedded and the
+  other fixes, and is refused, naming why, when a problem cannot be fixed.
+* "Compare with another version" compares the drawing too: pages of the same number are drawn at 48 dots per inch
+  and the parts that differ, other than word changes, are listed as Drawing changes and marked in amber.
 * "Save fast web view copy as" (pdflib D74, D75): a linearized copy, the first page and what it uses first, with
   the hint tables, the marks and filled-in fields written in first; a protected document's copy stays protected
   with its password.

@@ -64,6 +64,10 @@ function Encode (Value : Snapshot) return String is
                      D.Set_Member (Obj, "frame_right", D.New_Float (C.Frame.Upper_Right.X));
                      D.Set_Member (Obj, "frame_top", D.New_Float (C.Frame.Upper_Right.Y));
                   end if;
+                  if C.Retargeted then
+                     Number (Obj, "target_page", C.Target_Page);
+                     Text (Obj, "uri", To_String (C.URI));
+                  end if;
                   if C.Recoloured then
                      Number (Obj, "color", C.Color);
                   end if;
@@ -102,6 +106,18 @@ begin
          Number (Obj, "color", M.Color);
          Anchor (Obj, M.Anchor);
          Text (Obj, "note", To_String (M.Body_Text));
+         if M.Reply_To /= [1 .. 32 => ' '] then
+            Text (Obj, "reply_to", M.Reply_To);
+         end if;
+         if M.Reply_To_Annotation > 0 then
+            Number (Obj, "reply_to_annotation", M.Reply_To_Annotation);
+         end if;
+         if Pdflib.Annotations."/=" (M.State, Pdflib.Annotations.No_State) then
+            Text (Obj, "state", Pdflib.Annotations.State_Text (M.State));
+         end if;
+         if Pdflib.Annotations."/=" (M.Icon, Pdflib.Annotations.Comment) then
+            Text (Obj, "icon", Pdflib.Annotations.Icon_Name (M.Icon));
+         end if;
          if not Value.Encrypted then
             Text (Obj, "label", To_String (M.Label));
             Text (Obj, "quote", To_String (M.Quote));
@@ -136,6 +152,9 @@ begin
                end loop;
                D.Set_Member (Obj, "strokes", Strokes);
                Number (Obj, "width", M.Width);
+               if M.Kind = Picture then
+                  Number (Obj, "opacity", M.Opacity);
+               end if;
             end;
          end if;
          D.Append (List, Obj);

@@ -729,6 +729,9 @@ procedure Desktop_Checks is
    --  A triangle clicked corner by corner and a stamp with its proposed text land in the annotated copy.
    procedure Shapes_Check is separate;
    procedure Annotation_Edit_Check is separate;
+   procedure Link_Edit_Check is separate;
+   procedure Signature_Picture_Check is separate;
+   procedure Reply_Signature_Check is separate;
    --  Windows open, take a dragged tab, show an open file and close.
    procedure Window_Check is separate;
    procedure Session_Check is separate;
@@ -749,6 +752,12 @@ procedure Desktop_Checks is
    procedure Flatten_Check is separate;
    --  The copy for fast web view saved through the window (pdflib D74): its linearization dictionary first.
    procedure Linearize_Check is separate;
+   --  A PDF/A check through the window names what keeps a document from PDF/A-2b, a copy fixes it and checks clean,
+   --  and a copy of device CMYK is refused (pdflib D76).
+   procedure Archive_Check is separate;
+   --  A folder searched through the window, its places listed, and the file of one opened at its page.
+   procedure Folder_Search_Check is separate;
+   procedure Batch_Check is separate;
    procedure Stamp_Comment_Check is separate;
    --  Sign a copy with a key file and its password, which no kept file holds.
    procedure Sign_Check is separate;
@@ -983,6 +992,9 @@ begin
    Continuous_Drawing_Check;
    Shapes_Check;
    Annotation_Edit_Check;
+   Link_Edit_Check;
+   Signature_Picture_Check;
+   Reply_Signature_Check;
    Window_Check;
    Session_Check;
    Annotation_Frame_Check;
@@ -997,6 +1009,9 @@ begin
    Smaller_Check;
    Flatten_Check;
    Linearize_Check;
+   Archive_Check;
+   Folder_Search_Check;
+   Batch_Check;
    Stamp_Comment_Check;
    Sign_Check;
    Settings_Check;

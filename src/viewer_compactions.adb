@@ -15,7 +15,8 @@ package body Viewer_Compactions is
 
    function Save
      (Store : Viewer_Files.Owner; Value : Viewer_State.Snapshot; Source, Path, Fonts : String;
-      Keep_Images, Replace : Boolean) return Viewer_State.Outcome
+      Keep_Images, Replace : Boolean; Resolution : Positive := 150; Quality : Positive := 75)
+      return Viewer_State.Outcome
    is
       Check : Local.Outcome;
    begin
@@ -33,7 +34,8 @@ package body Viewer_Compactions is
          Present : constant Boolean := not Hostkit.Fs.Entry_Is_Absent (Path);
          Lock    : aliased Pdflib.Security.Protection;
          Choice  : constant Small.Options :=
-           (Images => (if Keep_Images then Small.Keep_Images else Small.Reduce_Images), others => <>);
+           (Images => (if Keep_Images then Small.Keep_Images else Small.Reduce_Images),
+            Resolution => Resolution, Quality => Quality);
 
          procedure Fill (Put : not null access procedure (Data : String); Ok : out Boolean) is
             procedure Emit (Data : Pdflib.Byte_Array) is

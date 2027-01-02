@@ -1,6 +1,7 @@
+with Ada.Calendar.Formatting;
+with Ada.Calendar.Time_Zones;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Strings.Fixed;
-with Pdflib.Annotations;
 with Pdflib.Diagnostics;
 with Pdflib.Metadata;
 with Pdflib.Pages;
@@ -68,6 +69,23 @@ package body Viewer_Details is
       end loop;
       return True;
    end Web;
+
+   --  A date in UTC as YYYY-MM-DD HH:MM:SS, or blank when it is absent, invalid or outside Ada.Calendar's years.
+   function Date_Key (Date : Pdflib.Metadata.Date_Value) return String is
+      Blank : constant String (1 .. 19) := [others => ' '];
+   begin
+      if not Date.Present or else not Date.Valid or else Date.Year not in Ada.Calendar.Year_Number then
+         return Blank;
+      end if;
+      return Ada.Calendar.Formatting.Image
+        (Ada.Calendar.Formatting.Time_Of
+           (Date.Year, Date.Month, Date.Day, Date.Hour, Date.Minute, Date.Second, 0.0,
+            Time_Zone => Ada.Calendar.Time_Zones.Time_Offset
+              (if Pdflib.Metadata."=" (Date.Zone, Pdflib.Metadata.Offset) then Date.Offset_Minutes else 0)));
+   exception
+      when Ada.Calendar.Time_Error | Constraint_Error =>  --  AQ: audited exception boundary. No such day: blank.
+         return Blank;
+   end Date_Key;
 
    function Safe (Input : Wide.Unbounded_Wide_Wide_String) return Unbounded_String is
       Value : Wide_Wide_String (1 .. Natural'Min (160, Wide.Length (Input)));
@@ -217,7 +235,9 @@ package body Viewer_Details is
                L : constant Navigation.Link := Links.Element (I);
                T : constant Navigation.Link_Target := Target (L.Target);
             begin
-               Value.Entries.Append (Row'(Link, T.URI, 1, L.Rect, T, False, others => <>));
+               --  Its place in /Annots lets copies leave it out or give it another target.
+               Value.Entries.Append (Row'(Link, T.URI, 1, L.Rect, T, False, Position => L.Annotation,
+                                          Locked_Text => True, others => <>));
             end;
          end loop;
       end if;
@@ -230,13 +250,16 @@ package body Viewer_Details is
             begin
                Value.Entries.Append
                  (Row'(Category => Annotation, Caption => Safe (A.Contents.Text), Bounds => A.Rect,
+                       Level => (if A.Reply_To > 0 then 2 else 1),
                        Position => (if A.Kind in Annotations.Widget | Annotations.Popup then 0 else A.Position),
                        Locked => A.Flags.Locked, Locked_Text => A.Flags.Locked_Contents,
                        Recolourable => A.Kind in Annotations.Text | Annotations.Line | Annotations.Square
                          | Annotations.Circle | Annotations.Polygon | Annotations.Poly_Line | Annotations.Highlight
                          | Annotations.Underline | Annotations.Squiggly | Annotations.Strike_Out | Annotations.Ink
                          | Annotations.Caret,
-                       Full_Text => To_Unbounded_String (if Whole'Length <= 4096 then Whole else ""), others => <>));
+                       Full_Text => To_Unbounded_String (if Whole'Length <= 4096 then Whole else ""),
+                       Author => Safe (A.Author.Text), Note_Kind => A.Kind, Review => A.State,
+                       Modified => Date_Key (A.Modified), others => <>));
             end;
          end loop;
       end if;

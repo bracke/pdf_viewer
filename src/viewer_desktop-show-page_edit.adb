@@ -43,6 +43,8 @@ begin
          Cropping := not Cropping;
          Redacting := False;
          Placing := False;
+         Linking := False;
+         Signing := False;
          Crop_Points := 0;
          Measuring := False;
          Message := To_Unbounded_String (Text (if Cropping then "crop_hint" else "crop_off"));
@@ -50,6 +52,8 @@ begin
          Redacting := not Redacting;
          Cropping := False;
          Placing := False;
+         Linking := False;
+         Signing := False;
          Crop_Points := 0;
          Measuring := False;
          Message := To_Unbounded_String (Text (if Redacting then "redact_hint" else "redact_off"));

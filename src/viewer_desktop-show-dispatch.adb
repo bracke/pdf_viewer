@@ -3,7 +3,7 @@ procedure Dispatch (Index : Natural; Kind : A11y.Hosts.Request_Kind) is
    T : View renames Tabs (Current);
    procedure Pick_Item (A : Binding) is
    begin
-      if Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys then
+      if Dialog in Mark_List | Recent_List | Trust_List | Bind_Keys | Folder_Hits | Batch_Choice then
          Mark_Index := A.Index;
       elsif Choosing and then A.Index > Folder.Names.Last_Index then
          --  A part of the chooser other than an entry: its node in Pane_Nodes follows the entries' numbers.

@@ -235,11 +235,39 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Add_Handles (Pen.Moved);
             end if;
          end Add_Held;
+         --  A signature picture filling its mark's box, faded as the copy fades it, when the signature decoder
+         --  holds that mark's picture; otherwise the box is outlined.
+         function Add_Picture (M : Local.Mark) return Boolean is
+            Pixels : Guikit.Shared_Bytes.Bytes;
+            Wide, High : Natural;
+            A : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, M.Strokes (1) (1));
+            B : constant Pdflib.Geometry.Point := Viewer_Layout.Forward (P, M.Strokes (1) (2));
+         begin
+            if M.Body_Text /= Signature_Decoded
+              or else Viewer_Signature_Picture."/=" (Viewer_Signature_Picture.Poll, Viewer_Signature_Picture.Ready)
+            then
+               return False;
+            end if;
+            Viewer_Signature_Picture.Take (Pixels, Wide, High, M.Opacity);
+            if Wide = 0 or else High = 0 then
+               return False;
+            end if;
+            Images.Append (Guikit.Draw.Image_Quad'
+                             (Pixels, Wide, High,
+                              (Integer (Long_Float'Min (A.X, B.X)), Integer (Long_Float'Min (A.Y, B.Y)),
+                               Natural'Max (1, Natural (abs (B.X - A.X))), Natural'Max (1, Natural (abs (B.Y - A.Y)))),
+                              Clip));
+            return True;
+         end Add_Picture;
          --  The I-th mark's bars when it is a drawing on this page, with handles while it is adjusted.
          procedure Add_Mark (I : Positive) is
             M : constant Local.Mark := Shown (I);
          begin
-            if M.Kind in Local.Drawing_Kind and then M.Page = Number then
+            if M.Kind = Local.Picture and then M.Page = Number and then Add_Picture (M)
+              and then not (Mine and then Pen.Adjusting and then Pen.Chosen = I)
+            then
+               null;
+            elsif M.Kind in Local.Drawing_Kind and then M.Page = Number then
                Add (M.Kind, M.Strokes, M.Color, M.Width);
                if Mine and then Pen.Adjusting and then Pen.Chosen = I then
                   Add_Handles (M);
@@ -293,7 +321,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
          then
             return;
          end if;
-         Viewer_Picture_Preview.Take (Pixels, Wide, High);
+         Viewer_Picture_Preview.Take (Pixels, Wide, High, Place_Opacity);
          if Wide = 0 or else High = 0 then
             return;
          end if;
@@ -730,8 +758,8 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
    --  Show the current page's crop box as a frame, and the first corner of one being marked.
    procedure Crop_Marks is separate;
 
-   --  Tint the words of the last comparison's changes near the current page: green where words were added,
-   --  blue where they changed, and a red bar where words were removed.
+   --  Tint the last comparison's changes near the current page: green where words were added,
+   --  blue where they changed, a red bar where words were removed, and amber where the drawing differs.
    procedure Change_Marks is
       Most : constant := 2_000;
    begin
@@ -741,7 +769,7 @@ procedure Draw (Index : Positive; Step : Stage; Right_Pane : Boolean) is
                Local_Boxes.Append (R);
                Tints (Local_Boxes.Last_Index) :=
                  (case C.Kind is when Viewer_Compare.Added => 1, when Viewer_Compare.Changed => 2,
-                                 when Viewer_Compare.Removed => 4);
+                                 when Viewer_Compare.Removed => 4, when Viewer_Compare.Drawn => 0);
             end if;
          end loop;
       end loop;

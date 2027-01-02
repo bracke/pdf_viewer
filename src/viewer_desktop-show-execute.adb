@@ -266,6 +266,7 @@ procedure Execute (Op : Command) is
       Settings.Restore_Session := Default.Restore_Session;
       Settings.Advance_Seconds := Default.Advance_Seconds;
       Settings.Image_DPI := Default.Image_DPI;
+      Settings.Archival_Level := Default.Archival_Level;
       Settings.Source_Editor := Default.Source_Editor;
       Settings.Pen_Color := Default.Pen_Color;
       Settings.Pen_Width := Default.Pen_Width;
@@ -387,6 +388,8 @@ procedure Execute (Op : Command) is
          Cropping := False;
          Redacting := False;
          Placing := False;
+         Linking := False;
+         Signing := False;
          Measure_Points := 0;
          Message := To_Unbounded_String (Text (if Measuring then "measure_hint" else "measure_off"));
       elsif Presenting then

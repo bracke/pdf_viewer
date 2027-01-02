@@ -1,3 +1,11 @@
+with Viewer_Accessibility;
+with Viewer_Picture_PDFs;
+with Pdflib.Annotation_Copies;
+with Pdflib.Picture_Documents;
+with Pdflib.Accessibility;
+with Viewer_Batch;
+with Viewer_Folder_Search;
+with Pdflib.Archival_Copies;
 with Hostkit;
 with Viewer_Printing;
 separate (Viewer_Desktop)
@@ -75,10 +83,14 @@ is
    type Request_Kind is (Startup, Preferences, Restore, Commit, Erase, Write_JSON, Write_MD, Write_PDF,
                          Write_PNG, Write_All_PNG, Write_Text, Write_Copy, Write_Attachment,
                          Write_Pages, Write_In_Place, Write_Pages_In_Place,
-                         Write_Redacted, Write_Smaller, Write_Flattened, Write_Linearized, Write_Signed,
+                         Write_Redacted, Write_Smaller, Write_Flattened, Write_Linearized, Write_Summary,
+                         Write_Archival,
+                         Write_Signed,
                          Write_Protected, Write_Unprotected,
                          Write_Stamped, Write_Comments, Read_Comments, Add_Trust, Remove_Trust,
-                         Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job);
+                         Clear_Trust, List_Printers, Print_Job, Compare_Job, Media_Job, Archival_Job,
+                         Accessibility_Job, Figures_Job, Write_Accessible,
+                         Folder_Search_Job, Batch_Job, Pictures_Job);
    type Transfer is record
       Kind : Request_Kind := Startup;
       Slot : Natural := 0;
@@ -104,6 +116,12 @@ is
       Skipped : Natural := 0;
       --  Whether a smaller copy keeps every pixel of its pictures.
       Keep_Images : Boolean := False;
+      --  The pixels per inch and JPEG quality a smaller copy scales pictures down to.
+      Shrink : Positive range 36 .. 2_400 := 150;
+      Quality : Positive range 1 .. 100 := 75;
+      --  The texts a comment summary is written in, and whether its pages come with it.
+      Names : Viewer_Comment_Summary.Words;
+      With_Pages : Boolean := False;
       Outline : Viewer_Outline_Edits.Item_Vectors.Vector;
       Outline_Edited : Boolean := False;
       Anchors : Viewer_Signatures.Anchor_Lists.Vector;
@@ -123,12 +141,43 @@ is
       --  A sound or video to play, and what it was made into; the player takes Media.
       Clip : Viewer_Media.Summary;
       Media : Viewer_Media.Prepared;
+      --  What a PDF/A check or copy found, and the level it was for.
+      Archive : Pdflib.Archival_Copies.Report;
+      Part : Pdflib.Archival_Copies.Level := Pdflib.Archival_Copies.A_2B;
+      --  What an accessibility check found.
+      Access_Found : Pdflib.Accessibility.Report;
+      --  The pictures and formulas without alternative text, and the title, read for an accessible copy; and the
+      --  fixes the copy gets.
+      Figures_Found : Pdflib.Accessibility.Figure_Vectors.Vector;
+      Old : Viewer_Accessibility.Properties;
+      --  The command a Figures_Job or Write_Accessible serves: an accessible copy, a copy with properties, an
+      --  attached file, page labels or a link; and for an attached file, the file, read on the writer task.
+      Fix_Intent : Command := Save_Accessible;
+      Attach_Path : Unbounded_String;
+      Fixes : Pdflib.Annotation_Copies.Document_Fixes;
+      --  A folder search's text, in Target, with the folder in Other; what it found, what it covered, and how it ended.
+      Hits : Viewer_Folder_Search.Hit_Vectors.Vector;
+      Covered : Viewer_Folder_Search.Summary;
+      Searched : Viewer_Folder_Search.Outcome := Viewer_Folder_Search.Done;
+      --  A batch: the folder in Other, the target folder in Target; the copy made, what was done and how it ended.
+      Batch_Kind : Viewer_Batch.Action := Viewer_Batch.PDF_A;
+      Batch_Done : Viewer_Batch.Summary;
+      Batched : Viewer_Batch.Outcome := Viewer_Batch.Done;
+      Paper : Pdflib.Picture_Documents.Paper := Pdflib.Picture_Documents.A4;
+      Pictured : Viewer_Picture_PDFs.Outcome := Viewer_Picture_PDFs.Written;
+      Picture_Count : Natural := 0;
+      Failed_Name : Unbounded_String;
    end record;
    --  Write a user-selected file on the writer task.
    --  @param Store Private directory to protect.
    --  @param Item The request, one of the Write kinds.
    --  @return Its outcome.
    function Export_File (Store : Viewer_Files.Owner; Item : Transfer) return Local.Outcome is separate;
+   --  The texts a comment summary is written in, from the catalog.
+   function Summary_Words return Viewer_Comment_Summary.Words is separate;
+   --  The words naming a mark in the interface language, for the marks list's filter: its kind, or Status and its
+   --  status, and a note's icon.
+   function Mark_Words (Item : Local.Mark) return String is separate;
    --  Open the private store and read the preferences and trusted certificates.
    --  @param Store The writer's store.
    --  @param Request Receives the preferences, lock, certificates and outcome.
@@ -173,6 +222,8 @@ is
    Access_Focus : Natural := 0;
    Published_Tab : Session_Id := 0;
    Attached, Bridge_Failed, RTL : Boolean := False;
+   --  The language the interface speaks, as a two-letter code; an accessible copy proposes it.
+   Interface_Language : Unbounded_String := To_Unbounded_String ("en");
    --  The sound or video playing, from which document and where on its page.
    Player : Viewer_Players.Player;
    use type Viewer_Players.Phase;
@@ -196,6 +247,11 @@ is
         (if Code = "" then Messages.Program_Locale.Detected (Hostkit.Host.Native_Locale) else Code);
    begin
       RTL := Locale'Length >= 2 and then Locale (Locale'First .. Locale'First + 1) in "ar" | "he" | "fa" | "ur" | "yi";
+      if Locale'Length >= 2
+        and then Viewer_Accessibility.Valid_Language (Locale (Locale'First .. Locale'First + 1))
+      then
+         Interface_Language := To_Unbounded_String (Locale (Locale'First .. Locale'First + 1));
+      end if;
       if Set_Locale /= null then
          Name_Stamps (Code);
       end if;
@@ -204,7 +260,7 @@ is
    Writer_Busy, Can_Write, Settings_Dirty : Boolean := False;
    type Dialog_Kind is (Reading_Page, Mark_List, Edit_Note, Recent_List, Trust_List, Confirm_Action, Export_Path,
                         Confirm_Overwrite, Save_Error, Bind_Keys, Fill_Text, Fill_Choice, Pick_Input, Save_Password,
-                        Print_Setup, Settings_Pane, Page_Grid, New_Password);
+                        Print_Setup, Settings_Pane, Page_Grid, New_Password, Folder_Hits, Batch_Choice);
    --  In the dialog for a protected copy's passwords, whether the permissions password is asked for, and
    --  whether the opening password was left empty.
    Owner_Step, Opening_Blank : Boolean := False;
@@ -234,22 +290,61 @@ is
    Pending_Parts : Viewer_Page_Copies.Part_Vectors.Vector;
    Pending_Other, Pending_List : Unbounded_String;
    Pen : Viewer_Drawings.Draft;
+   --  An accessible copy: the pictures and formulas to describe, the answer asked for (0 the language, 1 the
+   --  title, then each picture, then the new file), the title the document had, and the fixes so far.
+   Accessible_Figures : Pdflib.Accessibility.Figure_Vectors.Vector;
+   Accessible_Step : Natural := 0;
+   Accessible_Old : Viewer_Accessibility.Properties;
+   Accessible_Fixes : Pdflib.Annotation_Copies.Document_Fixes;
+   --  Whether a batch asks for its watermark's text, or for its copies' passwords, once its kind is chosen.
+   Batch_Stamping, Batch_Protecting : Boolean := False;
+   --  Whether an accessible copy is asking for a picture's alternative text rather than the new file.
+   function Describing return Boolean is
+     (Accessible_Step in 2 .. Natural (Accessible_Figures.Length) + 1);
    --  The catalog key that names the text field of a note or path dialog.
    function Field_Hint return String is
      (if Dialog = Edit_Note then
-        (if Intent = Edit_Annotation then "annotation_text"
+        (if Intent = Edit_Annotation then "annotation_text" elsif Intent = Reply_Comment then "reply_text"
          elsif Intent in Add_Outline_Entry | Rename_Outline_Entry then "outline_title" elsif not Pen.Boxing then "note"
          elsif Pen.Tool = Local.Stamp then "stamp_text" else "text_box")
       elsif Dialog = Fill_Text then "fill_text"
       elsif Dialog = Pick_Input then
-        (if Intent = Arrange_Pages then "pages_hint" elsif Intent = Split_PDF then "split_hint"
+        (if Intent = Pictures_To_PDF then
+           (if Length (Pending_Other) = 0 then "pictures_hint" else "pictures_target_hint")
+         elsif Intent = Batch_Copies then
+           (if Batch_Stamping then "batch_watermark_hint" elsif Length (Pending_Other) = 0 then "batch_hint"
+            else "batch_target_hint")
+         elsif Intent = Search_Folder then
+           (if Length (Pending_Other) = 0 then "folder_search_hint" else "folder_search_text_hint")
+         elsif Intent = Arrange_Pages then "pages_hint" elsif Intent = Split_PDF then "split_hint"
          elsif Intent = Compare_Documents then "compare_hint" elsif Length (Pending_Other) > 0 then "merge_pages_hint"
          else "merge_hint")
+      elsif Intent = Attach_File then
+        (case Accessible_Step is when 0 => "attach_hint", when 1 => "attach_description_hint",
+            when others => "properties_target_hint")
+      elsif Intent = Set_Page_Labels then
+        (if Accessible_Step = 0 then "labels_hint" else "properties_target_hint")
+      elsif Intent = Remove_Attachment then "properties_target_hint"
+      elsif Intent = Retarget_Link then "link_hint"
+      elsif Intent in Sign_With_Picture | Choose_Signature then "signature_path_hint"
+      elsif Intent = Type_Signature then "signature_name_hint"
+      elsif Intent = Add_Link then
+        (if Accessible_Step = 0 then "link_hint" else "properties_target_hint")
+      elsif Intent = Save_Properties then
+        (case Accessible_Step is when 0 => "accessible_title_hint", when 1 => "properties_author_hint",
+            when 2 => "properties_subject_hint", when 3 => "properties_keywords_hint",
+            when others => "properties_target_hint")
+      elsif Intent = Save_Accessible then
+        (case Accessible_Step is when 0 => "accessible_language_hint", when 1 => "accessible_title_hint",
+            when others => (if Describing then "accessible_picture_hint" else "accessible_target_hint"))
       elsif Intent = Trust_Certificate then "trust_hint"
       elsif Intent = Save_Attachment then "attachment_hint" elsif Intent = Save_Redacted then "redacted_hint"
       elsif Intent in Save_Smaller | Save_Smaller_Lossless then "smaller_hint"
       elsif Intent = Save_Flattened then "flattened_hint"
       elsif Intent = Save_Linearized then "linearized_hint"
+      elsif Intent in Save_Summary | Save_Summary_Pages then "summary_hint"
+      elsif Intent = Filter_Comments then "filter_comments_hint"
+      elsif Intent = Save_Archival then "archival_hint"
       elsif Intent = Sign_Copy then (if Length (Pending_Other) = 0 then "sign_key_hint" else "sign_target_hint")
       elsif Intent = Protect_Copy then "protect_hint" elsif Intent = Unprotect_Copy then "unprotect_hint"
       elsif Intent in Stamp_Footer .. Stamp_Picture then
@@ -260,6 +355,9 @@ is
       elsif Intent = Export_All_Pages then "export_all_pages_hint" elsif Intent = Export_Text then "export_text_hint"
       elsif Intent = Export_Page then "export_page_hint"
       else "export_hint");
+   --  What follows the field's name: for a picture of an accessible copy, which of them it is and its page; for a
+   --  picture to place, its opacity, its size, its lower left corner and the keys that change them.
+   function Field_Note return String;
    --  The extension of the attachment the path dialog saves.
    Saved_Extension : Unbounded_String;
    function Color_Name (Index : Viewer_Highlights.Ink) return String is
@@ -279,6 +377,10 @@ is
    --  The sources the user has agreed, this session, to have the marks written into.
    Agreed_Sources : Viewer_Chooser.Paths.Vector;
    Pending_Recent : Unbounded_String;
+   --  What the last folder search found; the results dialog lists Folder_Found.
+   Folder_Found : Viewer_Folder_Search.Hit_Vectors.Vector;
+   --  A batch's target folder, while the kind of copy is chosen; its folder is in Pending_Other.
+   Batch_Target : Unbounded_String;
    Failed_Slot : Natural := 0;
    Preferences_Paused : Boolean := False;
    Queued, Writing_Action, Closing, Exiting, Discarding : Boolean := False;
@@ -315,12 +417,29 @@ is
    --  Cropping takes two clicks too: Crop_Points of them so far, the first at Crop_From on Crop_Page.
    --  Marking areas for redaction takes the same two clicks, and so does the box of a picture to place, which
    --  Placing ends with Place_Box on Place_Page, canonical, for the dialogs that follow.
-   Cropping, Redacting, Placing : Boolean := False;
+   --  Linking takes them as well, for the area of a link, which then goes on as Add_Link does with selected text.
+   Cropping, Redacting, Placing, Linking : Boolean := False;
    Crop_Points, Crop_Page : Natural := 0;
    Crop_From : Geometry.Point := (0.0, 0.0);
    Place_Page : Positive := 1;
    Place_Every : Boolean := False;
    Place_Box : Geometry.Rectangle := ((0.0, 0.0), (0.0, 0.0));
+   --  How opaque the placed picture is, in percent; Alt and Page Up or Page Down change it while it is shown.
+   Place_Opacity : Viewer_Picture_Preview.Percent := 100;
+   --  Signing puts the signature picture where the page is clicked next, as a picture mark (Sign_At). The
+   --  signature decoder holds, or is decoding, the picture at Signature_Decoded, which follows the setting.
+   Signing : Boolean := False;
+   Signature_Decoded : Unbounded_String;
+   --  The box a placed signature picture is fitted into, in points: about 5 by 2.5 centimetres.
+   Signature_Width : constant := 150.0;
+   Signature_Height : constant := 75.0;
+   --  While a signature is drawn (Draw_Signature), the ink pen is on and Enter keeps the ink marks drawn since
+   --  it started, those not among Sketch_Before, as the new signature picture (Finish_Sketch).
+   Sketching : Boolean := False;
+   Sketch_Before : Local.Marks.Vector;
+   --  The folder signature pictures made in the viewer are kept in, beside the preferences.
+   function Signature_Folder return String is
+     ((if State_Directory /= "" then State_Directory else Viewer_Files.Directory) & "/signatures");
    --  While the new PDF of a picture is asked for, its picture is shown in its box (Viewer_Picture_Preview).
    function Previewing_Picture return Boolean is
      (Dialog = Export_Path and then Intent = Stamp_Picture and then Length (Pending_Other) > 0);
@@ -449,12 +568,19 @@ is
    --  @param Name Its name.
    procedure Save_File (Index : Positive; Name : String);
    --  The name of the attachment of the selected Details row.
+   --  Whether the row chosen in Details is an attached file a copy can leave out.
+   function Chosen_Removable return Boolean;
+   --  The whole name of the attached file chosen in Details, exact UTF-8.
+   function Chosen_Exact_Name return Unbounded_String
+     with Pre => Chosen_Removable;
    function Chosen_Name return String
      with Pre => Chosen_File > 0;
    --  The panel entry of the selected Details or Annotations row when copies can change its annotation, or 0.
    function Chosen_Annotation return Natural;
    --  The annotation change whose text the note dialog edits.
    Annotating : Local.Annotation_Change;
+   --  The reply the note dialog makes for Reply_Comment: its page, place and the annotation it answers.
+   Replying : Local.Mark;
    --  The tab a press on the tab bar went down on, while the button is down.
    Tab_Held : Natural := 0;
    --  The window whose listing the chooser task makes, the one reading aloud,
@@ -755,6 +881,26 @@ is
    end Push;
 
    procedure Jump (Page : Natural; Destination : Navigation.Destination := (others => <>)) is separate;
+   function Field_Note return String is
+      function Image (N : Natural) return String is (Ada.Strings.Fixed.Trim (N'Image, Ada.Strings.Left));
+   begin
+      if Previewing_Picture then
+         return " (" & Text ("picture_opacity") & " " & Image (Place_Opacity) & " %, "
+           & Image (Natural (Geometry.Width (Place_Box))) & " x " & Image (Natural (Geometry.Height (Place_Box)))
+           & " pt, " & Text ("picture_at") & " " & Image (Natural (Long_Float'Max (0.0, Place_Box.Lower_Left.X))) & ", "
+           & Image (Natural (Long_Float'Max (0.0, Place_Box.Lower_Left.Y))) & "). " & Text ("picture_adjust");
+      end if;
+      if Intent /= Save_Accessible or else Dialog /= Export_Path or else not Describing then
+         return "";
+      end if;
+      declare
+         Shown : constant Pdflib.Accessibility.Figure := Accessible_Figures (Accessible_Step - 1);
+      begin
+         return " (" & Image (Accessible_Step - 1) & " / " & Image (Natural (Accessible_Figures.Length))
+           & (if Shown.Page > 0 then ", " & Text ("page") & " " & Image (Shown.Page) else "")
+           & (if Shown.Formula then ", " & Text ("accessible_formula") else "") & ")";
+      end;
+   end Field_Note;
 
    procedure Follow (Target : Navigation.Link_Target) is separate;
    --  Change a form field of the tab: a check box or radio button at once, a text or choice field
@@ -826,6 +972,21 @@ is
    procedure Keep_Crops is separate;
    --  Crop mode, forgetting the crops, and adding, renaming and removing outline entries.
    procedure Page_Edit (Op : Command) is separate;
+   --  Sets a link over Area, in default user space, on Page, then asks for its target and the new PDF.
+   procedure Start_Link (Page : Positive; Area : Geometry.Rectangle) is separate;
+   --  Places the signature picture where the page is clicked next, every other page mode off.
+   procedure Start_Signing is separate;
+   --  The signature picture, fitted into a box of Signature_Width by Signature_Height points with its proportions,
+   --  centred on the canonical point At_Point of the current page, as a new mark; later dragged like a drawing.
+   procedure Sign_At (At_Point : Geometry.Point) is separate;
+   --  SVG, a signature picture made in the viewer, kept in a new file of Signature_Folder; its path, or empty
+   --  when it could not be written.
+   function Keep_Signature (SVG : String) return String is separate;
+   --  The ink marks drawn since Draw_Signature, on the page of the first of them, kept as an SVG file in
+   --  Signature_Folder that becomes the signature picture, and replaced by a signature mark that shows it.
+   procedure Finish_Sketch is separate;
+   --  Show Value in the sidebar, opening it.
+   procedure Set_Section (Value : Section);
    procedure Mark_Action (Op : Command) is separate;
    --  The new outline entry's title, or the chosen entry's new title, from the note dialog.
    procedure Keep_Outline_Title (Title : String) is separate;
@@ -911,10 +1072,15 @@ is
          return 0;
       end if;
       Index := Source_Row (T.Row);
-      return (if Viewer_Details."=" (T.Panel.Entries (Index).Category, Viewer_Details.Annotation)
+      return (if T.Panel.Entries (Index).Category in Viewer_Details.Annotation | Viewer_Details.Link
                 and then T.Panel.Entries (Index).Position > 0 then Index else 0);
    end Chosen_Annotation;
 
+   function Chosen_Exact_Name return Unbounded_String is
+     (Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Full_Text);
+   function Chosen_Removable return Boolean is
+     (Panel_Mode = Details and then Tabs (Current).Id /= 0 and then Tabs (Current).Row <= Row_Count
+      and then Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Removable);
    function Chosen_Name return String is
      (To_String (Tabs (Current).Panel.Entries (Source_Row (Tabs (Current).Row)).Field_Name));
    procedure Synchronize is separate;

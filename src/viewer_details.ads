@@ -1,6 +1,7 @@
 with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded;
 with Ada.Strings.Wide_Wide_Unbounded;
+with Pdflib.Annotations;
 with Pdflib.Cancellation;
 with Pdflib.Documents;
 with Pdflib.Forms;
@@ -41,8 +42,14 @@ package Viewer_Details is
    --  @field Locked The annotation must not be removed.
    --  @field Locked_Text The annotation's text must not change.
    --  @field Recolourable The annotation is of a kind whose colour copies can change.
-   --  @field Full_Text The annotation's whole text, exact UTF-8, when it is at most 4096 bytes.
+   --  @field Full_Text The annotation's whole text, exact UTF-8, when it is at most 4096 bytes; an attachment's
+   --  whole name, exact UTF-8.
+   --  @field Removable An attachment in the document's own list of files, which a copy can leave out.
    --  @field Clip A sound or video's position in the tab's media, else 0.
+   --  @field Author An annotation's author (/T), UTF-8, for the comment filter.
+   --  @field Note_Kind An annotation's kind.
+   --  @field Review The review status an annotation that is a reply gives (pdflib D91).
+   --  @field Modified An annotation's /M date in UTC as YYYY-MM-DD HH:MM:SS, for sorting; blank when it has none.
    type Row is record
       Category : Kind := Information;
       Caption : Ada.Strings.Unbounded.Unbounded_String;
@@ -62,7 +69,12 @@ package Viewer_Details is
       Locked, Locked_Text : Boolean := False;
       Recolourable : Boolean := False;
       Full_Text : Ada.Strings.Unbounded.Unbounded_String;
+      Removable : Boolean := False;
       Clip : Natural := 0;
+      Author : Ada.Strings.Unbounded.Unbounded_String;
+      Note_Kind : Pdflib.Annotations.Annotation_Kind := Pdflib.Annotations.Other_Kind;
+      Review : Pdflib.Annotations.Review_State := Pdflib.Annotations.No_State;
+      Modified : String (1 .. 19) := [others => ' '];
    end record;
    --  Reader-owned row storage.
    package Rows is new Ada.Containers.Vectors (Positive, Row);

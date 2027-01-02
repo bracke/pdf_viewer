@@ -159,11 +159,13 @@ jobs:
           # Pinned by the manifests for guikit's joining scripts; this guikit does not build it yet.
           clone_at shaping 400097f2577878594de765406a394c0701a8ffec
           clone_at regexp da252cface76b32991eb4bb7f0f8c82aa65192e6
+          # Pinned by the viewer for guikit's formatted Markdown text.
+          clone_at markdownlib 11b72bba1109a8e6b3a5ce1f2c2eba62c5df3e4c
           clone_at hostkit 0f1dfe8683775074973ac15e15609ad0ad778364
           # The a11y crate keeps the historical a11ykit repository name.
           clone_at a11ykit 9846183a8245e30dc0e1fd4eea630ca9577b1234
           # Documents: pdflib and its codecs, and the files the viewer writes.
-          clone_at pdflib b8d947073fc2a58a33dafdc4dce8cbd69ca63bac
+          clone_at pdflib 7f2ddf52782ff31bcc13e00a418afa1b400b7485
           clone_at zlib 01c085a878cebbde54970ebef88cd3e05176b601
           clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
           clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd

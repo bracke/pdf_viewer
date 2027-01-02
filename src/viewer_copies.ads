@@ -19,10 +19,13 @@ package Viewer_Copies is
    --  Approved stamp in copies. Set once the catalog is loaded; copies made in the background read it.
    --  @param Texts The texts.
    procedure Name_Approved (Texts : Text_Sets.Set);
+   --  A picture mark's file could not be read when a copy was written: it is gone, unreadable or too large.
+   Picture_Missing : exception;
    --  The marks as annotations: one highlight for each page a highlight covers and
    --  one note for each note. Bookmarks have no annotation.
    --  @param Value Local state.
    --  @return Annotations in mark order.
+   --  @exception Picture_Missing A picture mark's file cannot be read; its picture is read here.
    function Markups (Value : Viewer_State.Snapshot) return Pdflib.Annotation_Copies.Markup_Vectors.Vector;
    --  The tab's changes to annotations already in the document, as a copy with marks writes them.
    --  @param Value Local state.

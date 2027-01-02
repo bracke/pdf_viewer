@@ -46,11 +46,20 @@ begin
       when Write_Smaller =>
          return Viewer_Compactions.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
-            Item.Keep_Images, Item.Replace);
+            Item.Keep_Images, Item.Replace, Item.Shrink, Item.Quality);
       when Write_Flattened =>
          return Viewer_Flattenings.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
             Item.Fills, Item.Replace);
+      when Write_Summary =>
+         declare
+            Count : Natural;
+         begin
+            return Viewer_Comment_Summary.Save
+              (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),
+               Hostkit.Resources.Beside_Executable ("share/fonts/DejaVuSans.ttf"), Item.Names, Item.With_Pages,
+               Item.Replace, Count);
+         end;
       when Write_Linearized =>
          return Viewer_Linearizations.Save
            (Store, Item.Data, Source, Target, Hostkit.Resources.Beside_Executable ("share/fonts/urw-base35"),

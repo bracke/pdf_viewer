@@ -65,13 +65,15 @@ package body Viewer_State is
      (S.Last_Index = 2 and then abs (S (1).X - S (2).X) + abs (S (1).Y - S (2).Y) >= 1.0);
 
    --  Beyond ink's strokes of two points or more: a polygon has one stroke of three corners or more, a line or
-   --  arrow one of two ends, and shapes, text boxes and stamps one of two corners; a stamp also has its text.
+   --  arrow one of two ends, and shapes, text boxes, stamps and pictures one of two corners; a stamp also has its
+   --  text, a picture its path.
    function Valid_Shape (M : Mark) return Boolean is
      (case Drawing_Kind (M.Kind) is
          when Freehand_Kind => True,
          when Polygon => M.Strokes.Last_Index = 1 and then M.Strokes (1).Last_Index >= 3,
          when Line | Arrow => M.Strokes.Last_Index = 1 and then Apart (M.Strokes (1)),
          when Stamp => M.Strokes.Last_Index = 1 and then Spread (M.Strokes (1)) and then Length (M.Body_Text) > 0,
+         when Picture => M.Strokes.Last_Index = 1 and then Spread (M.Strokes (1)) and then Length (M.Body_Text) > 0,
          when others => M.Strokes.Last_Index = 1 and then Spread (M.Strokes (1)))
      with Pre => M.Kind in Drawing_Kind;
 
@@ -82,12 +84,22 @@ package body Viewer_State is
         and then (for all S of M.Strokes => S.Last_Index >= 2 and then (for all P of S => Valid (P)))
         and then Valid_Shape (M));
 
+   --  Whether M, at Index, replies to one annotation at most, as a note, and to an earlier note of its page.
+   function Valid_Reply (M : Mark; Value : Snapshot; Index : Positive) return Boolean is
+     (if M.Reply_To = [1 .. 32 => ' '] then M.Kind = Note or else M.Reply_To_Annotation = 0
+      else M.Kind = Note and then M.Reply_To_Annotation = 0
+           and then (for some J in 1 .. Index - 1 => Value.Entries (J).Id = M.Reply_To
+                     and then Value.Entries (J).Kind = Note and then Value.Entries (J).Page = M.Page));
+
    function Valid_Mark (M : Mark; Value : Snapshot; Index : Positive) return Boolean is
      (Hex (M.Id) and then M.Page <= Value.Pages and then Valid (M.Anchor)
       and then Valid_Text (M, Value.Encrypted) and then Valid_Drawing (M)
       and then (M.Kind /= Highlight or else not M.Boxes.Is_Empty)
       and then (for all J in 1 .. Index - 1 => M.Id /= Value.Entries (J).Id)
-      and then Valid_Date (M.Created) and then Valid_Date (M.Modified));
+      and then Valid_Date (M.Created) and then Valid_Date (M.Modified) and then Valid_Reply (M, Value, Index)
+      and then (Pdflib.Annotations."=" (M.State, Pdflib.Annotations.No_State) or else M.Reply_To /= [1 .. 32 => ' ']
+                or else M.Reply_To_Annotation > 0)
+      and then Pdflib.Annotations."/=" (M.Icon, Pdflib.Annotations.Other_Icon));
 
    function Valid_Field (F : Field_Value) return Boolean is
      (Length (F.Name) in 1 .. Longest_Field and then Length (F.Value) <= Longest_Field
@@ -122,7 +134,12 @@ package body Viewer_State is
    end Put_Field;
 
    function Valid_Change (C : Annotation_Change) return Boolean is
-     ((C.Removed or else C.Retexted or else C.Moved or else C.Recoloured) and then Length (C.Body_Text) <= Longest_Field
+     ((C.Removed or else C.Retexted or else C.Moved or else C.Recoloured or else C.Retargeted)
+      and then Length (C.Body_Text) <= Longest_Field
+      and then (not C.Retargeted
+                or else (if C.Target_Page = 0 then Length (C.URI) in 1 .. 2048
+                           and then (for all Ch of To_String (C.URI) => Ch in '!' .. '~')
+                         else Length (C.URI) = 0))
       and then Guikit.Utf8.Is_Valid (To_String (C.Body_Text))
       and then Valid (C.Bounds.Lower_Left) and then Valid (C.Bounds.Upper_Right)
       and then (not C.Moved
@@ -173,7 +190,8 @@ package body Viewer_State is
    function Put_Change (Value : in out Snapshot; Item : Annotation_Change) return Boolean is
       Index : constant Natural := Change_Index (Value, Item.Page, Item.Position);
    begin
-      if not (Item.Removed or else Item.Retexted or else Item.Moved or else Item.Recoloured) then
+      if not (Item.Removed or else Item.Retexted or else Item.Moved or else Item.Recoloured or else Item.Retargeted)
+      then
          if Index > 0 then
             Remember (Value, Value.Entries);
             Value.Changes.Delete (Index);
@@ -236,9 +254,39 @@ package body Viewer_State is
       Value.Redo.Clear;
    end Remember;
 
+   --  Where a new mark goes: at the end, or for a reply right after its note's thread: that note and the replies
+   --  right after it that answer it or one of them.
+   function Place_Of (Value : Snapshot; Item : Mark) return Positive is
+      Last : Natural := 0;
+   begin
+      if Item.Reply_To = [1 .. 32 => ' '] then
+         return Value.Entries.Last_Index + 1;
+      end if;
+      for I in 1 .. Value.Entries.Last_Index loop
+         if Value.Entries (I).Id = Item.Reply_To then
+            Last := I;
+         end if;
+      end loop;
+      if Last = 0 then
+         return Value.Entries.Last_Index + 1;
+      end if;
+      declare
+         First : constant Positive := Last;
+      begin
+         while Last < Value.Entries.Last_Index
+           and then (for some J in First .. Last => Value.Entries (Last + 1).Reply_To = Value.Entries (J).Id)
+         loop
+            Last := Last + 1;
+         end loop;
+      end;
+      return Last + 1;
+   end Place_Of;
+
    function Put (Value : in out Snapshot; Item : Mark; Index : Natural := 0) return Boolean is
       M : Mark := Item;
       Old : Mark;
+      --  Where a new mark was put.
+      Where : Positive := 1;
       Before : constant Marks.Vector := Value.Entries;
    begin
       if Index > Value.Entries.Last_Index or else (Index = 0 and then Value.Entries.Last_Index = 256) then
@@ -252,7 +300,8 @@ package body Viewer_State is
       if Index = 0 then
          M.Created := M.Modified;
          M.Id := Files.Random_ID;
-         Value.Entries.Append (M);
+         Where := Place_Of (Value, M);
+         Value.Entries.Insert (Where, M);
       else
          Old := Value.Entries (Index);
          M.Id := Old.Id;
@@ -261,7 +310,7 @@ package body Viewer_State is
       end if;
       if not Valid (Value) then
          if Index = 0 then
-            Value.Entries.Delete_Last;
+            Value.Entries.Delete (Where);
          else
             Value.Entries.Replace_Element (Index, Old);
          end if;
@@ -303,10 +352,27 @@ package body Viewer_State is
       return Added;
    end Put_All;
    procedure Remove (Value : in out Snapshot; Index : Positive) is
+      --  The marks removed so far.
+      Gone : Marks.Vector;
+      --  Whether the mark at I answers one of them.
+      function Answers_Gone (I : Positive) return Boolean is
+        (Value.Entries (I).Reply_To /= [1 .. 32 => ' ']
+         and then (for some G of Gone => G.Id = Value.Entries (I).Reply_To));
+      Next : Positive := Index;
    begin
       if Index <= Value.Entries.Last_Index then
          Remember (Value, Value.Entries);
+         --  The mark, then every reply to it or to a reply removed before it.
+         Gone.Append (Value.Entries (Index));
          Value.Entries.Delete (Index);
+         while Next <= Value.Entries.Last_Index loop
+            if Answers_Gone (Next) then
+               Gone.Append (Value.Entries (Next));
+               Value.Entries.Delete (Next);
+            else
+               Next := Next + 1;
+            end if;
+         end loop;
          Value.Revision := Value.Revision + 1;
       end if;
    end Remove;
@@ -354,7 +420,9 @@ package body Viewer_State is
       Value.Undo.Clear;
       Value.Redo.Clear;
    end Forget_History;
-   function Matches (Item : Mark; Filter : String) return Boolean is
+   function Matches
+     (Item : Mark; Filter : String; Described : access function (Item : Mark) return String := null) return Boolean
+   is
       package W renames Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
       --  Text in lower case, or empty when it is not UTF-8.
       function Folded (Text : String) return Wide_Wide_String is
@@ -370,17 +438,23 @@ package body Viewer_State is
    begin
       return Filter'Length = 0
         or else (Wanted'Length > 0
-                 and then (Holds (Item.Body_Text) or else Holds (Item.Label) or else Holds (Item.Quote)));
+                 and then (Holds (Item.Body_Text) or else Holds (Item.Label) or else Holds (Item.Quote)
+                           or else (Described /= null and then Holds (To_Unbounded_String (Described (Item))))));
    end Matches;
 
-   function Listed_Count (Entries : Marks.Vector; Filter : String) return Natural is
-     ([for M of Entries => (if Matches (M, Filter) then 1 else 0)]'Reduce ("+", 0));
+   function Listed_Count
+     (Entries : Marks.Vector; Filter : String; Described : access function (Item : Mark) return String := null)
+      return Natural is
+     ([for M of Entries => (if Matches (M, Filter, Described) then 1 else 0)]'Reduce ("+", 0));
 
-   function Listed (Entries : Marks.Vector; Filter : String; Position : Positive) return Positive is
+   function Listed
+     (Entries : Marks.Vector; Filter : String; Position : Positive;
+      Described : access function (Item : Mark) return String := null) return Positive
+   is
       Seen : Natural := 0;
    begin
       for I in 1 .. Entries.Last_Index loop
-         if Matches (Entries (I), Filter) then
+         if Matches (Entries (I), Filter, Described) then
             Seen := Seen + 1;
             if Seen = Position then
                return I;

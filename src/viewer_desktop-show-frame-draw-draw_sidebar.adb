@@ -1,3 +1,4 @@
+with Pdflib.Annotations;
 with Guikit.Layout;
 with Guikit.Menu_Tree;
 separate (Viewer_Desktop.Show.Frame.Draw)
@@ -37,7 +38,8 @@ procedure Draw_Sidebar is
         & (case C.Kind is
               when Viewer_Compare.Added => To_String (C.After),
               when Viewer_Compare.Removed => To_String (C.Before),
-              when Viewer_Compare.Changed => To_String (C.Before) & "  ->  " & To_String (C.After));
+              when Viewer_Compare.Changed => To_String (C.Before) & "  ->  " & To_String (C.After),
+              when Viewer_Compare.Drawn => "");
    end Change_Row;
    procedure User_Rows is
    begin
@@ -52,10 +54,17 @@ procedure Draw_Sidebar is
          if Panel_Mode = Marks then
             declare
                M : Local.Mark renames States (Tab.Slot).Data.Entries (I);
+               --  A reply is indented under what it answers, and named a reply, or a status when it carries one.
+               Reply : constant Boolean := M.Reply_To /= [1 .. 32 => ' '] or else M.Reply_To_Annotation > 0;
             begin
-               Row (Text (Ada.Characters.Handling.To_Lower (M.Kind'Image))
+               Row ((if Pdflib.Annotations."/=" (M.State, Pdflib.Annotations.No_State) then Text ("review_status")
+                     elsif Reply then Text ("reply") else Text (Ada.Characters.Handling.To_Lower (M.Kind'Image)))
+                    & (if Local."=" (M.Kind, Local.Note)
+                         and then Pdflib.Annotations."=" (M.State, Pdflib.Annotations.No_State)
+                       then "  " & Text ("icon_" & Ada.Characters.Handling.To_Lower (M.Icon'Image)) else "")
                     & "  " & Color_Name (M.Color)
-                    & M.Page'Image & "  " & To_String (M.Body_Text) & "  " & To_String (M.Quote), 0, I = Tab.Row);
+                    & M.Page'Image & "  " & To_String (M.Body_Text) & "  " & To_String (M.Quote),
+                    (if Reply then 1 else 0), I = Tab.Row);
             end;
          elsif Panel_Mode = Changes then
             Row (Change_Row (Tab.Changes (I)), 0, I = Tab.Row);
@@ -68,9 +77,15 @@ procedure Draw_Sidebar is
    end User_Rows;
 
    procedure Document_Rows is
+      Names : constant Viewer_Comment_Summary.Words := Summary_Words;
+      --  A comment's kind, or its status, and its author, before its text.
+      function Annotation_Row (R : Viewer_Details.Row) return String is
+        ((if Pdflib.Annotations."/=" (R.Review, Pdflib.Annotations.No_State) then To_String (Names.States (R.Review))
+          else To_String (Names.Kinds (R.Note_Kind)))
+         & (if Length (R.Author) > 0 then "  " & To_String (R.Author) else "") & "  " & To_String (R.Caption));
       --  The change kept for a row's annotation, or 0.
       function Changed (R : Viewer_Details.Row) return Natural is
-        (if Viewer_Details."=" (R.Category, Viewer_Details.Annotation) and then R.Position > 0 and then Has_State
+        (if R.Category in Viewer_Details.Annotation | Viewer_Details.Link and then R.Position > 0 and then Has_State
          then Local.Change_Index (States (Tab.Slot).Data, Tab.Panel.Page, R.Position) else 0);
    begin
       if Tab.Panel.Page /= Tab.Page then
@@ -88,9 +103,15 @@ procedure Draw_Sidebar is
             Row ((if R.Withheld then Text ("withheld") & "  " & To_String (R.Caption)
                   elsif Changed (R) > 0 and then States (Tab.Slot).Data.Changes (Changed (R)).Removed then
                     Text ("annotation_removed_row") & "  " & To_String (R.Caption)
+                  elsif Changed (R) > 0 and then States (Tab.Slot).Data.Changes (Changed (R)).Retargeted then
+                    Text ("link_retargeted_row") & "  "
+                    & (if States (Tab.Slot).Data.Changes (Changed (R)).Target_Page > 0
+                       then Text ("page") & States (Tab.Slot).Data.Changes (Changed (R)).Target_Page'Image
+                       else To_String (States (Tab.Slot).Data.Changes (Changed (R)).URI))
                   elsif Changed (R) > 0 then
                     Text ("annotation_retexted_row") & "  "
                     & To_String (States (Tab.Slot).Data.Changes (Changed (R)).Body_Text)
+                  elsif Viewer_Details."=" (R.Category, Viewer_Details.Annotation) then Annotation_Row (R)
                   elsif Length (R.Caption) > 0 then To_String (R.Caption)
                   else Text (Ada.Characters.Handling.To_Lower (R.Category'Image))), R.Level - 1, I = Tab.Row);
             Y := Y + Row_Height;

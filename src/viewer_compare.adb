@@ -5,12 +5,14 @@ with Ada.Strings.Hash;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Ada.Unchecked_Deallocation;
 with Hostkit.Fs;
+with Imagelib;
 with Pdflib.Contexts;
 with Pdflib.Diagnostics;
 with Pdflib.Display_Lists;
 with Pdflib.Pages;
 with Pdflib.Text;
 with Viewer_Copies;
+with Viewer_Page_Files;
 with Viewer_Sources;
 package body Viewer_Compare is
    package Local renames Viewer_State;
@@ -362,6 +364,194 @@ package body Viewer_Compare is
       return True;
    end Read_Words;
 
+   procedure Add_Drawn
+     (Older, Doc : Pdflib.Documents.Document; Changes : in out Change_Vectors.Vector; Complete : in out Boolean)
+   is
+      Old_Count : constant Natural := Pdflib.Pages.Count (Older);
+      New_Count : constant Natural := Pdflib.Pages.Count (Doc);
+      Drawn_Changes : Change_Vectors.Vector;
+      --  A square's state: 0 alike, 1 differing, 2 differing and already in an area.
+      type Grid is array (Natural range <>, Natural range <>) of Natural range 0 .. 2;
+      type Grid_Access is access Grid;
+      procedure Free is new Ada.Unchecked_Deallocation (Grid, Grid_Access);
+      --  One square of a grid.
+      type Square is record
+         X, Y : Natural := 0;
+      end record;
+      package Square_Vectors is new Ada.Containers.Vectors (Positive, Square);
+
+      --  Whether R touches a box of a word change on Page.
+      function Near_Words (Page : Positive; R : Pdflib.Geometry.Rectangle) return Boolean is
+      begin
+         for C of Changes loop
+            for B of C.Boxes loop
+               if B.Page = Page then
+                  declare
+                     Left : constant Long_Float := Long_Float'Min (Long_Float'Min (B.Box (1).X, B.Box (2).X),
+                                                                   Long_Float'Min (B.Box (3).X, B.Box (4).X));
+                     Right : constant Long_Float := Long_Float'Max (Long_Float'Max (B.Box (1).X, B.Box (2).X),
+                                                                    Long_Float'Max (B.Box (3).X, B.Box (4).X));
+                     Low : constant Long_Float := Long_Float'Min (Long_Float'Min (B.Box (1).Y, B.Box (2).Y),
+                                                                  Long_Float'Min (B.Box (3).Y, B.Box (4).Y));
+                     High : constant Long_Float := Long_Float'Max (Long_Float'Max (B.Box (1).Y, B.Box (2).Y),
+                                                                   Long_Float'Max (B.Box (3).Y, B.Box (4).Y));
+                  begin
+                     if Left <= R.Upper_Right.X and then R.Lower_Left.X <= Right
+                       and then Low <= R.Upper_Right.Y and then R.Lower_Left.Y <= High
+                     then
+                        return True;
+                     end if;
+                  end;
+               end if;
+            end loop;
+         end loop;
+         return False;
+      end Near_Words;
+
+      --  Keep R on Page as a drawing change, unless a word change covers it or there are enough changes.
+      procedure Add (Page : Positive; R : Pdflib.Geometry.Rectangle) is
+         C : Change;
+      begin
+         if Near_Words (Page, R) then
+            return;
+         elsif Changes.Length + Drawn_Changes.Length >= Most_Changes then
+            Complete := False;
+            return;
+         end if;
+         C.Kind := Drawn;
+         C.Page := Page;
+         C.Other_Page := Positive'Min (Page, Positive'Max (1, Old_Count));
+         C.Boxes.Append (Viewer_Text.Region'
+           (Page, [(R.Lower_Left.X, R.Lower_Left.Y), (R.Upper_Right.X, R.Lower_Left.Y),
+                   (R.Upper_Right.X, R.Upper_Right.Y), (R.Lower_Left.X, R.Upper_Right.Y)]));
+         Drawn_Changes.Append (C);
+      end Add;
+
+      --  Draw page Page of both documents and keep each area where they differ.
+      procedure Compare_Page (Page : Positive) is
+         Old_Picture, New_Picture : Imagelib.Image;
+         Old_Ok, New_Ok : Boolean;
+         Descriptor : Pdflib.Pages.Page_Descriptor;
+         Log : Pdflib.Diagnostics.Diagnostic_List;
+         Code : Pdflib.Status;
+      begin
+         Pdflib.Pages.Get (Doc, Page, Descriptor, Log, Code);
+         if Code /= Pdflib.Success then
+            Complete := False;
+            return;
+         end if;
+         Viewer_Page_Files.Render (Doc, Page, New_Picture, New_Ok, Drawing_DPI);
+         if Page > Old_Count then
+            --  A page the other document lacks differs as a whole.
+            Add (Page, ((0.0, 0.0), (Descriptor.Width, Descriptor.Height)));
+            return;
+         end if;
+         Viewer_Page_Files.Render (Older, Page, Old_Picture, Old_Ok, Drawing_DPI);
+         if not Old_Ok or else not New_Ok then
+            Complete := False;
+            return;
+         elsif Old_Picture.Width /= New_Picture.Width or else Old_Picture.Height /= New_Picture.Height then
+            Add (Page, ((0.0, 0.0), (Descriptor.Width, Descriptor.Height)));
+            return;
+         end if;
+         declare
+            W : constant Natural := New_Picture.Width;
+            H : constant Natural := New_Picture.Height;
+            --  Pixels per point across and down, as the page was drawn.
+            Across : constant Long_Float := Long_Float (W) / Long_Float'Max (1.0, Descriptor.Width);
+            Down : constant Long_Float := Long_Float (H) / Long_Float'Max (1.0, Descriptor.Height);
+            Columns : constant Natural := (W + Cell - 1) / Cell;
+            Rows : constant Natural := (H + Cell - 1) / Cell;
+            Squares : Grid_Access := new Grid (0 .. Natural'Max (1, Columns) - 1, 0 .. Natural'Max (1, Rows) - 1);
+            Pending : Square_Vectors.Vector;
+         begin
+            Squares.all := [others => [others => 0]];
+            for Y in 0 .. H - 1 loop
+               for X in 0 .. W - 1 loop
+                  declare
+                     At_Pixel : constant Natural := (Y * W + X) * 4;
+                  begin
+                     for Channel in 0 .. 2 loop
+                        if abs (Integer (Old_Picture.Pixels.Element (At_Pixel + Channel))
+                                - Integer (New_Picture.Pixels.Element (At_Pixel + Channel))) > Tolerance
+                        then
+                           Squares (X / Cell, Y / Cell) := 1;
+                        end if;
+                     end loop;
+                  end;
+               end loop;
+            end loop;
+            --  Squares at most one square apart form one area.
+            for Start_X in Squares'Range (1) loop
+               for Start_Y in Squares'Range (2) loop
+                  if Squares (Start_X, Start_Y) = 1 then
+                     declare
+                        Left, Right : Natural := Start_X;
+                        Top, Bottom : Natural := Start_Y;
+                     begin
+                        Squares (Start_X, Start_Y) := 2;
+                        Pending.Clear;
+                        Pending.Append (Square'(Start_X, Start_Y));
+                        while not Pending.Is_Empty loop
+                           declare
+                              S : constant Square := Pending.Last_Element;
+                           begin
+                              Pending.Delete_Last;
+                              Left := Natural'Min (Left, S.X);
+                              Right := Natural'Max (Right, S.X);
+                              Top := Natural'Min (Top, S.Y);
+                              Bottom := Natural'Max (Bottom, S.Y);
+                              for NX in Integer'Max (Squares'First (1), S.X - 2)
+                                .. Integer'Min (Squares'Last (1), S.X + 2)
+                              loop
+                                 for NY in Integer'Max (Squares'First (2), S.Y - 2)
+                                   .. Integer'Min (Squares'Last (2), S.Y + 2)
+                                 loop
+                                    if Squares (NX, NY) = 1 then
+                                       Squares (NX, NY) := 2;
+                                       Pending.Append (Square'(NX, NY));
+                                    end if;
+                                 end loop;
+                              end loop;
+                           end;
+                        end loop;
+                        --  Pixels run down from the page's top; page space runs up from its bottom.
+                        Add (Page, ((Long_Float (Left * Cell) / Across,
+                                     Descriptor.Height - Long_Float (Natural'Min (H, (Bottom + 1) * Cell)) / Down),
+                                    (Long_Float (Natural'Min (W, (Right + 1) * Cell)) / Across,
+                                     Descriptor.Height - Long_Float (Top * Cell) / Down)));
+                     end;
+                  end if;
+               end loop;
+            end loop;
+            Free (Squares);
+         end;
+      end Compare_Page;
+
+      Merged : Change_Vectors.Vector;
+      Next : Positive := 1;
+   begin
+      for Page in 1 .. New_Count loop
+         if Page > Most_Drawn_Pages then
+            Complete := False;
+            exit;
+         end if;
+         Compare_Page (Page);
+      end loop;
+      --  Both lists are in page order; on one page the word changes come first.
+      for C of Changes loop
+         while Next <= Drawn_Changes.Last_Index and then Drawn_Changes (Next).Page < C.Page loop
+            Merged.Append (Drawn_Changes (Next));
+            Next := Next + 1;
+         end loop;
+         Merged.Append (C);
+      end loop;
+      for I in Next .. Drawn_Changes.Last_Index loop
+         Merged.Append (Drawn_Changes (I));
+      end loop;
+      Changes := Merged;
+   end Add_Drawn;
+
    function Compare
      (Source : String; Digest : Viewer_Sessions.Fingerprint; Repair : Boolean; Other : String;
       Changes : out Change_Vectors.Vector; Complete : out Boolean) return Viewer_State.Outcome
@@ -390,6 +580,14 @@ package body Viewer_Compare is
       if Result = Pdflib.Success then
          Older.Open_Source (Extra'Unchecked_Access, Extra_Library, Result, Repair => True);
       end if;
+      if Result = Pdflib.Success and then Viewer_Copies.Standard_Fonts /= "" then
+         --  The same fonts as the open document, so a page drawn alike in both compares alike.
+         declare
+            Fonts : Pdflib.Status;
+         begin
+            Older.Set_Standard_Font_Directory (Viewer_Copies.Standard_Fonts, Fonts);
+         end;
+      end if;
       if Result in Pdflib.Invalid_Document | Pdflib.Unsupported_Feature | Pdflib.Encrypted_Document
         | Pdflib.Password_Required
       then
@@ -401,6 +599,7 @@ package body Viewer_Compare is
       end if;
       Changes := Describe (Old_Words, New_Words, Diff (Old_Words, New_Words, Diffed));
       Complete := Old_Whole and then New_Whole and then Diffed;
+      Add_Drawn (Older, Doc, Changes, Complete);
       return Local.Ready;
    end Compare;
 end Viewer_Compare;

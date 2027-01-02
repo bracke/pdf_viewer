@@ -874,3 +874,370 @@ copies do. The command is no longer off for protected documents.
   the position moves and reports the two conditions apart. macOS on Intel
   aborted with no output and no crash report; a failing macOS suite now runs
   again under lldb, which prints every thread's frames.
+
+## Visual compare and PDF/A, 31 December 2026
+
+At the user's request ("do 3 and 4"), "Compare with another version" compares
+the drawing as well as the words, and two commands check and copy for
+PDF/A-2b through pdflib D76 (Archival_Copies).
+
+- Visual compare (Viewer_Compare.Add_Drawn): pages of the same number are
+  drawn at 48 dpi; pixels off by more than 32 in a channel mark 4-pixel cells,
+  cells within two of each other form one change, and a change that meets a
+  word change on its page is left out. A page only the open document has, or
+  whose size changed, is one whole-page change. Drawing changes are listed as
+  "Drawing" and marked in amber; the first 1,000 pages are compared this way.
+  The other version gets the open document's standard fonts, so identical
+  files draw alike. State_Checks.Check_Drawn passed in A07: a blue box on page
+  1 found within one pixel, an added word on page 2, a page only the open
+  document has, and a file compared with itself giving no change. Fault check,
+  restored: without Add_Drawn, A07 failed ("a box, a word and a page: 1").
+- pdflib D76-01 to D76-03 passed with pdflib's 331 tests; fault check,
+  restored: the standard font not embedded failed D76-01 ("Helvetica embedded
+  with its widths"). pdflib's tools/bin/archive_pdf converted the six corpus
+  files and four encrypted fixtures; each copy checks clean with pdflib, and
+  mutool draws every page as the source. veraPDF is not installed, so no copy
+  was checked against every PDF/A rule.
+- "Check PDF/A" runs on the writer task and names each problem with its first
+  page and whether a copy can fix it; "Save PDF/A copy as" writes the marks and
+  fields first, checks, and refuses with the problems a copy cannot fix, or
+  writes a copy in the clear, so a protected document needs the owner's
+  rights. Texts in the 16 languages.
+- Desktop_Checks.Archive_Check passed in A04: a document with Helvetica not
+  embedded named with its page and as fixable, its copy saved, naming
+  PDF/A-2b, embedding Helvetica, with an output intent, checking clean with
+  pdflib and reading as before; the copy checked again as conforming; and a
+  device CMYK document refused, naming the colour conflict, with nothing
+  written. Fault checks, restored: dropping the pages from the message failed
+  A04 ("bounded PDF/A check FIXING 2"); leaving out the call that gives the
+  document its standard fonts did not, because Viewer_Copies.Open already
+  gives them, so it was no fault.
+- A first suite run failed A04 and A08 on an index check: the command's
+  enabling read the tab's state before Has_State. Fixed; the suite then passed
+  13 of 13.
+- CI run 53043567020: Linux passed; Windows passed 12 of 13 and failed A07,
+  deleting boxed.pdf while pdflib still held it open. The check now closes the
+  document first. Both macOS jobs were still queued.
+
+## PDF/A levels and folder search, 1 January 2027
+
+- pdflib D77: `Archival_Copies.Check` and `Write` take a level, PDF/A-1b, -2b
+  (the default) or -3b. PDF/A-1b copies are PDF 1.4 naming part 1, with the
+  standard fonts embedded as the CFF program of the URW OpenType file;
+  transparency, JPEG 2000 and layers are found at that level and cannot be
+  fixed. PDF/A-3b copies keep embedded files: each specification gets /F,
+  /UF and /AFRelationship, its stream a MIME type, and the catalog's /AF
+  names it. Identification needs the level's part. pdflib's 334 tests passed,
+  including D77-01 to D77-03.
+- pdflib's tools/bin/archive_pdf takes the level first. At PDF/A-1b, five
+  corpus files gave copies that are PDF 1.4, check clean with pdflib and draw
+  as their sources in mutool pixel for pixel; technical-lualatex was refused
+  for its transparency and layers. The protected office-calc-rc4-40 gave an
+  unencrypted PDF 1.4 copy with Helvetica embedded as Type 1C (pdffonts),
+  drawing as the source. A PDF/A-3b copy of a file with an attachment checks
+  clean, and pdfdetach still lists the attachment. veraPDF is not installed.
+- Viewer: the settings choose the PDF/A level under Export (saved as
+  archival_part, PDF/A-2b unless chosen), and both PDF/A commands follow it;
+  their messages start with the level. Five texts that named PDF/A-2b or PDF
+  1.7 no longer do, and four are new, in the 16 languages.
+  Desktop_Checks.Archive_Check gained a fourth phase: with PDF/A-1b chosen,
+  the check names the version and that a copy can fix it, and the copy is PDF
+  1.4, names part 1, embeds Helvetica as Type1C, checks clean at PDF/A-1b
+  and reads as before. State_Checks.Check_Settings_Form covers the field.
+- "Search folder" (Viewer_Folder_Search, on the writer task): the PDFs of a
+  folder and of the folders inside it, at most 500, eight levels deep, in path
+  order, searched with pdflib's search, case and white space ignored; hidden
+  names and links passed over; protected and damaged files counted as not
+  searchable and never opened with a password; at most 200 places, 20 from
+  one file. The places are listed with file, page and text, and Enter opens
+  the file at that page. 13 texts in the 16 languages.
+- State_Checks.Check_Folder_Search passed in A07: two places in path order,
+  the folder's own file first and its page's text as the page has it; three
+  PDFs searched and the damaged one not, the hidden folder and a text file
+  passed over; white space matching white space; the bound of 20 from one
+  file marking the search partial; an empty text, a missing folder and a file
+  refused. Desktop_Checks.Folder_Search_Check passed in A04: the command,
+  folder and text typed, both places listed, and the one in a file not yet
+  open opened at page 3 of 3.
+- Fault checks, restored, in two runs: the PDF/A-1b setting read as PDF/A-2b
+  failed A04 ("bounded PDF/A check FIRST_PART 2"); subfolders not searched
+  failed A07 ("two places found: 1"); a hit's page ignored when its file
+  opens failed A04 ("bounded folder search 11").
+- The viewer suite passed 13 of 13. pdflib's gate: 23 PASS, PENDING the
+  Windows and macOS lanes until CI tests a pushed commit, and P16-02 (zlib,
+  jpeglib, textrender, imagelib and giflib in no index). The viewer's gate:
+  all six builds succeeded and 15 checks passed; SKIP the live frame, which
+  needs a display. Its first attempt failed to link, guikit__errors_E missing,
+  while another session was rebuilding guikit; the builds then linked.
+
+## PDF/A-2u and -3u, and batch copies, 1 January 2027
+
+- pdflib D78: `Archival_Copies.Level` gains `A_2U` and `A_3U`. At those levels a page whose text extraction raises
+  `Unmapped_Text` is counted as `Text_Unmapped`, which a copy cannot fix, and a font without /ToUnicode that is
+  composite with the Identity encoding, or simple with text from its program's Unicode table, as
+  `Unicode_Map_Missing`; the copy gives such a font a /ToUnicode map of every code that maps, and names
+  conformance U. pdflib's 336 tests passed, including D78-01 and D78-02. Fault checks, restored: maps written
+  empty failed D78-01 ("both fonts' codes mapped to their text"); the page scan skipped failed D78-02 ("unmapped
+  text on page 1 ... 0"). tools/bin/archive_pdf at 2u: five corpus files gave copies; technical-lualatex was
+  refused for text its math fonts (CMMI10, CMSY10 and others, without /ToUnicode, pdffonts "uni no") do not map.
+  No corpus font needed a new map, so only D78-01 covers the maps written. veraPDF is not installed.
+- Viewer: the PDF/A level setting has five choices, saved as archival_level (1b, 2b, 2u, 3b, 3u); two problem
+  texts in the 16 languages. Desktop_Checks.Archive_Check gained a fifth phase: with PDF/A-2u chosen the copy
+  names conformance U and checks clean at A_2U.
+- "Batch copies" (Viewer_Batch, on the writer task): the PDFs of a folder, found as folder search finds them,
+  each copied as a PDF/A, smaller, fast web view or flattened copy under its path below a target folder made when
+  missing; protected, damaged and too large files passed over, no file replaced, copies already below the target
+  not taken; the message counts copies written, refused and passed over. 16 texts in the 16 languages.
+- State_Checks.Check_Batch passed in A07: three fast web view copies under their paths and a damaged file passed
+  over, the source unchanged; a second batch into the same folder replacing nothing; PDF/A-2u copies into a folder
+  inside the one copied with device CMYK refused; a batch into that folder again not taking the copies there; a
+  missing folder, the folder itself, a file and an empty target refused. Desktop_Checks.Batch_Check passed in A04:
+  the command, both folders typed, the list naming the PDF/A level, fast web view chosen, and both copies
+  linearized under their paths.
+- Fault checks, restored, in two runs: PDF/A-2u read as 2b failed A04 ("bounded PDF/A check UNICODE_PART 5");
+  copies below the target taken failed A07 ("the copies below the target not taken: 3 3"); the kind chosen ignored
+  failed A04 ("each copy, under its path, laid out for fast web view").
+- The viewer suite passed 13 of 13. pdflib's gate: 23 PASS, PENDING the Windows and macOS lanes until CI tests a
+  pushed commit, and P16-02 (zlib, jpeglib, textrender, imagelib and giflib in no index). The viewer's gate: all
+  six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live frame, which needs a display.
+- Another session committed 6ddb61f meanwhile: the Windows fix in Check_Document_Exports and a CI step hiding the
+  Vulkan drivers on Intel macOS, where MoltenVK aborts in vkCreateInstance. CI has not yet shown whether it works.
+
+## Accessibility check and PDF/A level A, 1 January 2027
+
+- pdflib D79: `Accessibility.Check` reports what keeps a document from the rules of PDF/UA-1 that can be judged
+  from the file, 19 kinds of problem each with its count and first page: the structure tree and marks, suspect
+  marks, the PDF/UA identification and title in XMP, the title shown, the language, content outside marked content
+  with an MCID or an artifact, structure types neither standard nor role-mapped, figures and formulas without
+  alternative text, heading order, table and list nesting, annotations untagged or undescribed, fields without
+  /TU, tab order, fonts not embedded, text without Unicode, encryption denying accessibility and unnamed layer
+  configurations. It writes nothing. tools/bin/check_accessibility prints the findings; on the corpus they agree
+  with `mutool show` (office-writer: two H2 and no H1, a link without /Contents; the LaTeX files untagged). PAC and
+  veraPDF's PDF/UA rules are not installed.
+- pdflib D80: `Archival_Copies.Level` gains `A_2A` and `A_3A`. At those levels the D79 check runs first and
+  `Not_Tagged`, `Untagged_Content`, `Structure_Type` and `Language_Missing` are problems a copy cannot fix; the U
+  rules apply too; the copy keeps the structure and names conformance A. tools/bin/archive_pdf at 2a: office-writer
+  and office-calc gave copies that check clean again, stay tagged (pdfinfo) and render as their sources
+  (mutool draw, identical checksums); book-pdflatex was refused for NOT_TAGGED and LANGUAGE_MISSING.
+- pdflib's 341 tests passed, including D79-01 to D79-03, D80-01 and D80-02. Fault checks, restored: table and
+  list nesting never judged failed D79-02 ("NESTING found 0 from page 0, not 1 from page 2"); Not_Tagged not taken
+  over failed D80-02 ("untagged, without a language and with unmapped text: SUCCESS"). check_subset: 110 rows,
+  evidence complete; P16-01 passed.
+- Viewer: "Check accessibility" (Viewer_Accessibility, on the print worker) names "PDF/UA-1: ", then each problem
+  with its first page, or that the document meets the rules checked and that some need a person. The PDF/A level
+  setting lists seven levels in order, numbered 1 to 7 (1b, 2a, 2b, 2u, 3a, 3b, 3u), PDF/A-2b, 3, unless chosen.
+  30 new texts in the 16 languages.
+- Desktop_Checks.Archive_Check gained three phases: the accessibility check of the untagged letters document
+  naming "not tagged" and "fonts not embedded (page 1)"; of a tagged page meeting the rules, which conforms; and
+  with PDF/A-2a chosen, the PDF/A check naming "not tagged" and that a copy cannot fix it.
+- The first suite run failed A07 on the settings form's default, still expecting 2; corrected to 3. Fault checks,
+  restored, in two runs: the pages left out of the accessibility message failed A04 ("bounded PDF/A check
+  ACCESSIBLE 2"), A07 passing in full; setting 2 giving PDF/A-2b failed A04 ("PDF/A-2a chosen").
+- pdflib's gate: 23 PASS, PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02 (zlib,
+  jpeglib, textrender, imagelib and giflib in no index). The viewer's gate: all six builds succeeded, the suite ran
+  and passed, and 14 checks passed; SKIP the live frame, which needs a display.
+
+## Accessible copies, picture adjusting, batch kinds, PDF/A-1a, document properties and pictures to PDF, 1 January 2027
+
+- pdflib D81: `Archival_Copies.Level` gains `A_1A`, the level A rules with every PDF/A-1b one, the copy in PDF 1.4
+  naming part 1 and conformance A. pdflib D82: `Accessibility.Figures` lists the figures and formulas with their
+  pages and alternative text, and `Annotation_Copies.Write` takes `Document_Fixes`: the language, the title in the
+  information dictionary and XMP, the title shown, and /Alt for structure elements, in the same incremental update.
+  pdflib D83: `Document_Fixes` also takes an author, a subject and keywords, written to the information dictionary
+  and to dc:creator, dc:description and pdf:Keywords, each replaced in place (an attribute kept an attribute) or
+  added in a new description. pdflib D84: `Picture_Documents.Write` makes a new document of one page for each
+  picture, read one at a time through a callback and decoded by Imagelib, on A4, Letter or a page of the picture's
+  shape, fitted, centred and transparent where it is. tools/bin/fix_accessibility and tools/bin/pictures_to_pdf
+  write such files; imagelib's JPEG, PNG, BMP and WebP samples gave four A4 pages that pdfinfo and mutool read
+  without a warning and draw as expected.
+- pdflib's 354 tests passed, including D81-01, D82-01 to D82-05, D83-01 to D83-04 and D84-01 to D84-03. Fault
+  checks, restored: the keywords attribute never replaced failed D83-01 to D83-03; a transparent picture taken as
+  opaque failed D84-01 ("transparent where the picture is"). check_subset and P16-01 passed.
+- Viewer: "Save accessible copy as" asks for the language (the interface's proposed), the title, the alternative
+  text of each tagged picture and formula without one (going to its page, the field naming "i / n, page p") and
+  the new PDF. A placed picture is faded with Alt and Page Up or Page Down, moved with Alt and the arrows and
+  resized with Alt, Shift and the arrows; the preview fades with it. "Batch copies" also makes copies with
+  passwords, held once and wiped when the batch ends, and copies with a watermark. The PDF/A level setting offers
+  1a. "Save copy with properties as" asks for the title, author, subject and keywords, each shown as the document
+  has it, and writes what was changed. "New PDF from pictures" (Viewer_Picture_PDFs, on the writer task) takes a
+  folder, its pictures in order of their names, or one picture, then the new PDF, then the paper, and opens it. New
+  texts in the 16 languages.
+- Desktop checks: Archive_Check makes an accessible copy of a tagged page without a language, a title or
+  alternative text, and checks that the copy conforms;
+  Picture_Check fades, widens and moves a placed picture and finds it so in the copy; Batch_Check makes watermarked
+  and protected batches, a PDF of two pictures (a text file beside them left out) on A4, opened in a tab, and a
+  copy of it with a title, author and keywords, the subject left.
+- The first suite run of the last two features failed A04 at the pictures step: opening the new PDF's tab cleared
+  the message, set before it; the message is now set after, and the check waits for the message, then the page.
+  The viewer suite then passed 13 of 13.
+- Viewer fault checks, each a test binary run from tests/bin through A04, sources restored: the author never
+  written failed "the copy has the properties given"; a text file taken as a picture stopped the pictures step
+  ("bounded batch 58"); alternative text dropped failed "pdflib finds nothing in the accessible copy"; Page Down
+  not fading stopped the picture check ("bounded picture check 36"); the watermark batch without its stamp failed
+  "each watermarked copy has the text on its pages". A first attempt ran the binaries outside tests/bin, where the
+  viewer finds neither its fonts nor its texts, and failed A04 and A09 at their first step; it proved nothing.
+- pdflib's gate: 0 failed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02 (zlib,
+  jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate: all six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live frame,
+  which needs a display.
+
+## Attached files, page labels and links, 1 January 2027
+
+- pdflib D85 to D87 (SPECIFICATION): copies with files attached or replaced, with a description; page labels as
+  ranges with a style, prefix and start, or removed; links over an area to a page or a web address; attached
+  files left out by their exact names, files on pages and the other name trees kept (D86); and links already in
+  a document given a new target, a page or a web address, in place of /Dest, /A and /PA (D87).
+- pdflib's 361 tests passed, including D85-01 to D85-04, D86-01, D87-01 and D87-02. Fault checks, restored: a
+  label's start taken from the wrong field failed D85-02 ("i ii A-1"); a link's target lost failed D85-03; the
+  filespec's /UF read as /Uf failed D86-01; the old /Dest written again failed D87-01 ("page 3 at 0"). pdfdetach
+  gave the attached files back byte for byte, and mutool read the copies without a warning. check_subset and
+  P16-01 passed.
+- Viewer: "Save copy with attached file as", "Save copy with page labels as" (ranges such as `1 i, 5 1`, or empty
+  to remove them) and "Save copy with link as", over the selected text or, without it, an area clicked at two
+  corners; "Save copy without attached file as" for the file chosen in Details; and "Change link target" for a
+  link chosen in Details, kept with the annotation changes and saved with the state, whose link rows now also
+  take "Remove annotation from copies" and "Restore annotation". New texts in the 16 languages.
+- Desktop checks: Batch_Check attaches a file, sets labels, and adds a link over text and one drawn; the
+  attachment check leaves a file out; Link_Edit_Check gives one link a page, removes another and checks the
+  copy. State_Checks keeps and restores new link targets and refuses bad ones.
+- Three suite runs failed A04 in the checks, not the viewer: a typing counter left at the end of the first path
+  ("df"); releases sent through the page while a dialog covered it; both fixed.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored: a label's prefix dropped, an
+  attachment's description dropped, a link's address changed, a drawn link area shrunk, a removed file's name
+  changed, a new target left out of copies (the copy refused, stage 15), and a new target not saved (A04 and A07
+  "changes restored") each failed. The copy fault first reported stage 0, because the message was built before
+  the window ran; the check now runs the window first.
+- pdflib's gate: 23 PASS, 0 failed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02
+  (zlib, jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate: all six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live frame,
+  which needs a display.
+
+## Signing with a picture, 2 January 2027
+
+- pdflib D88 (SPECIFICATION): `Markup.Picture` and `Markup.Opacity` make a stamp annotation that draws a picture
+  filling its box, with its alpha as a soft mask and faded by /CA; exchange files leave such stamps out. pdflib's
+  363 tests passed, including D88-01 and D88-02. Fault check, restored: every picture taken as opaque failed
+  D88-01. check_subset and P16-01 passed.
+- Viewer: "Sign with picture" asks for the signature picture the first time, keeping only its path in the
+  settings, then places it where the page is clicked, fitted into 150 by 75 points, as a picture mark; Move or
+  resize drawings is then on. "Choose signature picture" and the settings panel's Signature picture field pick
+  another picture, and its opacity setting fades new signatures. The mark is saved with the others and becomes
+  the stamp in every copy with marks; its picture is read on the writer's task, and a write whose picture file
+  has gone saves nothing and says so. The picture decoder is now generic, with one instance for the copy
+  preview and one for the signature. New texts in the 16 languages.
+- Checks: Signature_Picture_Check refuses a path with no file, places the signature, saves a copy (one stamp
+  described as a signature, 150 by 75 points at the page's middle, red where the picture is and the page where
+  it is transparent), then deletes the picture and finds the next copy refused. State_Checks keeps and restores
+  a picture mark's opacity, converts it to a stamp of its picture, and stops with Picture_Missing once its file
+  is gone. The viewer suite passed 13 of 13.
+- While writing the check I first gave it the name of the existing certificate Signature_Check, whose file
+  my new one overwrote; that file was restored from git unchanged, and the new check has its own name.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored: the picture's bytes replaced
+  (stage 15, no copy), the missing-file message dropped (stage 19), and a lower box (80 by 40 points) each
+  failed. A first size fault, a wider box, changed nothing for a picture twice as wide as high and proved
+  nothing; the lower box replaced it.
+- pdflib's gate: 23 PASS, 0 failed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02
+  (zlib, jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate: all six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live frame,
+  which needs a display.
+
+## Note icons, and filtering and sorting comments, 2 January 2027
+
+- pdflib D93 (SPECIFICATION): a Text annotation's icon is its /Name. `Note_Icon` names the seven icons of ISO
+  32000-2 Table 175 and `Other_Icon`; `Annotation_Info.Icon` reads it, `Sticky_Note` when /Name is absent;
+  `Markup.Icon` writes it (Comment by default, Other_Icon refused), and XFDF, FDF and `Document_Markups` keep
+  it, an unknown name read as the sticky note. pdflib's 374 tests passed, including D93-01 and D93-02. Fault
+  check, restored: every note written with the Comment icon again failed D93-01. check_subset and P16-01
+  passed.
+- Viewer: "Change note icon" moves the chosen note's icon on, shown in the marks list and kept in copies and
+  comment files. "Filter comments" lists in Details and Annotations only the comments whose kind, author,
+  status or text holds the words given; Details rows now start with a comment's kind or status and its author.
+  The marks list's find also matches a mark's kind, status and icon. "Sort comments" moves the order in Details
+  and Annotations through page order, author, date (newest first), kind and status, each reply staying under
+  what it answers. Filter and order belong to the tab. 24 new texts in the 16 languages.
+- The viewer pins markdownlib in its three manifests: guikit's commit 7c19aba needs it, and Alire could not
+  solve without the pin.
+- Checks: State_Checks keeps, restores and copies a note's icon, refuses Other_Icon, and finds the words naming
+  a mark. Reply_Signature_Check gives the note the key icon and finds it in the copy; a second window run, as
+  one run passed the 30-second headless limit, sorts the document's two notes by author, date and kind and
+  filters them. Annotation_Edit_Check looks for the changed text gone rather than for the plain row, as rows now
+  carry the kind. The viewer suite passed 13 of 13.
+- Test fixes on the way: A07 saved the statuses without acknowledging, so the icon save was refused as a
+  conflict; the filter check expected letters typed after the prefilled words, but the dialog shows them
+  selected, so typing replaces them. One run stopped the presentation check before its first frame, without a
+  change to it; the next three runs passed it.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored and compared: copies without the
+  icon (A04 and A07), sorting ignored (A04, by author) and the filter ignored (A04) each failed.
+- pdflib's full gate: 23 PASS, 0 failed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and
+  P16-02 (zlib, jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate: the three validation and three development builds passed. check_all first failed building
+  the tools, as another session's build removed ssllib's library meanwhile; run again after it, 14 PASS, 0
+  FAIL, 0 BLOCK, SKIP the live frame, which needs a display.
+
+## Review status, comment summaries and picture settings for smaller copies, 2 January 2027
+
+- pdflib D91 (SPECIFICATION): `Markup.State` writes a reply carrying a review status (/State and /StateModel,
+  hidden with /F 30), `Annotation_Info.State` reads it on replies, and XFDF and FDF keep it; a status on a note
+  that answers nothing is refused. pdflib D92: `Text_Documents.Write` sets headings, paragraphs and indented
+  paragraphs on A4 or Letter pages in Helvetica or an embedded TrueType font, and gives each block's page.
+  pdflib's 371 tests passed, including D91-01, D91-02, D92-01 and D92-02. Fault checks, restored: the status
+  never read failed D91-01 and D91-02, and no wrapping failed D92-01. check_subset and P16-01 passed.
+- Viewer: "Set review status" moves the chosen note's or comment's status through Accepted, Rejected, Cancelled,
+  Completed and No status, kept as a reply mark carrying it and listed as Status. "Save comment summary as" and
+  "Save pages with comment summary as" write the document's own comments, their replies and statuses, and the
+  local marks page by page, in DejaVu Sans, alone or after each page. The settings panel chooses the resolution
+  (72 to 300 ppi) and quality of pictures in smaller copies, for single and batch copies. 24 new texts in the
+  16 languages.
+- Checks: State_Checks refuses a status on a note answering nothing, keeps, restores and copies statuses, drops
+  one whose comment copies remove, and applies, saves and loads the picture settings. Reply_Signature_Check
+  sets a status from the marks list, finds it in the copy, and writes both summaries, checking their text and
+  pages. The viewer suite passed 13 of 13.
+- Test fixes on the way: A07 saved the same marks twice without acknowledging the first save, which was refused
+  as a conflict; A04 typed the copy's path before the export dialog opened. One run stopped A09 before its first
+  step, without a change to it; the next runs passed.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored and compared: copies without the
+  status (A04 and A07), statuses not read back (A07), and the summary without the document's own comments (A04)
+  each failed.
+- A fault helper of mine restored from a stale backup (the `cp` alias asks first) and overwrote
+  viewer_state-decode.adb and viewer_comment_summary.adb; the first was rebuilt from commit ece7d59 and the four
+  changes this session made to it, the second rewritten, and the 13 of 13 run above is on the rebuilt files.
+- pdflib's full gate: 24 PASS, 0 failed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and
+  P16-02 (zlib, jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate first gave BLOCK: another session's unfinished hostkit-secrets.ads (a spec without its body)
+  stopped the validation build and the tests' development build. Run again with the next entry's work, after
+  Hostkit's commit 6a6e609: the six builds and check_all passed (see there).
+
+## Replies to comments, and typed and drawn signatures, 2 January 2027
+
+- pdflib D89 (SPECIFICATION): `Markup.Reply_To` and `Markup.Reply_To_Annotation` make a note answer an earlier
+  note of the same copy or one of the document's own annotations (/IRT, no /RT); `Annotation_Info.Reply_To`
+  reads what an annotation answers, a group (/RT /Group) being no reply; XFDF (`inreplyto`) and FDF (/IRT) keep
+  threads both ways, and `Document_Markups` carries a page's own threads. pdflib's 365 tests passed, including
+  D89-01 and D89-02. Fault checks, restored: every Reply_To written as 0 failed D89-01, and the reply checks
+  switched off failed D89-02. check_subset passed.
+- Viewer: "Reply to comment" answers a note chosen among the local marks, or a comment of the document chosen in
+  Details or Annotations. A reply is a note kept after its note's thread and listed indented; removing a note
+  removes its replies. Copies write replies as replies, and a reply to a comment that copies remove is written
+  as a note of its own. The document's own replies are indented in Details.
+- "Type signature" sets a typed name in an italic SVG of the system's cursive fonts; "Draw signature" turns the
+  pen on, and Enter turns the strokes into an SVG of them. Either becomes the signature picture, kept as a new
+  file in the signatures folder beside the preferences, and a signature mark; the drawn one replaces the
+  strokes where they were. New texts in the 16 languages.
+- Checks: State_Checks refuses replies to no mark, to a highlight, across pages and to two targets, keeps
+  replies in thread order, restores them, gives copies the thread, drops the link to a removed comment and
+  removes replies with their note; it checks the typed SVG's escaping and refusals and the drawn SVG's box,
+  paths and size, and decodes both. Reply_Signature_Check adds a note, replies to it from the marks list,
+  places a typed signature, draws one, and finds in the copy the document's note, the note, a reply to it and
+  two stamps. The viewer suite passed 13 of 13.
+- The first full suite stopped A07 with a tamper check; my test held a reference into the marks while Put
+  changed them, and now copies the ids first.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored: copies without the reply link
+  (A04 and A07), a removed note keeping its replies (A07), and the strokes kept beside a drawn signature (A04,
+  6 annotations) each failed.
+- pdflib's first full gate failed P15-03, and with it the Linux lane and B8: gcov found its notes file rewritten
+  at 10:31, while the viewer's gate ran, after the coverage data was made. P15-03 alone then passed at 94.3%.
+- The viewer's gate: all six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live frame,
+  which needs a display.
+- pdflib's full gate, run again with nothing else building: 22 PASS, 0 failed; SKIP B8, as coverage is unchanged
+  since P15-03 passed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02 (zlib,
+  jpeglib, textrender, imagelib and giflib in no index).

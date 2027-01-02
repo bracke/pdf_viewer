@@ -1,3 +1,4 @@
+with Ada.Directories;
 with Viewer_Stamp_Text;
 with Pdflib.Geometry;
 with Ada.Streams;
@@ -76,10 +77,22 @@ package body Viewer_Copies is
                        when Local.Freehand_Kind => Copies.Ink, when Local.Rectangle => Copies.Square,
                        when Local.Ellipse => Copies.Circle, when Local.Text_Box => Copies.Free_Text,
                        when Local.Line | Local.Arrow => Copies.Line, when Local.Polygon => Copies.Polygon,
-                       when Local.Stamp => Copies.Stamp);
+                       when Local.Stamp | Local.Picture => Copies.Stamp);
       Item.Line_Width := Long_Float (M.Width);
       if M.Kind = Local.Stamp and then Approved.Contains (To_String (M.Body_Text)) then
          Item.Stamp_Name := To_Unbounded_String ("Approved");
+      end if;
+      if M.Kind = Local.Picture then
+         --  Read here, on the writer's task; a picture gone or grown too large stops the copy.
+         begin
+            Item.Picture := Viewer_Files.Read (To_String (M.Body_Text), Copies.Max_Stamp_Picture_Bytes);
+         exception
+            when Viewer_Files.File_Error => raise Picture_Missing;  --  AQ: reported as the signature missing.
+         end;
+         Item.Contents := (if Length (M.Label) > 0 then M.Label
+                           else To_Unbounded_String (Ada.Directories.Simple_Name (To_String (M.Body_Text))));
+         Item.Opacity := Long_Float (M.Opacity) / 100.0;
+         Item.Line_Width := 1.0;
       end if;
       Item.Marker := M.Kind = Local.Highlighter;
       Item.Font_Size := Text_Size;
@@ -115,6 +128,27 @@ package body Viewer_Copies is
                Modified => Digits_Of (M.Modified), others => <>);
          begin
             if M.Kind = Local.Note then
+               --  A reply answers the note made from its mark, or the document's annotation unless it is removed.
+               if M.Reply_To /= [1 .. 32 => ' '] then
+                  for K in 1 .. Result.Last_Index loop
+                     if Copies."=" (Result (K).Kind, Copies.Note) and then Result (K).Page = M.Page
+                       and then To_String (Result (K).Name) = Ada.Strings.Fixed.Trim (M.Reply_To, Ada.Strings.Both)
+                     then
+                        Item.Reply_To := K;
+                     end if;
+                  end loop;
+               elsif M.Reply_To_Annotation > 0
+                 and then not (Local.Change_Index (Value, M.Page, M.Reply_To_Annotation) > 0
+                               and then Value.Changes (Local.Change_Index (Value, M.Page, M.Reply_To_Annotation))
+                                          .Removed)
+               then
+                  Item.Reply_To_Annotation := M.Reply_To_Annotation;
+               end if;
+               Item.Icon := M.Icon;
+               --  A status goes with the reply that carries it, and is left out with it.
+               if Item.Reply_To > 0 or else Item.Reply_To_Annotation > 0 then
+                  Item.State := M.State;
+               end if;
                Result.Append (Item);
             elsif M.Kind in Local.Drawing_Kind and then not M.Strokes.Is_Empty then
                Add_Drawing (M, Item, Result);
@@ -146,7 +180,8 @@ package body Viewer_Copies is
               (Page => C.Page, Position => C.Position, Contents => C.Body_Text,
                Action => (if C.Removed then Copies.Remove elsif C.Retexted then Copies.Replace_Contents
                           else Copies.Keep_Contents),
-               Reframe => C.Moved, Frame => C.Frame, Recolour => C.Recoloured, Colour => Colour_Of (C.Color)));
+               Reframe => C.Moved, Frame => C.Frame, Recolour => C.Recoloured, Colour => Colour_Of (C.Color),
+               Retarget => C.Retargeted, Target_Page => C.Target_Page, URI => C.URI));
       end loop;
       return Result;
    end Edits;

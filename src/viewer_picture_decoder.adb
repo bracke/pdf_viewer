@@ -4,7 +4,7 @@ with Imagelib;
 with Interfaces;
 with Pdflib.Page_Copies;
 with Viewer_Files;
-package body Viewer_Picture_Preview is
+package body Viewer_Picture_Decoder is
    use Ada.Strings.Unbounded;
 
    --  The preview's state. A decode carries the generation it began in; Forget moves to the next, so a decode that
@@ -137,13 +137,43 @@ package body Viewer_Picture_Preview is
 
    function Poll return State is (Status.Current);
 
-   procedure Take (Pixels : out Guikit.Shared_Bytes.Bytes; Width, Height : out Natural) is
+   --  The last faded copy: the picture it was made from and its opacity.
+   Faded : Guikit.Shared_Bytes.Bytes;
+   Faded_From : Natural := Natural'Last;
+   Faded_Opacity : Percent := 100;
+
+   procedure Take (Pixels : out Guikit.Shared_Bytes.Bytes; Width, Height : out Natural; Opacity : Percent := 100) is
+      Plain : Guikit.Shared_Bytes.Bytes;
    begin
-      Status.Get (Pixels, Width, Height);
+      Status.Get (Plain, Width, Height);
+      if Opacity = 100 or else Guikit.Shared_Bytes.Is_Empty (Plain) then
+         Pixels := Plain;
+         return;
+      end if;
+      if Faded_From /= Guikit.Shared_Bytes.Serial (Plain) or else Faded_Opacity /= Opacity then
+         declare
+            procedure Fill (Target : out Guikit.Shared_Bytes.Byte_Buffer) is
+            begin
+               Guikit.Shared_Bytes.Copy_To (Plain, Target);
+               for I in Target'Range loop
+                  if (I - Target'First) mod 4 = 3 then
+                     Target (I) := Interfaces.Unsigned_8 (Natural (Target (I)) * Opacity / 100);
+                  end if;
+               end loop;
+            end Fill;
+         begin
+            Faded := Guikit.Shared_Bytes.Create (Guikit.Shared_Bytes.Length (Plain), Fill'Access);
+            Faded_From := Guikit.Shared_Bytes.Serial (Plain);
+            Faded_Opacity := Opacity;
+         end;
+      end if;
+      Pixels := Faded;
    end Take;
 
    procedure Forget is
    begin
       Status.Clear;
+      Faded := Guikit.Shared_Bytes.Empty;
+      Faded_From := Natural'Last;
    end Forget;
-end Viewer_Picture_Preview;
+end Viewer_Picture_Decoder;

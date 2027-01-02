@@ -41,7 +41,8 @@ begin
                                         Placeholder => Null_Unbounded_String,
                                         Empty_State => To_Unbounded_String (Text ("no_matches")),
                                         Title => To_Unbounded_String (Text ("commands")),
-                                        Close_Label => To_Unbounded_String (Text ("close_settings"))));
+                                        Close_Label => To_Unbounded_String (Text ("close_settings")),
+                                        Hidden => False));
    if Changed or else CP.Result_Count (Command_List) = 0 then
       CP.Set_Commands (Command_List, Command_Rows);
    end if;

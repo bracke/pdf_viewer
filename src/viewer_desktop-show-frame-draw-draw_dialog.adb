@@ -1,7 +1,10 @@
+with Ada.Characters.Handling;
 with Ada.Strings.Fixed;
 with Guikit.Layout;
 with Guikit.Widgets;
 with Hostkit.Printing;
+with Viewer_Archival;
+with Viewer_Batch;
 separate (Viewer_Desktop.Show.Frame.Draw)
 procedure Draw_Dialog is
    X : constant Natural := Side + 20;
@@ -38,7 +41,7 @@ procedure Draw_Dialog is
       if Has_State then
          declare
             V : Local.Snapshot renames States (Tab.Slot).Data;
-            Count : constant Natural := Local.Listed_Count (V.Entries, Filter);
+            Count : constant Natural := Local.Listed_Count (V.Entries, Filter, Mark_Words'Access);
          begin
             if Count = 0 then
                Label (X, Y, CW, Text (if V.Entries.Is_Empty then "empty_list" else "no_matching_marks"));
@@ -46,7 +49,7 @@ procedure Draw_Dialog is
             for I in First .. Count loop
                exit when Y + 32 > Height - 30;
                declare
-                  M : Local.Mark renames V.Entries (Local.Listed (V.Entries, Filter, I));
+                  M : Local.Mark renames V.Entries (Local.Listed (V.Entries, Filter, I, Mark_Words'Access));
                begin
                   Row (I, Text (Ada.Characters.Handling.To_Lower (M.Kind'Image)) & "  " & Color_Name (M.Color)
                        & "  " & Text ("page") & M.Page'Image & "  " & To_String (M.Body_Text)
@@ -89,6 +92,40 @@ procedure Draw_Dialog is
          end;
       end loop;
    end Trust_Rows;
+
+   --  A folder search's hits: each the file's name, its page and the text found there.
+   procedure Hit_Rows is
+   begin
+      Label (X, 92, CW, Text ("folder_search_results"));
+      Label (X, 122, CW, Text ("folder_search_results_hint"));
+      for I in First .. Folder_Found.Last_Index loop
+         exit when Y + 32 > Height - 30;
+         Row (I, Ada.Directories.Simple_Name (To_String (Folder_Found (I).Path)) & "  " & Text ("page")
+              & Natural'Image (Folder_Found (I).Page) & ": " & To_String (Folder_Found (I).Found));
+      end loop;
+   end Hit_Rows;
+
+   --  The kinds of copy a batch can make, the PDF/A one named with the level the settings choose.
+   procedure Batch_Rows is
+   begin
+      if Intent = Pictures_To_PDF then
+         Label (X, 92, CW, Text ("pictures_paper"));
+         Label (X, 122, CW, Text ("batch_choose_hint"));
+         for Size in Pdflib.Picture_Documents.Paper loop
+            Row (Pdflib.Picture_Documents.Paper'Pos (Size) + 1,
+                 Text ("pictures_" & Ada.Characters.Handling.To_Lower (Size'Image)));
+         end loop;
+         return;
+      end if;
+      Label (X, 92, CW, Text ("batch_choose"));
+      Label (X, 122, CW, Text ("batch_choose_hint"));
+      for Kind in Viewer_Batch.Action loop
+         Row (Viewer_Batch.Action'Pos (Kind) + 1,
+              Text ("batch_" & Ada.Characters.Handling.To_Lower (Kind'Image))
+              & (if Viewer_Batch."=" (Kind, Viewer_Batch.PDF_A) then " (" & Viewer_Archival.Name_Of
+                   (Viewer_Archival.Level_Of (Settings.Archival_Level)) & ")" else ""));
+      end loop;
+   end Batch_Rows;
 
    procedure Recent_Rows is
    begin
@@ -295,12 +332,16 @@ begin
          Key_List;
       when Mark_List =>
          Mark_Rows;
+      when Batch_Choice =>
+         Batch_Rows;
+      when Folder_Hits =>
+         Hit_Rows;
       when Recent_List =>
          Recent_Rows;
       when Trust_List =>
          Trust_Rows;
       when Edit_Note | Export_Path | Pick_Input =>
-         Label (X, 92, CW, Text (Field_Hint));
+         Label (X, 92, CW, Text (Field_Hint) & Field_Note);
          Label (X, 136, CW, Display_Field (Field, CW));
       when Confirm_Action =>
          Label (X, 92, CW, Text (Ada.Characters.Handling.To_Lower (Intent'Image)));

@@ -52,6 +52,7 @@ with Pdflib; use Pdflib;
 with Pdflib.Diagnostics;
 with Pdflib.Geometry;
 with Viewer_Picture_Preview;
+with Viewer_Signature_Picture;
 with Pdflib.Pages;
 with Pdflib.Rendering;
 with Viewer_Images;
@@ -80,6 +81,7 @@ with Viewer_Page_Copies;
 with Viewer_Exchange;
 with Viewer_Redactions;
 with Viewer_Compactions;
+with Viewer_Comment_Summary;
 with Viewer_Flattenings;
 with Viewer_Linearizations;
 with Viewer_Signing;
@@ -265,14 +267,26 @@ package body Viewer_Desktop is
       Bookmark_Page, Add_Note, Mark_Text, Browse_Marks, Export_JSON, Export_MD, Export_PDF, Export_Page,
       Export_All_Pages, Export_Text, Save_Copy,
       Arrange_Pages, Merge_PDF, Save_Attachment, Trust_Certificate, Trusted_List, Forget_Trust, Reset_Marks,
-      Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation,
-      Recolour_Annotation, Save_In_Place, Save_Pages_In_Place, Crop_Pages, Remove_Crops, Add_Outline_Entry,
+      Forget_State, Clear_Recent, Recent_Files, Edit_Annotation, Remove_Annotation, Restore_Annotation, Retarget_Link,
+      Recolour_Annotation, Reply_Comment, Set_Review_Status, Set_Note_Icon, Filter_Comments, Sort_Comments,
+      Save_In_Place,
+      Save_Pages_In_Place,
+      Crop_Pages,
+      Remove_Crops,
+      Add_Outline_Entry,
       Rename_Outline_Entry, Remove_Outline_Entry, Point_Outline_Entry, Turn_Page_In_Copies, Leave_Out_Page,
       Insert_Blank_Page, Remove_Blank_Pages, Redact_Areas, Remove_Redactions, Split_PDF, Save_Redacted, Save_Smaller,
-      Save_Smaller_Lossless, Save_Flattened, Save_Linearized, Sign_Copy, Protect_Copy, Unprotect_Copy, Stamp_Footer,
+      Save_Smaller_Lossless, Save_Flattened, Save_Linearized, Save_Summary, Save_Summary_Pages, Save_Archival,
+      Check_Archival, Check_Accessibility,
+      Save_Accessible, Save_Properties, Pictures_To_PDF, Attach_File, Set_Page_Labels, Add_Link, Remove_Attachment,
+      Search_Folder,
+      Batch_Copies,
+      Sign_Copy,
+      Protect_Copy, Unprotect_Copy, Stamp_Footer,
       Stamp_Header,
       Stamp_Watermark,
-      Stamp_Bates, Stamp_Picture, Export_Comments, Import_Comments, Change_Theme,
+      Stamp_Bates, Stamp_Picture, Sign_With_Picture, Choose_Signature, Draw_Signature, Type_Signature, Export_Comments,
+      Import_Comments, Change_Theme,
       Change_Language, Shortcuts, Show_Settings, Reset_Settings,
       Find_Text, Next_Match, Previous_Match, Select_Page, Copy_Selection,
       Previous_Page, Next_Page, Smaller, Larger, Fit_Page, Fit_Width, Rotate_Left, Rotate_Right,
@@ -311,6 +325,9 @@ package body Viewer_Desktop is
    end record;
    --  Form field values entered in a tab, by field name, UTF-8.
    package Fill_Maps is new Ada.Containers.Ordered_Maps (Unbounded_String, Unbounded_String);
+   --  The order of the comments in Details and Annotations: as the page lists them, or by author, date (newest
+   --  first), kind or review status, each reply staying under what it answers.
+   type Comment_Order is (In_Page_Order, By_Author, By_Date, By_Kind, By_Status);
    type View is record
       Fills : Fill_Maps.Map;
       --  The order the thumbnails were dragged into, every page once, or empty for the document's own order.
@@ -346,11 +363,18 @@ package body Viewer_Desktop is
       Slot : Natural := 0;
       Source : Unbounded_String;
       Restored : Boolean := False;
+      --  The page to show once the document is open, such as a folder search's hit; 0 for the saved one.
+      Wanted : Natural := 0;
       Past, Future : History;
       Panel : Viewer_Details.Panel;
       Signatures, Files : Viewer_Details.Rows.Vector;
       Signed_Document : Viewer_Sessions.Generation := 0;
       Row : Positive := 1;
+      --  The comment filter (UTF-8): only annotations whose kind, author, status or text holds it are listed, in
+      --  Details and Annotations; empty for all.
+      Comment_Filter : Unbounded_String;
+      --  The order of the comments in Details and Annotations.
+      Comment_Sort : Comment_Order := In_Page_Order;
       --  The sidebar's first thumbnail position, or 0 to follow the page; the page it last followed; whether its
       --  arrows move through the thumbnails; and the page overview's first row and chosen position.
       Thumb_Start, Thumb_Seen, Grid_Top, Grid_Pick : Natural := 0;
@@ -508,6 +532,11 @@ package body Viewer_Desktop is
       Config.New_Window => New_Window, Config.Move_To_Window => Move_To_Window,
       Config.Close_Window => Close_Window, Config.Move_Tab_Left => Move_Tab_Left,
       Config.Move_Tab_Right => Move_Tab_Right, Config.Recolour_Annotation => Recolour_Annotation,
+      Config.Retarget_Link => Retarget_Link, Config.Reply_Comment => Reply_Comment,
+      Config.Set_Review_Status => Set_Review_Status,
+      Config.Set_Note_Icon => Set_Note_Icon,
+      Config.Filter_Comments => Filter_Comments,
+      Config.Sort_Comments => Sort_Comments,
       Config.Arrange_Pages => Arrange_Pages, Config.Merge_PDF => Merge_PDF, Config.Split_PDF => Split_PDF,
       Config.Insert_Blank_Page => Insert_Blank_Page, Config.Remove_Blank_Pages => Remove_Blank_Pages,
       Config.Save_In_Place => Save_In_Place, Config.Save_Pages_In_Place => Save_Pages_In_Place,
@@ -518,12 +547,22 @@ package body Viewer_Desktop is
       Config.Redact_Areas => Redact_Areas, Config.Remove_Redactions => Remove_Redactions,
       Config.Save_Redacted => Save_Redacted, Config.Save_Smaller => Save_Smaller,
       Config.Save_Smaller_Lossless => Save_Smaller_Lossless, Config.Save_Flattened => Save_Flattened,
-      Config.Save_Linearized => Save_Linearized,
+      Config.Save_Linearized => Save_Linearized, Config.Save_Archival => Save_Archival,
+      Config.Save_Summary => Save_Summary, Config.Save_Summary_Pages => Save_Summary_Pages,
+      Config.Check_Archival => Check_Archival, Config.Check_Accessibility => Check_Accessibility,
+      Config.Save_Accessible => Save_Accessible, Config.Save_Properties => Save_Properties,
+      Config.Pictures_To_PDF => Pictures_To_PDF,
+      Config.Attach_File => Attach_File, Config.Set_Page_Labels => Set_Page_Labels, Config.Add_Link => Add_Link,
+      Config.Remove_Attachment => Remove_Attachment,
+      Config.Search_Folder => Search_Folder,
+      Config.Batch_Copies => Batch_Copies,
       Config.Sign_Copy => Sign_Copy,
       Config.Protect_Copy => Protect_Copy, Config.Unprotect_Copy => Unprotect_Copy,
       Config.Stamp_Footer => Stamp_Footer, Config.Stamp_Header => Stamp_Header,
       Config.Stamp_Watermark => Stamp_Watermark, Config.Stamp_Bates => Stamp_Bates,
       Config.Stamp_Picture => Stamp_Picture,
+      Config.Sign_With_Picture => Sign_With_Picture, Config.Choose_Signature => Choose_Signature,
+      Config.Draw_Signature => Draw_Signature, Config.Type_Signature => Type_Signature,
       Config.Export_Comments => Export_Comments, Config.Import_Comments => Import_Comments,
       Config.Switch_Pane => Switch_Pane];
    --  The fixed keys: with Ctrl, or Cmd on macOS, and alone.

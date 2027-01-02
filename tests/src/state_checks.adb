@@ -1,3 +1,5 @@
+with Imagelib;
+with Viewer_Signature_Art;
 with Ada.Strings.UTF_Encoding.Wide_Wide_Strings;
 with Jsonlib.Documents;
 with Jsonlib.Parsers;
@@ -115,10 +117,13 @@ procedure State_Checks is
       Config.Pen_Color := 1;
       Config.Pen_Width := 8;
       Config.Image_DPI := 600;
+      Config.Picture_Resolution := 96;
+      Config.Picture_Quality := 90;
       Assert (Settings.Save (Store, Config) and then Settings.Load (Second, Loaded)
               and then Loaded.Recent.First_Element = D.Full_Name (Original) and then Config.Bindings = Loaded.Bindings
               and then not Loaded.Separate_Cover and then Loaded.Pen_Color = 1 and then Loaded.Pen_Width = 8
-              and then Loaded.Image_DPI = 600,
+              and then Loaded.Image_DPI = 600 and then Loaded.Picture_Resolution = 96
+              and then Loaded.Picture_Quality = 90,
               "preferences");
       Value := Inspect (Original);
       Assert (Load (Store, Value) = Missing, "initial");
@@ -242,6 +247,8 @@ procedure State_Checks is
    procedure Check_Printing is separate;
    procedure Check_Print_Layout is separate;
    procedure Check_Compare is separate;
+   procedure Check_Folder_Search is separate;
+   procedure Check_Batch is separate;
    procedure Check_Media is separate;
    procedure Check_Repaired_Copies is separate;
 
@@ -562,6 +569,220 @@ procedure State_Checks is
       Assert (Delete (Store, Drawn) = Ready, "forget shapes");
    end Check_Shapes;
 
+   --  A signature picture needs its path; its opacity survives a save, and it converts to a stamp of its picture,
+   --  read when the copy is written. With its file gone, converting stops with Picture_Missing.
+   procedure Check_Pictures is
+      use type Copies.Markup_Kind;
+      Drawn : Snapshot := Inspect (Original);
+      Back : Snapshot := Drawn;
+      Corners : Point_Lists.Vector;
+      Sign : Mark := (Kind => Picture, Opacity => 60, others => <>);
+      File : constant String := Temp & "/sign.png";
+   begin
+      Corners.Append (Pdflib.Geometry.Point'(10.0, 10.0));
+      Corners.Append (Pdflib.Geometry.Point'(160.0, 85.0));
+      Sign.Strokes.Append (Corners);
+      Assert (not Put (Drawn, Sign), "a picture without its path refused");
+      Sign.Body_Text := To_Unbounded_String (File);
+      Sign.Label := To_Unbounded_String ("Signature");
+      Assert (Viewer_Files.Write (File, "picture bytes", Replace => True), "the picture file written");
+      Assert (Put (Drawn, Sign), "a picture kept");
+      Assert (Save (Store, Drawn) = Ready and then Load (Store, Back) = Ready and then Back.Entries (1).Kind = Picture
+              and then Back.Entries (1).Opacity = 60 and then Back.Entries (1).Body_Text = Sign.Body_Text,
+              "the picture restored with its opacity");
+      declare
+         Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Drawn);
+      begin
+         Assert (Items (1).Kind = Copies.Stamp and then To_String (Items (1).Picture) = "picture bytes"
+                 and then To_String (Items (1).Contents) = "Signature" and then abs (Items (1).Opacity - 0.6) < 0.001
+                 and then abs (Items (1).Box.Upper_Right.X - 160.0) < 0.001,
+                 "converted to a stamp of the picture, faded, in its box");
+      end;
+      Ada.Directories.Delete_File (File);
+      begin
+         declare
+            Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Drawn) with Unreferenced;
+         begin
+            Assert (False, "converted without the picture's file");
+         end;
+      exception
+         when Viewer_Copies.Picture_Missing => null;  --  AQ: the failure this check expects.
+      end;
+      Assert (Delete (Store, Drawn) = Ready, "forget pictures");
+   end Check_Pictures;
+
+   --  A reply is a note answering an earlier note of its page or one of the document's annotations; it goes
+   --  after its note's thread, survives a save, becomes a reply in copies, and goes with its note.
+   procedure Check_Replies is
+      use type Copies.Markup_Kind;
+      Talk : Snapshot := Inspect (Original);
+      Back : Snapshot := Talk;
+      Question : constant Mark := (Kind => Note, Page => 1, Anchor => (20.0, 40.0),
+                                   Body_Text => To_Unbounded_String ("Question"), others => <>);
+      Other : constant Mark := (Question with delta Body_Text => To_Unbounded_String ("Other"));
+      Marked : Mark := (Kind => Highlight, Page => 1, others => <>);
+      --  The id of Talk's mark at I, copied, so that no reference into Talk is held while Put changes it.
+      function Id_Of (I : Positive) return String is (Talk.Entries (I).Id);
+      function Answer (Text : String; To : String) return Mark is
+        ((Question with delta Body_Text => To_Unbounded_String (Text), Reply_To => To));
+   begin
+      Marked.Boxes.Append (Viewer_Text.Region'(1, [(10.0, 10.0), (50.0, 10.0), (50.0, 20.0), (10.0, 20.0)]));
+      Assert (Put (Talk, Question) and then Put (Talk, Other) and then Put (Talk, Marked), "two notes and a highlight");
+      Assert (not Put (Talk, Answer ("No one", [1 .. 32 => '0'])), "a reply to no mark refused");
+      Assert (not Put (Talk, Answer ("Marked", Id_Of (3))), "a reply to a highlight refused");
+      Assert (not Put (Talk, (Answer ("Elsewhere", Id_Of (1)) with delta Page => 2)),
+              "a reply on another page refused");
+      Assert (not Put (Talk, (Answer ("Both", Id_Of (1)) with delta Reply_To_Annotation => 1)),
+              "a reply to two refused");
+      Assert (not Put (Talk, (Marked with delta Reply_To_Annotation => 1)), "a highlight as a reply refused");
+      Assert (Put (Talk, Answer ("Answer", Id_Of (1))), "a reply kept");
+      Assert (Talk.Entries (2).Body_Text = To_Unbounded_String ("Answer"), "the reply right after its note");
+      Assert (Put (Talk, Answer ("Thanks", Id_Of (2)))
+              and then Put (Talk, Answer ("More", Id_Of (1))),
+              "replies to the reply and to the note kept");
+      Assert (To_String (Talk.Entries (3).Body_Text) = "Thanks" and then To_String (Talk.Entries (4).Body_Text) = "More"
+              and then To_String (Talk.Entries (5).Body_Text) = "Other", "replies after the whole thread");
+      Assert (Put (Talk, (Question with delta Body_Text => To_Unbounded_String ("On theirs"),
+                                             Reply_To_Annotation => 2)),
+              "a reply to the document's annotation kept");
+      Assert (Save (Store, Talk) = Ready and then Load (Store, Back) = Ready
+              and then Back.Entries (2).Reply_To = Talk.Entries (1).Id
+              and then Back.Entries (Back.Entries.Last_Index).Reply_To_Annotation = 2, "replies restored");
+      Acknowledge (Talk, Talk.Revision);
+      declare
+         Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Talk);
+      begin
+         Assert (Items (1).Kind = Copies.Note and then Items (1).Reply_To = 0 and then Items (2).Reply_To = 1
+                 and then Items (3).Reply_To = 2 and then Items (4).Reply_To = 1 and then Items (5).Reply_To = 0
+                 and then Items (Items.Last_Index).Reply_To_Annotation = 2, "copies keep the thread");
+      end;
+      --  A review status is a reply carrying it; a note that answers nothing cannot carry one.
+      Assert (not Put (Talk, (Question with delta State => Pdflib.Annotations.Accepted)),
+              "a status on a note that answers nothing refused");
+      Assert (Put (Talk, (Answer ("Accepted", Id_Of (1)) with delta State => Pdflib.Annotations.Accepted))
+              and then Put (Talk, (Question with delta Body_Text => To_Unbounded_String ("Done"),
+                                                       Reply_To_Annotation => 2,
+                                                       State => Pdflib.Annotations.Completed)),
+              "statuses on a note and on the document's annotation kept");
+      declare
+         use type Pdflib.Annotations.Review_State;
+         Items : constant Copies.Markup_Vectors.Vector := Viewer_Copies.Markups (Talk);
+         --  How many of Talk's marks carry State.
+         function Count (State : Pdflib.Annotations.Review_State) return Natural is
+           ([for M of Talk.Entries => (if M.State = State then 1 else 0)]'Reduce ("+", 0));
+         Accepted, Completed : Natural := 0;
+      begin
+         Assert (Count (Pdflib.Annotations.Accepted) = 1 and then Count (Pdflib.Annotations.Completed) = 1,
+                 "one status of each kind");
+         declare
+            Saved : constant Outcome := Save (Store, Talk);
+            Loaded : constant Outcome := Load (Store, Back);
+            Seen : Unbounded_String;
+         begin
+            for M of Back.Entries loop
+               Append (Seen, " " & M.State'Image);
+            end loop;
+            Assert (Saved = Ready and then Loaded = Ready
+                    and then Back.Entries.Last_Index = Talk.Entries.Last_Index
+                    and then (for all I in 1 .. Talk.Entries.Last_Index
+                              => Back.Entries (I).State = Talk.Entries (I).State),
+                    "statuses restored: " & Saved'Image & " " & Loaded'Image & Talk.Entries.Last_Index'Image
+                    & To_String (Seen));
+            Acknowledge (Talk, Talk.Revision);
+         end;
+         for I in 1 .. Items.Last_Index loop
+            if Items (I).State = Pdflib.Annotations.Accepted and then Items (I).Reply_To = 1 then
+               Accepted := Accepted + 1;
+            elsif Items (I).State = Pdflib.Annotations.Completed and then Items (I).Reply_To_Annotation = 2 then
+               Completed := Completed + 1;
+            else
+               Assert (Items (I).State = Pdflib.Annotations.No_State, "no other status in copies");
+            end if;
+         end loop;
+         Assert (Accepted = 1 and then Completed = 1, "copies keep the statuses");
+      end;
+      Assert (Put_Change (Talk, (Page => 1, Position => 2, Removed => True, others => <>)),
+              "the document's annotation removed in copies");
+      Assert ((for all Item of Viewer_Copies.Markups (Talk)
+               => Pdflib.Annotations."=" (Item.State, Pdflib.Annotations.Accepted)
+                  or else Pdflib.Annotations."=" (Item.State, Pdflib.Annotations.No_State)),
+              "a status on a removed annotation left out of copies");
+      Assert (Viewer_Copies.Markups (Talk) (Viewer_Copies.Markups (Talk).Last_Index).Reply_To_Annotation = 0,
+              "a reply to a removed annotation stands alone in copies");
+      --  A note's icon (pdflib D93) is kept, saved and written to copies; Other_Icon has no name to write.
+      declare
+         Keyed : Mark := Talk.Entries (1);
+         Kept : Snapshot := Talk;
+      begin
+         Keyed.Icon := Pdflib.Annotations.Key;
+         Assert (Put (Talk, Keyed, 1), "a note given the key icon");
+         Assert (not Put (Talk, (Keyed with delta Icon => Pdflib.Annotations.Other_Icon), 1),
+                 "a note without an icon name refused");
+         Assert (Save (Store, Talk) = Ready and then Load (Store, Kept) = Ready
+                 and then Pdflib.Annotations."=" (Kept.Entries (1).Icon, Pdflib.Annotations.Key)
+                 and then Pdflib.Annotations."=" (Kept.Entries (2).Icon, Pdflib.Annotations.Comment),
+                 "icons restored");
+         Acknowledge (Talk, Talk.Revision);
+         Assert (Pdflib.Annotations."=" (Viewer_Copies.Markups (Talk) (1).Icon, Pdflib.Annotations.Key)
+                 and then Pdflib.Annotations."=" (Viewer_Copies.Markups (Talk) (2).Icon, Pdflib.Annotations.Comment),
+                 "copies keep the icons");
+      end;
+      Remove (Talk, 1);
+      Assert (Talk.Entries.Last_Index = 4 and then To_String (Talk.Entries (1).Body_Text) = "Other",
+              "a note goes with its replies");
+      Assert (Delete (Store, Talk) = Ready, "forget replies");
+   end Check_Replies;
+
+   --  A typed signature is SVG text, refused when empty, too long or holding control characters; a drawn one is
+   --  the strokes' SVG in their box; both decode to pictures.
+   procedure Check_Signature_Art is
+      Drawing : Point_Lists.Vector;
+      Inks : Marks.Vector;
+      Ink_Mark : Mark := (Kind => Ink, Page => 1, Color => 5, Width => 2, others => <>);
+      Picture_Of : Imagelib.Image;
+      Outcome : Imagelib.Outcome;
+      function Has (Text, Part : String) return Boolean is (Ada.Strings.Fixed.Index (Text, Part) > 0);
+      function Opaque (Image : Imagelib.Image) return Natural is
+         Count : Natural := 0;
+      begin
+         for I in 0 .. Natural (Image.Pixels.Length) / 4 - 1 loop
+            if Natural (Imagelib.Byte_Vectors.Element (Image.Pixels, 4 * I + 3)) > 128 then
+               Count := Count + 1;
+            end if;
+         end loop;
+         return Count;
+      end Opaque;
+      Typed : constant String := Viewer_Signature_Art.Typed ("Ada <&> Lovelace");
+   begin
+      Assert (Has (Typed, "<text") and then Has (Typed, "Ada &lt;&amp;&gt; Lovelace"), "a typed name, escaped");
+      Assert (Viewer_Signature_Art.Typed ("") = "" and then Viewer_Signature_Art.Typed ([1 .. 65 => 'a']) = ""
+              and then Viewer_Signature_Art.Typed ("A" & Character'Val (10) & "B") = ""
+              and then Viewer_Signature_Art.Typed ([1 .. 64 => 'a']) /= "", "typed names refused and kept");
+      Drawing.Append (Pdflib.Geometry.Point'(100.0, 200.0));
+      Drawing.Append (Pdflib.Geometry.Point'(160.0, 220.0));
+      Ink_Mark.Strokes.Append (Drawing);
+      Inks.Append (Ink_Mark);
+      Ink_Mark.Strokes (1) := Point_Lists.To_Vector (Pdflib.Geometry.Point'(130.0, 230.0), 1);
+      Inks.Append (Ink_Mark);
+      declare
+         Art : constant Viewer_Signature_Art.Drawing := Viewer_Signature_Art.Drawn (Inks);
+         SVG : constant String := To_String (Art.SVG);
+      begin
+         Assert (abs (Art.Box.Lower_Left.X - 98.0) < 0.01 and then abs (Art.Box.Upper_Right.Y - 232.0) < 0.01,
+                 "the box around the strokes, widened by half a line and a point");
+         Assert (Ada.Strings.Fixed.Count (SVG, "<path") = 2 and then Has (SVG, "stroke=""#202020"""),
+                 "each stroke a path in its colour");
+         Imagelib.Decode ([for C of SVG => Imagelib.Byte (Character'Pos (C))], Picture_Of, Outcome);
+         Assert (Imagelib."=" (Outcome, Imagelib.Decoded) and then Picture_Of.Width = 256
+                 and then Picture_Of.Height = 136 and then Opaque (Picture_Of) > 100,
+                 "the drawing decodes four times finer than its box" & Picture_Of.Width'Image);
+      end;
+      Assert (Viewer_Signature_Art.Drawn (Marks.Empty_Vector).SVG = Null_Unbounded_String, "nothing drawn");
+      Imagelib.Decode ([for C of Typed => Imagelib.Byte (Character'Pos (C))], Picture_Of, Outcome);
+      Assert (Imagelib."=" (Outcome, Imagelib.Decoded) and then Opaque (Picture_Of) > 100,
+              "the typed name decodes to a picture with its letters");
+   end Check_Signature_Art;
+
    --  Crop runs: kept, refused out of order, beyond the pages or too small, saved and restored, and from pages.
    procedure Check_Crops is
       Cropped : Snapshot := Inspect (Original);
@@ -617,10 +838,24 @@ procedure State_Checks is
               and then not Put_Change (Changed, (Text with delta Page => Changed.Pages + 1))
               and then not Put_Change (Changed, (Gone with delta Bounds => ((0.0, 0.0), (2.0E10, 1.0)))),
               "invalid changes refused");
+      declare
+         To_Page : constant Annotation_Change :=
+           (Page => 1, Position => 4, Retargeted => True, Target_Page => 1, others => <>);
+         To_Web : Annotation_Change := (Page => 1, Position => 5, Retargeted => True, others => <>);
+      begin
+         To_Web.URI := Ada.Strings.Unbounded.To_Unbounded_String ("https://example.org/x");
+         Assert (Put_Change (Changed, To_Page) and then Put_Change (Changed, To_Web)
+                 and then not Put_Change (Changed, (To_Web with delta Target_Page => 1))
+                 and then not Put_Change (Changed, (To_Web with delta URI =>
+                                                      Ada.Strings.Unbounded.To_Unbounded_String ("a b")))
+                 and then not Put_Change (Changed, (To_Page with delta Target_Page => 0)),
+                 "new link targets kept, bad ones refused");
+      end;
       Assert (Save (Store, Changed) = Ready and then Load (Store, Back) = Ready
               and then Annotation_Changes."=" (Back.Changes, Changed.Changes), "changes restored");
       Assert (Put_Change (Changed, (Gone with delta Removed => False)) and then Change_Index (Changed, 1, 2) = 0
-              and then Natural (Changed.Changes.Length) = 1, "a change forgotten");
+              and then Changed.Changes (Change_Index (Changed, 1, 5)).Retargeted
+              and then Natural (Changed.Changes.Length) = 3, "a change forgotten");
       declare
          Locked : Snapshot := Inspect (Original);
       begin
@@ -660,6 +895,14 @@ procedure State_Checks is
       Assert (Matches (Entries (3), UTF_8 ("über")) and then not Matches (Entries (3), "uber"), "UTF-8 case folding");
       Assert (Listed_Count (Entries, "zebra") = 0 and then not Matches (Entries (1), [1 => Character'Val (16#FF#)]),
               "nothing found");
+      declare
+         --  Words naming a mark, as the marks list gives its kind in the interface language.
+         function Named (Item : Mark) return String is (if Item.Kind = Bookmark then "Lesezeichen" else "");
+      begin
+         Assert (Listed_Count (Entries, "lesezeichen", Named'Access) = 1
+                 and then Listed (Entries, "LESEZEICHEN", 1, Named'Access) = 2
+                 and then Listed_Count (Entries, "lesezeichen") = 0, "the words naming a mark are found");
+      end;
    end Check_Find;
 
    --  A removal and a reset are undone like any change.
@@ -722,6 +965,9 @@ procedure State_Checks is
          Check_History;
          Check_Find;
          Check_Shapes;
+         Check_Pictures;
+         Check_Replies;
+         Check_Signature_Art;
          Check_Annotation_Changes;
          Check_Crops;
          Check_Field_Values;
@@ -757,6 +1003,8 @@ begin
    Check_Printing;
    Check_Print_Layout;
    Check_Compare;
+   Check_Folder_Search;
+   Check_Batch;
    Check_Media;
    Check_Page_Files;
    Check_Repaired_Copies;

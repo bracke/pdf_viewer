@@ -28,6 +28,7 @@ begin
             C := (Page => C.Page, Position => C.Position, Bounds => C.Bounds, others => <>);
          else
             C.Removed := True;
+            C.Retargeted := False;
             C.Retexted := False;
          end if;
          if Local.Put_Change (S.Data, C) then
@@ -38,6 +39,23 @@ begin
          else
             Message := To_Unbounded_String (Text ("limit"));
          end if;
+      when Retarget_Link =>
+         --  The link's target as it is now, to be changed in the dialog.
+         Annotating := C;
+         Field := Wide.To_Unbounded_Wide_Wide_String
+           (UTF.Decode
+              (if C.Retargeted then
+                 (if C.Target_Page > 0 then Ada.Strings.Fixed.Trim (C.Target_Page'Image, Ada.Strings.Left)
+                  else To_String (C.URI))
+               elsif Navigation."=" (R.Target.Kind, Navigation.External_URI) then To_String (R.Target.URI)
+               elsif Navigation."=" (R.Target.Kind, Navigation.Internal_Destination)
+                 and then R.Target.Destination.Page > 0
+               then Ada.Strings.Fixed.Trim (R.Target.Destination.Page'Image, Ada.Strings.Left)
+               else ""));
+         Caret := Wide.Length (Field);
+         Origin := 0;
+         Message := Null_Unbounded_String;
+         Dialog := Export_Path;
       when others => raise Program_Error;
    end case;
 end Annotation_Action;

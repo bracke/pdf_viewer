@@ -1,3 +1,4 @@
+with Pdflib.Annotations;
 separate (Viewer_Desktop.Show)
 function Enabled (Op : Command) return Boolean is
    --  A sound or video can be played when the document has one, and paused or stopped while one plays.
@@ -51,11 +52,28 @@ function Enabled (Op : Command) return Boolean is
          when Save_Smaller | Save_Smaller_Lossless => Change_Enabled (Viewer_Copies.Nothing),
          when Save_Flattened => Change_Enabled (Viewer_Copies.Modify),
          when Save_Linearized => Change_Enabled (Viewer_Copies.Nothing),
+         when Save_Summary | Save_Summary_Pages => Change_Enabled (Viewer_Copies.Nothing),
+         --  The copy is in the clear, so a protected document needs the owner's rights, as removing protection does.
+         when Save_Archival =>
+           Has_State
+             and then Change_Enabled (if States (Tabs (Current).Slot).Data.Encrypted then Viewer_Copies.Protection
+                                      else Viewer_Copies.Nothing),
+         when Check_Archival | Check_Accessibility => Has_State and then Allowed (App, Tabs (Current).Id, Read_Page),
+         when Save_Accessible | Save_Properties | Attach_File | Set_Page_Labels =>
+           Change_Enabled (Viewer_Copies.Modify),
+         when Add_Link =>
+           Change_Enabled (Viewer_Copies.Modify),
+         when Remove_Attachment => Change_Enabled (Viewer_Copies.Modify) and then Chosen_Removable,
+         when Search_Folder | Batch_Copies | Pictures_To_PDF => True,
          when Sign_Copy => Change_Enabled (Viewer_Copies.Fill_Forms),
          when Protect_Copy => Change_Enabled (Viewer_Copies.Protection),
          when Unprotect_Copy => Change_Enabled (Viewer_Copies.Protection)
            and then States (Tabs (Current).Slot).Data.Encrypted,
          when Stamp_Footer .. Stamp_Picture => Change_Enabled (Viewer_Copies.Modify),
+         --  A signature is a mark, drawn like the others; its picture can be chosen without a document.
+         when Sign_With_Picture => Tool_Enabled (Draw_Ink),
+         when Choose_Signature => True,
+         when Draw_Signature | Type_Signature => Tool_Enabled (Draw_Ink),
          when Export_Comments => Has_State,
          when Import_Comments => Can_Edit,
          when Save_In_Place => Export_Enabled (Export_PDF) and then Can_Edit,
@@ -80,9 +98,39 @@ function Enabled (Op : Command) return Boolean is
                     when Edit_Annotation => not R.Locked_Text and then not Removed,
                     when Remove_Annotation => not R.Locked and then not Removed,
                     when Recolour_Annotation => R.Recolourable and then not R.Locked and then not Removed,
+                    when Retarget_Link =>
+                      Viewer_Details."=" (R.Category, Viewer_Details.Link) and then not R.Locked and then not Removed,
                     when others => Change > 0);
       end;
    end Annotation_Enabled;
+   --  A reply answers the note chosen among the local marks, or the comment chosen in Details or Annotations
+   --  that copies keep.
+   function Reply_Enabled return Boolean is
+      T : View renames Tabs (Current);
+   begin
+      if not Can_Edit then
+         return False;
+      elsif Panel_Mode = Marks then
+         return T.Row in 1 .. States (T.Slot).Data.Entries.Last_Index
+           and then Local."=" (States (T.Slot).Data.Entries (T.Row).Kind, Local.Note);
+      elsif Chosen_Annotation = 0 then
+         return False;
+      end if;
+      declare
+         R : constant Viewer_Details.Row := T.Panel.Entries (Chosen_Annotation);
+         Change : constant Natural := Local.Change_Index (States (T.Slot).Data, T.Panel.Page, R.Position);
+      begin
+         return Viewer_Details."=" (R.Category, Viewer_Details.Annotation)
+           and then not (Change > 0 and then States (T.Slot).Data.Changes (Change).Removed);
+      end;
+   end Reply_Enabled;
+   --  A note among the local marks, not one carrying a status, which readers do not show.
+   function Icon_Enabled return Boolean is
+     (Can_Edit and then Panel_Mode = Marks
+      and then Tabs (Current).Row in 1 .. States (Tabs (Current).Slot).Data.Entries.Last_Index
+      and then Local."=" (States (Tabs (Current).Slot).Data.Entries (Tabs (Current).Row).Kind, Local.Note)
+      and then Pdflib.Annotations."=" (States (Tabs (Current).Slot).Data.Entries (Tabs (Current).Row).State,
+                                      Pdflib.Annotations.No_State));
    --  A window opens while fewer than Max_Windows are; a tab moves out of a window with more than one;
    --  the other tab commands need a tab.
    function Window_Enabled (Op : Command) return Boolean is
@@ -109,6 +157,10 @@ begin
       when Switch_Pane => Split,
       when Clear_Recent => Can_Write and then Settings.Writable and then not Settings.Recent.Is_Empty,
       when Bookmark_Page | Add_Note | Reset_Marks | Forget_State => Can_Edit,
+      when Reply_Comment | Set_Review_Status => Reply_Enabled,
+      when Set_Note_Icon => Icon_Enabled,
+      when Filter_Comments | Sort_Comments =>
+         Tabs (Current).Id /= 0 and then Allowed (App, Tabs (Current).Id, Read_Page),
       when Draw_Ink .. Redo_Mark | Check_Online => Tool_Enabled (Op),
       when Browse_Marks => Has_State,
       when Export_JSON .. Forget_Trust | Save_In_Place | Split_PDF .. Import_Comments => Saving_Enabled (Op),

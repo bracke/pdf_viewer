@@ -303,9 +303,11 @@ under an area are covered, not removed.
 "Save smaller copy as" from the commands writes a new PDF of every page that
 takes less space: what the document does not use is left out, its data is
 compressed again, and pictures shown finer than 150 pixels per inch are scaled
-down to that. "Save smaller copy, keeping pictures, as" does the same but keeps
-every pixel of the pictures. The open document is not changed. A repaired
-document is copied as it was repaired.
+down to that and saved as JPEG at medium quality. The settings panel chooses
+the resolution, from 72 to 300 pixels per inch, and the quality: low, medium
+or high. Batch copies use the same settings. "Save smaller copy, keeping
+pictures, as" does the same but keeps every pixel of the pictures. The open
+document is not changed. A repaired document is copied as it was repaired.
 
 "Save flattened copy as" from the commands writes a new PDF whose comments and
 form fields are part of its pages, so nobody can change, move or remove them.
@@ -376,7 +378,11 @@ Shift on the second to put it in the same place on every page; Escape or the
 command again stops. Then give the path of a PNG, JPEG, GIF, BMP, TIFF, WebP or
 SVG file: while the new PDF's path is asked for, the picture is shown in its box
 on the page as the copy will have it, fitted with its proportions kept and
-centred, and transparent where it is. A file that is no picture is reported
+centred, and transparent where it is. While it is shown, Alt and the arrow
+keys move its box five points, Alt, Shift and the arrows make it wider or
+taller (Right and Up) or narrower or shorter (Left and Down), and Alt and
+Page Up or Page Down fade it ten percent at a time, down to 10; the field
+names its opacity and size. A file that is no picture is reported
 there. The open file is not changed.
 
 "Export comments as" writes the document's own comments, as the tab changed
@@ -390,14 +396,122 @@ document lacks, were left out. Neither command writes the PDF.
 
 "Compare with another version" from the commands asks for the path of
 another PDF, such as an earlier version of the open one, and compares their
-words on a background task; neither file is written. The changes appear in
-the sidebar's Changes section (F4 cycles to it), each with its page and the
-words before and after. Choosing one goes to its page, where added words are
-tinted green, changed words blue, and a red bar marks where words were
-removed. Only the text is compared, not images, layout or annotations, and a
-file that needs a password, or has more than 500,000 words, is not compared.
-At most 4,000 changes are listed. The changes last until the document is
-reopened.
+words and their drawing on a background task; neither file is written. The
+changes appear in the sidebar's Changes section (F4 cycles to it), each with
+its page and the words before and after, or "Drawing" where the pictures,
+lines or colours differ. Choosing one goes to its page, where added words are
+tinted green, changed words blue, a red bar marks where words were removed,
+and amber marks a part of the drawing that changed. Pages of the same number
+are drawn at 48 dots per inch and compared; a difference already shown as a
+word change is not shown again, and a page only the open document has, or
+whose size changed, is one drawing change. Annotations are not compared, the
+first 1,000 pages are compared by their drawing, and a file that needs a
+password, or has more than 500,000 words, is not compared. At most 4,000
+changes are listed. The changes last until the document is reopened.
+
+"Check PDF/A" from the commands checks, on a background task, whether the
+document meets the PDF/A level chosen under Export in the settings, PDF/A-2b
+unless another is chosen, and the message names the level and what keeps the
+document from it, each with the first page it is on: fonts not embedded,
+colours without an output profile, actions PDF/A forbids, comments without an
+appearance and the like, and whether a copy can fix them. Only the rules the
+viewer knows are checked, so a document that passes may still fail a full
+validator such as veraPDF. "Save PDF/A copy as" writes a new PDF that meets
+them: your marks and filled-in fields are written in first, then the copy
+gets XMP metadata naming the level that agrees with its document information,
+an sRGB output profile, the standard fonts embedded from the fonts the viewer
+ships, forbidden actions removed, simple appearances for notes and form
+fields without one, and every comment printed. The copy is not protected, as
+PDF/A asks, so a protected document needs its owner password. A document with
+problems a copy cannot fix, such as CMYK colours without a CMYK profile or
+fonts that are neither embedded nor standard, is refused, the message naming
+them, and nothing is written. The open document is not changed.
+
+The levels differ in what they allow. PDF/A-1b is based on PDF 1.4: its
+copies are PDF 1.4 with the standard fonts embedded as CFF programs, and a
+document with transparency, JPEG 2000 pictures or layers is refused, as
+PDF/A-1 has none of them. PDF/A-2b is based on PDF 1.7 and allows all three
+but no attached files. PDF/A-3b also keeps attached files: the copy describes
+each one and names it as belonging to the document. PDF/A-2u and PDF/A-3u are
+PDF/A-2b and -3b with all text mapped to Unicode, so it can be searched and
+copied: a document with text that maps to nothing, such as math symbols whose
+font gives no Unicode, is refused, and a font whose text the viewer can read
+only from the font program itself gets a Unicode map in the copy. PDF/A-2a
+and PDF/A-3a also ask for the document to be tagged: a structure tree that
+every painted part of each page belongs to, or is marked as decoration,
+structure types that are standard or mapped to one, and the document's
+language. A copy cannot add tags, so an untagged document is refused at
+these levels; a tagged one keeps its tags, marks and language in the copy.
+PDF/A-1a asks for the same of a PDF/A-1b copy, with its text mapped to
+Unicode.
+
+"Check accessibility" from the commands checks, on a background task, the
+document against the accessibility rules of PDF/UA-1 that can be judged from
+the file, and the message names each problem with the first page it is on:
+no tags, content outside them, tags of unknown types, pictures and formulas
+without alternative text, headings out of order, table and list parts in the
+wrong place, comments, links and form fields without a description or
+outside the tags, pages whose tab order does not follow the structure, fonts
+not embedded, text that does not map to Unicode, no language or title,
+protection that keeps assistive technology from reading the text, and the
+like. Many rules need a person to judge them, such as whether alternative
+text describes its picture or whether the reading order is right, so a
+document that passes may still not be accessible. Nothing is written.
+
+"Save accessible copy as" fixes what a copy can: it asks in turn for the
+document's language, proposing the interface's (an empty answer keeps the
+document's), for its title, shown instead of the file name (empty keeps it),
+and, going to each page, for the alternative text of every tagged picture
+and formula without one (empty leaves it without), then for the new PDF.
+The copy is the document's own bytes with an update after them, the marks
+and filled-in fields included; its metadata gets the title too. A protected
+document's copy keeps its protection, and its permissions must allow changes.
+An untagged document has no pictures to describe; tags cannot be added.
+
+"Save copy with properties as" asks in turn for the title, the author, the
+subject and the keywords, each shown as the document has it, then for the
+new PDF. Only what was changed is written, in the document information and
+the metadata, as an update after the document's own bytes with the marks and
+filled-in fields. An emptied answer keeps the old value: a property cannot
+be removed this way.
+
+"New PDF from pictures" asks for a folder of pictures, or one picture, then
+for the new PDF, then for the paper: each page the shape of its picture, or
+A4 or Letter with a margin, turned for a wide picture. A folder's pictures
+(PNG, JPEG, GIF, BMP, TIFF, WebP, SVG and other formats Imagelib reads, not
+those in its subfolders) become pages in order of their names, each fitted
+and centred, and the new PDF opens in a tab. Nothing is written when a
+picture cannot be read; the message names it.
+
+"Save copy with attached file as" asks for the file to attach, a description
+of it, which may be empty, then the new PDF. The file is read on the writer
+task and may be up to 48 MB; an attached file of the same name is replaced.
+The document's other attached files are kept.
+
+"Save copy with page labels as" asks for the label ranges, each a page and the
+label of its first page, separated by commas: `1 i, 5 1, 20 A-1` labels pages
+1 to 4 i to iv, pages 5 to 19 1 to 15, and the rest A-1 and on. The label's
+end says how a range is numbered: digits in decimal, i, v, x, l, c, d and m as
+Roman numerals in their case, one other letter as letters in its case, and
+nothing for the prefix alone; what comes before is the prefix. The first range
+starts on page 1 and each starts after the one before. An empty answer removes
+the labels.
+
+"Save copy with link as" puts a link over the selected text, on its first
+page. Without selected text, it asks for two clicks at the corners of the
+link's area on the page, as cropping does; Escape stops. It then asks for the
+page the link goes to, or a web address with its scheme such as
+`https://example.org/`, then the new PDF.
+
+The document's own links are changed the same way. Choose one in Details
+and run "Change link target": it shows where the link goes now, and takes a
+page number or a web address in its place. "Remove annotation from copies"
+leaves a link out, and "Restore annotation" takes either change back. The
+list shows "New target:" or "Removed:" before the link.
+
+"Save copy without attached file as" leaves the attached file chosen in
+Details out of a copy, asking only for the new PDF. Files shown only by an
+icon on a page stay; every other file is kept.
 
 Sound and video embedded in the document are listed in Details after the
 attached files, with their name, type and page. Choosing one, clicking its
@@ -569,6 +683,33 @@ and Esc cancels. Search follows
 pdflib's heuristic reading order. Scans with no embedded text need OCR
 outside the viewer. An incomplete scan cannot establish a wrap.
 
+"Search folder" from the commands searches the PDFs of a folder, and of the
+folders inside it, for a text. It asks for the folder, then for the text; case
+and line breaks do not matter. The search runs on a background task and opens
+no file with a password, so protected and damaged files are counted as not
+searchable, and hidden folders and links are passed over. The places found are
+listed with the file's name, the page and the text as the page has it; Enter
+opens the file at that page, or brings it forward if it is open. At most 500
+PDFs eight folders deep are searched and 200 places kept, 20 from one file;
+the message says so when a bound was reached.
+
+"Batch copies" from the commands makes one kind of copy of every PDF in a
+folder and the folders inside it: PDF/A copies at the level the settings
+choose, smaller copies, fast web view copies, flattened copies, copies with
+passwords or copies with a watermark. It asks for
+the folder, then for the folder the copies go to, which is made if it does
+not exist, then for the kind of copy: copies with passwords ask for the
+opening password and the permissions one, as one protected copy does, and
+wipe them when the batch ends; a watermark asks for its text, which goes
+across every page. Each copy goes under the same path
+below that folder as its source below the first one. The batch runs on a
+background task; protected, damaged and too large files are passed over, no
+file is replaced, and the sources are not changed. The message counts the
+copies written, the files a copy of that kind cannot be made of, such as a
+document PDF/A cannot fix, and those passed over. The files are found as
+"Search folder" finds them, and copies already below the target folder are
+not taken again.
+
 Use Shift+drag for text selection, Shift+Left or Right for caret ranges,
 Shift+Page Up or Page Down for adjacent pages, and Ctrl+A for the current
 page. Ctrl+C copies permitted text. Esc clears the selection. Selection is
@@ -592,6 +733,51 @@ removing or resetting them, and drawing) or to the document's own
 annotations, and Ctrl+Y makes it again, up to 32 changes per document while
 it is open. Ctrl+Z stays the zoom field.
 
+"Reply to comment" answers a note. Choose the note in the sidebar's local
+annotations, or one of the document's own comments in Details or
+Annotations, and type the reply. It is a note of its own, listed indented
+under what it answers, after the replies before it; removing a note
+removes its replies with it. Copies and "Save marks into this PDF" write
+replies as notes that answer their note (/IRT), so other PDF readers show
+the thread; a reply to a comment that copies leave out is kept as a note of
+its own. The document's own replies are indented in Details, and XFDF and
+FDF comment files keep threads both ways.
+
+"Set review status" gives the chosen note or comment a status, and each
+time it runs moves it on: Accepted, Rejected, Cancelled, Completed, then No
+status. The status is a reply carrying it, listed as Status under what it
+answers, and copies write it as other PDF readers do, as a hidden reply with
+/State and /StateModel. The document's own statuses are read too, and XFDF
+and FDF comment files keep them.
+
+"Change note icon" moves the chosen note's icon on: Comment, Key, Note,
+Help, New paragraph, Paragraph, Insert. The marks list shows it, and copies
+and comment files write it as /Name, so other PDF readers show the same
+icon. The viewer itself doesn't draw local notes on the page.
+
+"Filter comments" lists in Details and Annotations only the comments whose
+kind, author, status or text holds the words typed, ignoring case; Details
+now shows each comment's kind or status and its author before its text.
+Running it again shows the current words selected, so typing replaces them
+and an emptied field lists every comment. The filter
+belongs to the tab and isn't saved. The marks list's find field also matches
+a mark's kind, status and icon.
+
+"Sort comments" moves the order of the comments in Details and Annotations
+on: page order, author, date with the newest first, kind, then status. Each
+reply stays under what it answers, comments without an author, date or
+status go last, and comments that sort the same keep the page's order. Like
+the filter, the order belongs to the tab. Both panels show one page at a
+time, so sorting works within the page.
+
+"Save comment summary as" writes a new PDF listing the comments page by
+page: the document's own first, each with its kind, author, date and text
+and its replies set in under it, then your marks with their notes and quoted
+text. Pages without comments are left out. "Save pages with comment summary
+as" writes every page followed by the summary of its comments on pages of
+their own. The summary is set in DejaVu Sans, so Greek and Cyrillic are kept;
+right-to-left text is set left to right, without joining letters.
+
 F1 also has nine drawing tools: Draw freehand, Highlighter pen, Draw a
 rectangle, Draw an ellipse, Add a text box, Draw a line, Draw an arrow,
 Draw a polygon and Add a stamp.
@@ -611,6 +797,33 @@ stamp's text, APPROVED at first, which Enter accepts or typing replaces.
 In the annotated copy a stamp whose text names a standard PDF stamp, such
 as Approved, Draft or Confidential, carries that name too.
 
+"Sign with picture" puts your signature picture on a page as a mark. The
+first time it asks for the picture's path (PNG, JPEG, GIF, TIFF, WebP or
+SVG; a PNG with a transparent background sits cleanly on the text), which
+is kept with the preferences: only the path, never the picture. After that
+it goes straight to placing: click where the signature goes, and it is put
+there, fitted into 150 by 75 points with its proportions, about 5 by 2.5
+centimetres. Move or resize drawings is then on, so dragging the signature
+moves it, a corner resizes it, Delete removes it and Escape ends; Escape
+before the click stops signing. "Choose signature picture", or the
+Signature picture field in the settings, picks another picture, and the
+settings' signature opacity fades new signatures. A signature is saved with
+the other marks, so "Save marks into this PDF" and every copy with marks
+carry it, as a stamp annotation drawing the picture. Its picture is read
+when the copy is written: if the file has gone, nothing is saved and the
+message says so. Comment exchange files (XFDF, FDF) leave signatures out.
+The page shows the signatures made with the current signature picture;
+ones made with an earlier picture are outlined.
+Instead of a picture file, "Type signature" takes a name and sets it in a
+flowing italic as the signature picture, then goes straight to placing;
+the italic is the best the system's fonts have (Z003 or URW Chancery where
+installed, else Brush Script or Segoe Script, else the system's cursive or
+serif face). "Draw signature" turns the pen on: draw the signature on the
+page, then press Enter, and the strokes become the signature picture and a
+signature mark where they were; Escape stops. Both are kept as small SVG
+files in a signatures folder beside the preferences, a new file each time,
+so signatures already placed keep their own picture.
+
 Move or resize drawings is one more tool. With it, drag a drawing to move
 it, one of its corners to resize it from the opposite corner, or the middle
 of a side to resize it one way from the side across; the held drawing shows
@@ -619,7 +832,7 @@ move, resize or removal like any other change.
 
 Drawings are marks like the others, listed in local annotations,
 where C cycles their colour too, and the annotated PDF copy carries them as
-ink, square, circle, free text and line annotations.
+ink, square, circle, free text, line and stamp annotations.
 
 Live sessions store preferences and per-digest data in the Hostkit config
 directory under pdf_viewer. A second instance uses read-only state when the

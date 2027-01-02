@@ -76,6 +76,7 @@ function Crop_Click return Boolean is
          Place_Page := Tab.Page;
          Place_Every := E.Shift;
          Place_Box := Box;
+         Place_Opacity := 100;
          Intent := Stamp_Picture;
          Pending_Other := Null_Unbounded_String;
          Field := Wide.Null_Unbounded_Wide_Wide_String;
@@ -84,9 +85,23 @@ function Crop_Click return Boolean is
          Dialog := Export_Path;
       end if;
    end Place;
+   --  The link's area with corners A and B in default user space on this page, then the dialog for its target.
+   procedure Link_Area (A, B : Geometry.Point) is
+      Box : constant Geometry.Rectangle :=
+        ((Long_Float'Min (A.X, B.X), Long_Float'Min (A.Y, B.Y)),
+         (Long_Float'Max (A.X, B.X), Long_Float'Max (A.Y, B.Y)));
+   begin
+      Crop_Points := 0;
+      if Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
+         Message := To_Unbounded_String (Text ("link_too_small"));
+      else
+         Linking := False;
+         Start_Link (Tab.Page, Box);
+      end if;
+   end Link_Area;
 begin
-   if not (Cropping or else Redacting or else Placing) or else Tab.Mapping.Width = 0 or else Info.Pages = 0
-     or else not On_Canvas
+   if not (Cropping or else Redacting or else Placing or else Linking or else Signing) or else Tab.Mapping.Width = 0
+     or else Info.Pages = 0 or else not On_Canvas
    then
       return False;
    end if;
@@ -96,8 +111,12 @@ begin
    begin
       if not Found then
          Message := To_Unbounded_String (Text ("loading"));
+      elsif Signing then
+         Sign_At (P);
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Redacting then
          Mark_Area (Crop_From, P);
+      elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Linking then
+         Link_Area (Geometry.Apply (Page.From_Canonical, Crop_From), Geometry.Apply (Page.From_Canonical, P));
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page and then Placing then
          Place (Crop_From, P);
       elsif Crop_Points = 1 and then Crop_Page = Tab.Page then

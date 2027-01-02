@@ -93,7 +93,8 @@ procedure Annotation_Edit_Check is
             Checked := True;
             Run ("restore_annotation", Send, 8);
          when 8 =>
-            Assert (Shows (Text ("annotation_restored")) and then Node ("  Old note") = 0, "the change taken back");
+            Assert (Shows (Text ("annotation_restored")) and then Node ("Old note updated") = 0,
+                    "the change taken back");
             Checked := False;
             Stage := 9;
          when others => null;

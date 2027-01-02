@@ -35,6 +35,9 @@ procedure Check_Settings_Form is
       Takes (Form.Advance_Key, "ten", False);
       Takes (Form.Width_Key, "3", False);
       Takes (Form.DPI_Key, "123", False);
+      Takes (Form.Archival_Key, "9", False);
+      Takes (Form.Shrink_Key, "151", False);
+      Takes (Form.Quality_Key, "76", False);
       Takes (Form.Dark_Key, "true", False);
       Takes ("unknown", "1", False);
       Takes (Form.Editor_Key, [1 .. Form.Longest_Editor + 1 => 'x'], False);
@@ -43,6 +46,9 @@ procedure Check_Settings_Form is
       Takes (Form.Advance_Key, "60", True);
       Takes (Form.Width_Key, "8", True);
       Takes (Form.DPI_Key, "300", True);
+      Takes (Form.Archival_Key, "1", True);
+      Takes (Form.Shrink_Key, "96", True);
+      Takes (Form.Quality_Key, "90", True);
       Takes (Form.Color_Key, "0", True);
       Takes (Form.Language_Key, "DANISH", True);
       Takes (Form.Editor_Key, "ed %l", True);
@@ -51,6 +57,8 @@ procedure Check_Settings_Form is
       Assert (Prefs.Advance_Seconds = 60, "seconds applied");
       Assert (Prefs.Pen_Width = 8, "pen width applied");
       Assert (Prefs.Image_DPI = 300, "image resolution applied");
+      Assert (Prefs.Archival_Level = 1, "PDF/A level applied");
+      Assert (Prefs.Picture_Resolution = 96 and then Prefs.Picture_Quality = 90, "picture settings applied");
       Assert (Prefs.Pen_Color = 0, "pen colour applied");
       Assert (Prefs.Locale = Settings.Danish, "language applied");
       Assert (To_String (Prefs.Source_Editor) = "ed %l", "editor applied");
@@ -68,6 +76,14 @@ begin
            and then Field (Form.Advance_Key).Max = 3600, "seconds per page field");
    Assert (Field (Form.Editor_Key).Kind = Panel.Text and then Field (Form.Width_Key).Option_Values.Last_Index = 4,
            "editor and pen width fields");
+   Assert (To_String (Field (Form.Archival_Key).Value) = "4"
+           and then Field (Form.Archival_Key).Option_Values.Last_Index = 8,
+           "PDF/A level field, PDF/A-2b unless chosen");
+   Assert (To_String (Field (Form.Shrink_Key).Value) = "150"
+           and then Field (Form.Shrink_Key).Option_Values.Last_Index = 5
+           and then To_String (Field (Form.Quality_Key).Value) = "75"
+           and then Field (Form.Quality_Key).Option_Values.Last_Index = 3,
+           "picture fields, 150 ppi and 75 unless chosen");
    Assert (Form.Is_Switch (Form.Dark_Key) and then not Form.Switch (Prefs, Form.Dark_Key)
            and then Form.Switch (Prefs, Form.Reload_Key) and then not Form.Is_Switch (Form.Theme_Key), "switches");
    Check_Apply;
