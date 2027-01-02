@@ -149,40 +149,40 @@ jobs:
             git -C "$name" checkout --detach FETCH_HEAD
           }
           # The tools crate's gate and packaging library.
-          clone_at project_tools e2e873676fca4be4dcd9b847a91af4e15c6ab2e7
+          clone_at project_tools a3d2163c577dad0397c472ef620a55ace1c2ce49
           # The interface: text, layout, accessibility and the host.
-          clone_at i18n 220d6e5d8a1268fa3321baf5f0202a645b432086
-          clone_at messages f668ce19fbd4a1264130585d5c9f340343d5f656
-          clone_at humanize 60c99ebd3d4080e92b8455fba47adc9c50f19fc3
+          clone_at i18n d05a91d4f18e2c4d631b50549014091179bd8be0
+          clone_at messages 14df897abd01d3e2a9fc74d1868156dd30c92094
+          clone_at humanize 305caa646c6fd78649480deb6cecb5141f43653e
           clone_at textrender 744e70f74167f0bcaff1d3dd928bd18461804ca0
-          clone_at guikit 0bc7ca9d54e7e84450554f0b32ce51974030ee0b
+          clone_at guikit b2b5c9d34c72647eace6933202ec2f5cef14e6e7
           # Pinned by the manifests for guikit's joining scripts; this guikit does not build it yet.
           clone_at shaping d01344a9acca097011fb7609aa3b31a76be9fc1e
-          clone_at regexp da252cface76b32991eb4bb7f0f8c82aa65192e6
+          clone_at regexp ca63b7caa4e2354851bf5b8163a580873d52a38a
           # Pinned by the viewer for guikit's formatted Markdown text.
           clone_at markdownlib 11b72bba1109a8e6b3a5ce1f2c2eba62c5df3e4c
-          clone_at hostkit 2f094a5698852d9c32dfa6a09874597e4e27c492
+          clone_at hostkit 6a6e609b5c9551a168118379161fccd7f7443113
           # The a11y crate keeps the historical a11ykit repository name.
           clone_at a11ykit b0149d840b73bf60d5f805326fe7798804462f6e
           # Documents: pdflib and its codecs, and the files the viewer writes.
           clone_at pdflib 5746c2910ea457d3ceef21b589526ff14edb5ddf
-          clone_at zlib 01c085a878cebbde54970ebef88cd3e05176b601
-          clone_at imagelib b327a26d4fe10f7bb74295f3708f525a6e5b5c49
-          clone_at jpeglib e66fcfc309d47e63cf882f4d2f4b338e8e54d6dd
-          clone_at giflib 5e32483138acb54cfe2c1e54c01e698ef38d8ff3
-          clone_at cryptolib cce3c24dd3e338008980a5f8b7536d454eb57cc5
-          clone_at jsonlib 24a1b18a7be19bb65725d8114c4f069658ced614
-          clone_at tomllib e79115f9a823e14435e8bee077cec7fa68f5c1be
+          clone_at zlib 60cab4444fa3056f25d761c68954683c7bb5f37d
+          clone_at imagelib 6337af75e26e3cced0ce706942f029514a8bdb14
+          clone_at jpeglib 25b008e5714960d5a118aa3e34f9cafcdd2d943e
+          clone_at giflib 9290c12c1abd84e452f2c92c2bb4985ef35105cd
+          clone_at cryptolib 638d7dd07f3a239b6212a21c8eb91bbd4fcffadf
+          clone_at jsonlib 9d5e38a1054337f5005fde0ad8eb3a3fce4968f8
+          clone_at tomllib cff473c50834ab3a2163e74fdde40c7894842349
           # Media in documents: videolib and its audiolib.
-          clone_at videolib bcca58ac1a4ea2d6963ea7bf6f63f5e2f2099efd
-          clone_at audiolib f5d0d9c4f28a4cd16c04249f6ea96bf81acea968
+          clone_at videolib a77989a4ed7dda568d95ba13e140fe8c4dbf666c
+          clone_at audiolib a45935836988af88ef0bc4e04ee9f7c0dda63727
           # Revocation checks, and i18n's pre-build tools (download_tzdb:
           # httpclient with ssllib and truststores, tarlib, awklib on regexp).
-          clone_at httpclient f18937757194b441d92f50cdd2e4c609b57c0741
-          clone_at ssllib d710181622c34124b637be6a44aa2d39bed3f57d
+          clone_at httpclient b3ea8c188507dc0513d10d521fe35cbb0f8b67ca
+          clone_at ssllib 4edd93415100703b10dce2d66748db4e099eccc1
           clone_at truststores 90ce36a625ce8687685e0bf98ce279ee0f39c697
-          clone_at tarlib 1a6f22ae04e89a2e634d00f283527d337e3d3b1b
-          clone_at awklib 648bd7466e3b36112027c2116326b146224b2e21
+          clone_at tarlib 65759dba25d5398f455584148e5714ceae13648a
+          clone_at awklib 2da2df711c5e3fc9c183ddbaf77fe15f140faa99
 
       - name: Compute an OS-stable i18n upstream cache key
         id: cldr_key
