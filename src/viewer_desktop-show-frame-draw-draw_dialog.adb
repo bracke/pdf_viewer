@@ -49,7 +49,8 @@ procedure Draw_Dialog is
             for I in First .. Count loop
                exit when Y + 32 > Height - 30;
                declare
-                  M : Local.Mark renames V.Entries (Local.Listed (V.Entries, Filter, I, Mark_Words'Access));
+                  M : Local.Mark renames
+                    V.Entries (Local.Listed (V.Entries, Filter, I, Mark_Words'Access, Marks_Order));
                begin
                   Row (I, Text (Ada.Characters.Handling.To_Lower (M.Kind'Image)) & "  " & Color_Name (M.Color)
                        & "  " & Text ("page") & M.Page'Image & "  " & To_String (M.Body_Text)

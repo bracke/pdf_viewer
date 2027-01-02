@@ -29,7 +29,7 @@ package Viewer_Details is
    --  @field Bounds Page-local canonical hit box.
    --  @field Target Validated destination or inert descriptor.
    --  @field Withheld Protected field.
-   --  @field Field_Name A widget's fully qualified field name, exact UTF-8.
+   --  @field Field_Name A widget's or a field's fully qualified field name, exact UTF-8.
    --  @field Form_Kind A widget's field type.
    --  @field Flags A widget's field flags.
    --  @field On_State A button widget's state other than Off, UTF-8.

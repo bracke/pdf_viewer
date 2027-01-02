@@ -104,6 +104,13 @@ package Viewer_Settings is
    --  @enum Set_Page_Labels Save a copy with other page labels, such as i, ii for the first pages, or none.
    --  @enum Add_Link Save a copy with a link over the selected text, or over an area clicked at two corners, to a
    --  page or a web address.
+   --  @enum Add_Text_Field Save a copy with a new text field over an area clicked at two corners, named as asked.
+   --  @enum Add_Check_Box Save a copy with a new check box over an area clicked at two corners, named as asked.
+   --  @enum Add_Radio_Button Save a copy with a new group of radio buttons, each over an area clicked at two corners,
+   --  with the choice it stands for.
+   --  @enum Add_Drop_Down Save a copy with a new drop-down list of the options given, over an area clicked at two
+   --  corners.
+   --  @enum Add_Signature_Field Save a copy with a new empty signature field over an area clicked at two corners.
    --  @enum Remove_Attachment Save a copy without the attached file chosen in Details.
    --  @enum Search_Folder Search the PDFs of a folder for a text, and open one where it was found.
    --  @enum Batch_Copies Make one kind of copy of every PDF in a folder, into another folder.
@@ -221,7 +228,8 @@ package Viewer_Settings is
                    Import_Comments, Reflow_View,
                    Save_Flattened, Save_Linearized, Save_Summary, Save_Summary_Pages, Save_Archival, Check_Archival,
                    Check_Accessibility, Save_Accessible,
-                   Save_Properties, Pictures_To_PDF, Attach_File, Set_Page_Labels, Add_Link, Remove_Attachment,
+                   Save_Properties, Pictures_To_PDF, Attach_File, Set_Page_Labels, Add_Link, Add_Text_Field,
+                   Add_Check_Box, Add_Radio_Button, Add_Drop_Down, Add_Signature_Field, Remove_Attachment,
                    Search_Folder,
                    Batch_Copies);
    --  Primary modifier with digits 1 through 9, then Alt with letters A through Z.

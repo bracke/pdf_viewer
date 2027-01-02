@@ -828,7 +828,7 @@ procedure Handle (E : Event) is
       elsif Linking then
          Linking := False;
          Crop_Points := 0;
-         Message := To_Unbounded_String (Text ("link_area_off"));
+         Message := To_Unbounded_String (Text (if Area_For = For_Link then "link_area_off" else "field_area_off"));
       elsif Placing then
          Execute (Stamp_Picture);
       elsif Snapping then

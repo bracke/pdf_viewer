@@ -47,6 +47,7 @@ package body Windowing is
       Measure_Page : Natural := 0;
       Measure_From : Geometry.Point := (0.0, 0.0);
       Cropping, Redacting, Placing, Linking, Signing : Boolean := False;
+      Area_For : Area_Use := For_Link;
       Crop_Points, Crop_Page : Natural := 0;
       Crop_From : Geometry.Point := (0.0, 0.0);
       Place_Page : Positive := 1;
@@ -142,6 +143,7 @@ package body Windowing is
          R.Crop_From := Crop_From;
          R.Placing := Placing;
          R.Linking := Linking;
+         R.Area_For := Area_For;
          R.Signing := Signing;
          R.Place_Page := Place_Page;
          R.Place_Every := Place_Every;
@@ -239,6 +241,7 @@ package body Windowing is
          Crop_From := R.Crop_From;
          Placing := R.Placing;
          Linking := R.Linking;
+         Area_For := R.Area_For;
          Signing := R.Signing;
          Place_Page := R.Place_Page;
          Place_Every := R.Place_Every;

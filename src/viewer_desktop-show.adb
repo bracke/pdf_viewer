@@ -283,6 +283,8 @@ is
    Mark_Index : Positive := 1;
    --  The marks list's find field takes typing; the text to find is Field.
    Finding : Boolean := False;
+   --  The order of the marks list, moved on with S.
+   Marks_Order : Local.Mark_Order := Local.As_Kept;
    --  The drawing tool and what it is drawing.
    --  The pages, or the other document of a merge and its page list, that the path dialog of a new PDF of pages
    --  goes on to save; Pending_Other is set while the page list of a merge is asked for.
@@ -328,6 +330,14 @@ is
       elsif Intent = Retarget_Link then "link_hint"
       elsif Intent in Sign_With_Picture | Choose_Signature then "signature_path_hint"
       elsif Intent = Type_Signature then "signature_name_hint"
+      elsif Intent = Add_Radio_Button then
+        (case Accessible_Step is when 0 => "radio_name_hint", when 1 => "radio_choice_hint",
+            when others => "radio_target_hint")
+      elsif Intent = Add_Drop_Down then
+        (case Accessible_Step is when 0 => "field_name_hint", when 1 => "options_hint",
+            when others => "properties_target_hint")
+      elsif Intent in Add_Text_Field | Add_Check_Box | Add_Signature_Field then
+        (if Accessible_Step = 0 then "field_name_hint" else "properties_target_hint")
       elsif Intent = Add_Link then
         (if Accessible_Step = 0 then "link_hint" else "properties_target_hint")
       elsif Intent = Save_Properties then
@@ -417,8 +427,22 @@ is
    --  Cropping takes two clicks too: Crop_Points of them so far, the first at Crop_From on Crop_Page.
    --  Marking areas for redaction takes the same two clicks, and so does the box of a picture to place, which
    --  Placing ends with Place_Box on Place_Page, canonical, for the dialogs that follow.
-   --  Linking takes them as well, for the area of a link, which then goes on as Add_Link does with selected text.
+   --  Linking takes them as well, for the area of a link, which then goes on as Add_Link does with selected text,
+   --  or of a new form field, as Area_For says.
    Cropping, Redacting, Placing, Linking : Boolean := False;
+   --  What the area Linking picks is for.
+   type Area_Use is (For_Link, For_Text_Field, For_Check_Box, For_Radio_Button, For_Drop_Down, For_Signature_Field);
+   --  The command that picks areas for each use, and the use of each such command.
+   Area_Command : constant array (Area_Use) of Command :=
+     [For_Link => Add_Link, For_Text_Field => Add_Text_Field, For_Check_Box => Add_Check_Box,
+      For_Radio_Button => Add_Radio_Button, For_Drop_Down => Add_Drop_Down, For_Signature_Field => Add_Signature_Field];
+   function Area_Of (Op : Command) return Area_Use is
+     (case Op is when Add_Check_Box => For_Check_Box, when Add_Radio_Button => For_Radio_Button,
+         when Add_Drop_Down => For_Drop_Down, when Add_Signature_Field => For_Signature_Field,
+         when Add_Link => For_Link, when others => For_Text_Field);
+   --  Whether the next radio button joins the group Accessible_Fixes holds, rather than starting one.
+   Adding_Button : Boolean := False;
+   Area_For : Area_Use := For_Link;
    Crop_Points, Crop_Page : Natural := 0;
    Crop_From : Geometry.Point := (0.0, 0.0);
    Place_Page : Positive := 1;
@@ -577,6 +601,9 @@ is
      with Pre => Chosen_File > 0;
    --  The panel entry of the selected Details or Annotations row when copies can change its annotation, or 0.
    function Chosen_Annotation return Natural;
+   --  The panel entry of the widget on T's shown page of the form field at panel entry Index, or 0 when the page
+   --  has none or the field's widget there cannot be changed.
+   function Field_Widget (T : View; Index : Positive) return Natural;
    --  The annotation change whose text the note dialog edits.
    Annotating : Local.Annotation_Change;
    --  The reply the note dialog makes for Reply_Comment: its page, place and the annotation it answers.
@@ -974,6 +1001,9 @@ is
    procedure Page_Edit (Op : Command) is separate;
    --  Sets a link over Area, in default user space, on Page, then asks for its target and the new PDF.
    procedure Start_Link (Page : Positive; Area : Geometry.Rectangle) is separate;
+   --  Sets a new form field over Area, in default user space, on Page, as Area_For says, then asks for its name and
+   --  the new PDF.
+   procedure Start_Field (Page : Positive; Area : Geometry.Rectangle) is separate;
    --  Places the signature picture where the page is clicked next, every other page mode off.
    procedure Start_Signing is separate;
    --  The signature picture, fitted into a box of Signature_Width by Signature_Height points with its proportions,
@@ -1064,6 +1094,21 @@ is
       Dialog := Export_Path;
    end Save_File;
 
+   function Field_Widget (T : View; Index : Positive) return Natural is
+   begin
+      if T.Panel.Page = T.Page then
+         for I in 1 .. T.Panel.Entries.Last_Index loop
+            if Viewer_Details."=" (T.Panel.Entries (I).Category, Viewer_Details.Widget)
+              and then T.Panel.Entries (I).Position > 0
+              and then T.Panel.Entries (I).Field_Name = T.Panel.Entries (Index).Field_Name
+            then
+               return I;
+            end if;
+         end loop;
+      end if;
+      return 0;
+   end Field_Widget;
+
    function Chosen_Annotation return Natural is
       T : View renames Tabs (Current);
       Index : Positive;
@@ -1072,6 +1117,10 @@ is
          return 0;
       end if;
       Index := Source_Row (T.Row);
+      if Viewer_Details."=" (T.Panel.Entries (Index).Category, Viewer_Details.Field) then
+         --  A form field stands for its widget on the shown page.
+         return Field_Widget (T, Index);
+      end if;
       return (if T.Panel.Entries (Index).Category in Viewer_Details.Annotation | Viewer_Details.Link
                 and then T.Panel.Entries (Index).Position > 0 then Index else 0);
    end Chosen_Annotation;

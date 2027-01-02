@@ -61,7 +61,7 @@ function Enabled (Op : Command) return Boolean is
          when Check_Archival | Check_Accessibility => Has_State and then Allowed (App, Tabs (Current).Id, Read_Page),
          when Save_Accessible | Save_Properties | Attach_File | Set_Page_Labels =>
            Change_Enabled (Viewer_Copies.Modify),
-         when Add_Link =>
+         when Add_Link | Add_Text_Field | Add_Check_Box | Add_Radio_Button | Add_Drop_Down | Add_Signature_Field =>
            Change_Enabled (Viewer_Copies.Modify),
          when Remove_Attachment => Change_Enabled (Viewer_Copies.Modify) and then Chosen_Removable,
          when Search_Folder | Batch_Copies | Pictures_To_PDF => True,

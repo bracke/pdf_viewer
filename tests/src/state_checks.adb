@@ -903,6 +903,34 @@ procedure State_Checks is
                  and then Listed (Entries, "LESEZEICHEN", 1, Named'Access) = 2
                  and then Listed_Count (Entries, "lesezeichen") = 0, "the words naming a mark are found");
       end;
+      declare
+         --  A note on page 1 with a newer reply, a bookmark on page 3 newest of all, and an undated highlight on
+         --  page 2.
+         Kept : Marks.Vector;
+         function Dated (Item : Mark; Date : String) return Mark is
+           ((Item with delta Modified => Date));
+         --  The indexes of all the marks, in Order.
+         function Listing (Order : Mark_Order) return String is
+            Shown : Ada.Strings.Unbounded.Unbounded_String;
+         begin
+            for P in 1 .. Listed_Count (Kept, "") loop
+               Ada.Strings.Unbounded.Append (Shown, Listed (Kept, "", P, null, Order)'Image);
+            end loop;
+            return Ada.Strings.Unbounded.To_String (Shown);
+         end Listing;
+      begin
+         Kept.Append (Dated ((Kind => Note, Page => 1, others => <>), "2027-01-01 10:00:00"));
+         Kept.Append (Dated ((Kind => Note, Page => 1, Reply_To => [others => 'a'], others => <>),
+                             "2027-01-02 10:00:00"));
+         Kept.Append (Dated ((Kind => Bookmark, Page => 3, others => <>), "2027-01-05 10:00:00"));
+         Kept.Append (Mark'(Kind => Highlight, Page => 2, others => <>));
+         Assert (Listing (As_Kept) = " 1 2 3 4", "as kept:" & Listing (As_Kept));
+         Assert (Listing (By_Page) = " 1 2 4 3", "by page, the reply under its note:" & Listing (By_Page));
+         Assert (Listing (By_Date) = " 3 1 2 4", "by date, newest first, undated last:" & Listing (By_Date));
+         Assert (Listing (By_Kind) = " 3 4 1 2", "by kind:" & Listing (By_Kind));
+         Assert (Listed (Kept, "", 1, Order => By_Date) = 3 and then Listed_Count (Kept, "") = 4,
+                 "the order changes only the places");
+      end;
    end Check_Find;
 
    --  A removal and a reset are undone like any change.

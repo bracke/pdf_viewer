@@ -465,12 +465,20 @@ procedure Handle_Dialog (E : Event) is
          Count : constant Natural := Local.Listed_Count (V.Entries, Filter, Mark_Words'Access);
          Index : Positive;
       begin
+         if Key = K.S and then not E.Primary and then not Finding then
+            Marks_Order := (if Local."=" (Marks_Order, Local.Mark_Order'Last) then Local.Mark_Order'First
+                            else Local.Mark_Order'Succ (Marks_Order));
+            Mark_Index := 1;
+            Message := To_Unbounded_String
+              (Text ("marks_sorted") & " " & Text (Ada.Characters.Handling.To_Lower (Marks_Order'Image)));
+            return;
+         end if;
          if Find_Input then
             return;
          end if;
          Move (Count);
          if Mark_Index <= Count then
-            Index := Local.Listed (V.Entries, Filter, Mark_Index, Mark_Words'Access);
+            Index := Local.Listed (V.Entries, Filter, Mark_Index, Mark_Words'Access, Marks_Order);
             declare
                M : Local.Mark := V.Entries (Index);
             begin
@@ -848,6 +856,32 @@ procedure Handle_Dialog (E : Event) is
          return True;
       end Parse_Labels;
 
+      --  The options of a drop-down list, separated by commas and trimmed of spaces; none when one is empty or
+      --  given twice, or there are more than a list takes.
+      function Parse_Options (Answer : String) return Pdflib.Annotation_Copies.Name_Vectors.Vector is
+         package C renames Pdflib.Annotation_Copies;
+         Options : C.Name_Vectors.Vector;
+         From : Positive := Answer'First;
+      begin
+         for I in Answer'First .. Answer'Last + 1 loop
+            if I > Answer'Last or else Answer (I) = ',' then
+               declare
+                  Option : constant Unbounded_String :=
+                    To_Unbounded_String (Ada.Strings.Fixed.Trim (Answer (From .. I - 1), Ada.Strings.Both));
+               begin
+                  if Length (Option) = 0 or else Options.Contains (Option)
+                    or else Natural (Options.Length) = C.Max_Field_Options
+                  then
+                     return C.Name_Vectors.Empty_Vector;
+                  end if;
+                  Options.Append (Option);
+               end;
+               From := I + 1;
+            end if;
+         end loop;
+         return Options;
+      end Parse_Options;
+
       --  A link's target typed: a page number within the document, or a web address with its scheme and no spaces.
       function Parse_Target (Answer : String; Page : out Natural; URI : out Unbounded_String) return Boolean is
          Count : constant Natural := Inspect (App, T.Id).Pages;
@@ -958,7 +992,8 @@ procedure Handle_Dialog (E : Event) is
             Message := Null_Unbounded_String;
          end Next;
          Final : constant Natural :=
-           (case Intent is when Attach_File => 2, when Remove_Attachment => 0, when others => 1);
+           (case Intent is when Attach_File | Add_Radio_Button | Add_Drop_Down => 2, when Remove_Attachment => 0,
+               when others => 1);
       begin
          if Accessible_Step = Final then
             if Answer /= "" then
@@ -968,6 +1003,15 @@ procedure Handle_Dialog (E : Event) is
                                  others => <>);
                Queued := True;
                Finish;
+            elsif Intent = Add_Radio_Button then
+               --  No copy yet: the next button's area, two clicks on a page.
+               Finish;
+               Adding_Button := True;
+               Linking := True;
+               Area_For := For_Radio_Button;
+               Crop_Points := 0;
+               Field := Wide.Null_Unbounded_Wide_Wide_String;
+               Message := To_Unbounded_String (Text ("radio_next_hint"));
             end if;
             return;
          end if;
@@ -1006,6 +1050,41 @@ procedure Handle_Dialog (E : Event) is
                      return;
                   end if;
                   Accessible_Fixes.Links.Replace_Element (1, L);
+               end;
+            when Add_Text_Field | Add_Check_Box | Add_Radio_Button | Add_Drop_Down | Add_Signature_Field =>
+               declare
+                  Last : constant Positive := Accessible_Fixes.Fields.Last_Index;
+                  F : C.New_Field := Accessible_Fixes.Fields (Last);
+               begin
+                  if Accessible_Step = 0 then
+                     --  A name of 1 .. 128 bytes without '.', which would make it a field under another.
+                     if Answer = "" or else Answer'Length > C.Max_Field_Name
+                       or else (for some Ch of Answer => Ch = '.')
+                     then
+                        Message := To_Unbounded_String (Text ("field_name_refused"));
+                        return;
+                     end if;
+                     F.Name := To_Unbounded_String (Answer);
+                     F.Tooltip := To_Unbounded_String (Answer);
+                  elsif Intent = Add_Radio_Button then
+                     --  The button's choice: letters, digits, '-' and '_', not Off, unlike the group's others.
+                     if Answer'Length not in 1 .. C.Max_Choice_Name or else Answer = "Off"
+                       or else (for some Ch of Answer => Ch not in 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '-' | '_')
+                       or else (for some I in 1 .. Last - 1 => To_String (Accessible_Fixes.Fields (I).Choice) = Answer)
+                     then
+                        Message := To_Unbounded_String (Text ("radio_choice_refused"));
+                        return;
+                     end if;
+                     F.Choice := To_Unbounded_String (Answer);
+                  else
+                     --  The list's options, separated by commas.
+                     F.Options := Parse_Options (Answer);
+                     if F.Options.Is_Empty then
+                        Message := To_Unbounded_String (Text ("options_refused"));
+                        return;
+                     end if;
+                  end if;
+                  Accessible_Fixes.Fields.Replace_Element (Last, F);
                end;
             when others => null;
          end case;
@@ -1080,7 +1159,9 @@ procedure Handle_Dialog (E : Event) is
       procedure Accept_Field is
       begin
          if Key = K.Enter and then Dialog = Export_Path
-           and then Intent in Attach_File | Set_Page_Labels | Add_Link | Remove_Attachment
+           and then Intent in Attach_File | Set_Page_Labels | Add_Link | Add_Text_Field | Add_Check_Box
+                             | Add_Radio_Button | Add_Drop_Down | Add_Signature_Field
+                             | Remove_Attachment
          then
             Fix_Answer;
          elsif Key = K.Enter and then Dialog = Export_Path and then Intent in Sign_With_Picture | Choose_Signature then

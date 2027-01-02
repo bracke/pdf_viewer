@@ -271,6 +271,18 @@ procedure Reply_Signature_Check is
          when 51 =>
             if Shows (Text ("filter_set") & " zz") then
                Assert (not Shows ("Theirs"), "the filter leaves out what does not hold it");
+               Stage := 60;
+            end if;
+         --  The marks list: S moves its order on, from as kept to by page.
+         when 60 => Run ("browse_marks", Send, 61);
+         when 61 =>
+            if Shows (Text ("edit_hint")) then
+               Send.Key := K.S;
+               Stage := 62;
+            end if;
+         when 62 =>
+            if Shows (Text ("marks_sorted") & " " & Text ("by_page")) then
+               Assert (Shows ("Question"), "the marks still listed");
                Send.Stop := True;
                Stage := 22;
             end if;

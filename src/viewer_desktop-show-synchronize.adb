@@ -329,9 +329,14 @@ procedure Synchronize is
            (Text (if Item.Result = Local.Ready then
                     (case Item.Fix_Intent is when Save_Properties => "properties_saved",
                         when Attach_File => "attached_saved", when Set_Page_Labels => "labels_saved",
-                        when Add_Link => "link_saved", when Remove_Attachment => "attachment_removed",
+                        when Add_Link => "link_saved", when Add_Text_Field .. Add_Signature_Field => "field_saved",
+                        when Remove_Attachment => "attachment_removed",
                         when others => "accessible_saved")
                   elsif Item.Result = Local.Missing then "attach_unreadable"
+                  elsif Item.Result = Local.Refused
+                    and then Item.Fix_Intent in Add_Text_Field .. Add_Signature_Field
+                  then
+                    "field_refused"
                   elsif Item.Result = Local.Refused then "accessible_copy_refused" else "export_failed"));
       elsif Item.Kind = Write_Summary then
          Message := To_Unbounded_String

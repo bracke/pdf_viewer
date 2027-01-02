@@ -263,11 +263,13 @@ begin
                      end loop;
                   end if;
                end loop;
+               Area_For := For_Link;
                Start_Link (Page, Area);
             end;
          else
             --  Without selected text, two clicks give the link's area on a page (Crop_Click).
             Linking := not Linking;
+            Area_For := For_Link;
             Signing := False;
             Cropping := False;
             Redacting := False;
@@ -276,6 +278,18 @@ begin
             Measuring := False;
             Message := To_Unbounded_String (Text (if Linking then "link_area_hint" else "link_area_off"));
          end if;
+      when Add_Text_Field | Add_Check_Box | Add_Radio_Button | Add_Drop_Down | Add_Signature_Field =>
+         --  Two clicks give the new field's area on a page (Crop_Click).
+         Linking := not (Linking and then Area_For = Area_Of (Op));
+         Adding_Button := False;
+         Area_For := Area_Of (Op);
+         Signing := False;
+         Cropping := False;
+         Redacting := False;
+         Placing := False;
+         Crop_Points := 0;
+         Measuring := False;
+         Message := To_Unbounded_String (Text (if Linking then "field_area_hint" else "field_area_off"));
       when Pictures_To_PDF =>
          --  The pictures first, then the new PDF, then the paper.
          Intent := Pictures_To_PDF;

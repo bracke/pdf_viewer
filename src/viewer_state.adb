@@ -449,19 +449,51 @@ package body Viewer_State is
 
    function Listed
      (Entries : Marks.Vector; Filter : String; Position : Positive;
-      Described : access function (Item : Mark) return String := null) return Positive
+      Described : access function (Item : Mark) return String := null; Order : Mark_Order := As_Kept)
+      return Positive
    is
-      Seen : Natural := 0;
+      No_Reply : constant String (1 .. 32) := [others => ' '];
+      No_Date : constant String (1 .. 19) := [others => ' '];
+      Shown : array (1 .. Entries.Last_Index) of Natural := [others => 0];
+      Count : Natural := 0;
+      --  The note a reply's thread starts with: replies are kept after the note they answer.
+      function Head (I : Positive) return Positive is
+         J : Positive := I;
+      begin
+         while J > 1 and then Entries (J).Reply_To /= No_Reply loop
+            J := J - 1;
+         end loop;
+         return J;
+      end Head;
+      --  Whether the thread starting at A goes before the one starting at B.
+      function Before (A, B : Positive) return Boolean is
+        (case Order is
+            when By_Page => Entries (A).Page < Entries (B).Page,
+            when By_Date => Entries (A).Modified /= No_Date
+                            and then (Entries (B).Modified = No_Date
+                                      or else Entries (A).Modified > Entries (B).Modified),
+            when By_Kind => Mark_Kind'Pos (Entries (A).Kind) < Mark_Kind'Pos (Entries (B).Kind),
+            when As_Kept => False);
    begin
       for I in 1 .. Entries.Last_Index loop
          if Matches (Entries (I), Filter, Described) then
-            Seen := Seen + 1;
-            if Seen = Position then
-               return I;
-            end if;
+            --  A stable insertion: after every mark whose thread does not go after this one's.
+            declare
+               Place : Natural := Count;
+            begin
+               while Place > 0 and then Before (Head (I), Head (Shown (Place))) loop
+                  Shown (Place + 1) := Shown (Place);
+                  Place := Place - 1;
+               end loop;
+               Shown (Place + 1) := I;
+               Count := Count + 1;
+            end;
          end if;
       end loop;
-      raise Program_Error;
+      if Position > Count then
+         raise Program_Error;
+      end if;
+      return Shown (Position);
    end Listed;
 
    procedure Acknowledge (Value : in out Snapshot; Revision : Natural) is

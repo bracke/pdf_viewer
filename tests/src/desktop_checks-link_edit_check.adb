@@ -1,5 +1,6 @@
 with Pdflib.Diagnostics;
 with Pdflib.Documents;
+with Pdflib.Forms;
 with Pdflib.Limits;
 with Pdflib.Navigation;
 
@@ -12,6 +13,7 @@ procedure Link_Edit_Check is
    Target : constant String := Folder & "/copy.pdf";
    First : constant String := "https://example.org/first";
    Second : constant String := "https://example.org/second";
+   Old : constant String := "oldvalue";
    Inputs : Viewer_Chooser.Paths.Vector;
    Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
    Index, Stage, Typed_Count : Natural := 0;
@@ -86,7 +88,7 @@ procedure Link_Edit_Check is
                Stage := 1;
             end if;
          when 1 =>
-            if Node (First) > 0 and then Node (Second) > 0 then
+            if Node (First) > 0 and then Node (Second) > 0 and then Node ("Old  " & Old) > 0 then
                Stage := 2;
             end if;
          --  The first link goes to page 2 instead.
@@ -124,6 +126,15 @@ procedure Link_Edit_Check is
          when 11 =>
             if Shows (Text ("annotation_removed")) and then Node (Text ("annotation_removed_row") & "  " & Second) > 0
             then
+               Stage := 30;
+            end if;
+         --  The form field is removed as well.
+         when 30 =>
+            Send.Select_Node := Node ("Old  " & Old);
+            Stage := 31;
+         when 31 => Run ("remove_annotation", Send, 32);
+         when 32 =>
+            if Node (Text ("annotation_removed_row") & "  Old  " & Old) > 0 then
                Stage := 12;
             end if;
          when 12 => Run ("export_pdf", Send, 13);
@@ -142,13 +153,14 @@ procedure Link_Edit_Check is
 begin
    Ada.Directories.Create_Directory (Folder);
    W.Header;
-   W.Object (1, "<< /Type /Catalog /Pages 2 0 R >>");
+   W.Object (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [7 0 R] >> >>");
    W.Object (2, "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>");
-   W.Object (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [5 0 R 6 0 R] >>");
+   W.Object (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Annots [5 0 R 6 0 R 7 0 R] >>");
    W.Object (4, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] >>");
    W.Object (5, "<< /Type /Annot /Subtype /Link /Rect [20 20 100 60] /A << /S /URI /URI (" & First & ") >> >>");
    W.Object (6, "<< /Type /Annot /Subtype /Link /Rect [20 200 100 240] /A << /S /URI /URI (" & Second & ") >> >>");
-   W.Classic_Xref ("<< /Size 7 /Root 1 0 R >>");
+   W.Object (7, "<< /Type /Annot /Subtype /Widget /Rect [200 20 300 40] /FT /Tx /T (Old) /V (" & Old & ") /P 3 0 R >>");
+   W.Classic_Xref ("<< /Size 8 /Root 1 0 R >>");
    declare
       use Ada.Streams.Stream_IO;
       Output : File_Type;
@@ -161,7 +173,7 @@ begin
    Shown := Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
                                  Observe_Tree => Capture'Access);
    Assert (Shown and then Stage = 16,
-           "a link given a new target, another removed, and saved" & Stage'Image);
+           "a link given a new target, another and a form field removed, and saved" & Stage'Image);
    declare
       Doc : Pdflib.Documents.Document;
       List : Pdflib.Navigation.Link_List;
@@ -177,6 +189,16 @@ begin
               and then Pdflib.Navigation.Element (List, 1).Target.Kind = Pdflib.Navigation.Internal_Destination
               and then Pdflib.Navigation.Element (List, 1).Target.Destination.Page = 2,
               "only the first link, going to page 2, in the copy" & Pdflib.Navigation.Length (List)'Image);
+      declare
+         Form : Pdflib.Forms.Form_Info;
+         Fields : Pdflib.Forms.Field_List;
+         Widgets : Pdflib.Forms.Widget_List;
+      begin
+         Pdflib.Forms.Get_Fields (Doc, Form, Fields, Messages, Result);
+         Pdflib.Forms.Get_Widgets (Doc, 1, Widgets, Messages, Result);
+         Assert (Fields.Length = 0 and then Widgets.Length = 0,
+                 "the removed form field is in neither the form nor the page:" & Fields.Length'Image);
+      end;
    end;
    Ada.Directories.Delete_Tree (Folder);
 exception

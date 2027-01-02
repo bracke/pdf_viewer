@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+* "Save copy with text field as", "Save copy with check box as", "Save copy with radio buttons as", "Save copy
+  with drop-down list as" and "Save copy with signature field as" (pdflib D94) add a named, fillable field over
+  an area clicked at two corners, so a document becomes a form. The document's own form fields can be removed
+  from copies or moved in Details, like its annotations.
+
+* S in the marks list sorts it by page, by date with the newest first, or by kind, replies staying under their
+  note.
+
 * "Change note icon" (pdflib D93) moves the chosen note's icon through the seven standard icons, kept in copies
   and comment files; "Filter comments" lists in Details and Annotations only the comments whose kind, author,
   status or text holds the words given, and the marks list's find also matches kinds, statuses and icons;

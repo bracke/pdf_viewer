@@ -503,6 +503,28 @@ link's area on the page, as cropping does; Escape stops. It then asks for the
 page the link goes to, or a web address with its scheme such as
 `https://example.org/`, then the new PDF.
 
+"Save copy with text field as" and "Save copy with check box as" make a
+fillable form (pdflib D94). Click two corners of the field on the page, as
+for a link's area; Escape stops. Then give the field a name, without full
+stops, and the new PDF. The name also becomes the field's description, which
+screen readers read. A text field starts empty and sizes its text to fit; a
+check box starts unchecked. Both are drawn with a grey frame, and any PDF
+reader fills them, this one included. A name the document already has is
+refused, and nothing is written.
+
+"Save copy with radio buttons as" makes a group of buttons of which only one
+can be on. Click the first button's corners, name the group, then say what
+the button stands for, such as Small. Leave the path empty to click the next
+button and give its choice; give the path when the group is complete.
+"Save copy with drop-down list as" asks for a name and the list's options,
+separated by commas. "Save copy with signature field as" adds an empty field
+that a signature can be put in later.
+
+Form fields the document has are listed in Details and can be changed there
+like its annotations: "Remove annotation from copies" leaves a field out of
+copies, and "Move or resize drawings" drags it or its corners. Signature
+fields and read-only fields can't be changed this way.
+
 The document's own links are changed the same way. Choose one in Details
 and run "Change link target": it shows where the link goes now, and takes a
 page number or a web address in its place. "Remove annotation from copies"
@@ -761,7 +783,9 @@ now shows each comment's kind or status and its author before its text.
 Running it again shows the current words selected, so typing replaces them
 and an emptied field lists every comment. The filter
 belongs to the tab and isn't saved. The marks list's find field also matches
-a mark's kind, status and icon.
+a mark's kind, status and icon, and S in the marks list moves its order on:
+as kept, by page, by date with the newest first, then by kind. Replies stay
+under their note, and the order lasts while the viewer is open.
 
 "Sort comments" moves the order of the comments in Details and Annotations
 on: page order, author, date with the newest first, kind, then status. Each

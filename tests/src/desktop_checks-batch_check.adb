@@ -4,6 +4,7 @@ with Pdflib.Attachments;
 with Pdflib.Diagnostics;
 with Pdflib.Display_Lists;
 with Pdflib.Documents;
+with Pdflib.Forms;
 with Pdflib.Geometry;
 with Pdflib.Limits;
 with Pdflib.Text;
@@ -28,6 +29,11 @@ procedure Batch_Check is
    Labelled : constant String := Folder & "/labelled.pdf";
    Linked : constant String := Folder & "/linked.pdf";
    Drawn : constant String := Folder & "/drawn.pdf";
+   Fielded : constant String := Folder & "/fielded.pdf";
+   Boxed : constant String := Folder & "/boxed.pdf";
+   Radioed : constant String := Folder & "/radioed.pdf";
+   Listed : constant String := Folder & "/listed.pdf";
+   Signable : constant String := Folder & "/signable.pdf";
    Inputs : Viewer_Chooser.Paths.Vector;
    Tree : Guikit.Draw.Accessibility_Node_Vectors.Vector;
    Index, Stage, Typed_Count : Natural := 0;
@@ -153,6 +159,21 @@ procedure Batch_Check is
          Stage := Stage + 1;
       end if;
    end Point;
+   --  Once Hint shows, a box clicked at two corners, at X1, Y1 and X2, Y2 from the page's middle; then Next.
+   procedure Box (Hint : String; X1, Y1, X2, Y2 : Integer; First, Next : Natural; Send : in out Viewer_Desktop.Input)
+   is
+   begin
+      if Stage = First then
+         if Shows (Text (Hint)) and then Canvas > 0 then
+            Point (Viewer_Desktop.Down, X1, Y1, Send);
+         end if;
+      elsif Stage = First + 1 or else Stage = First + 3 then
+         Send := (Pointer => Viewer_Desktop.Up, others => <>);
+         Stage := (if Stage = First + 1 then First + 2 else Next);
+      elsif Shows (Text ("crop_next")) then
+         Point (Viewer_Desktop.Down, X2, Y2, Send);
+      end if;
+   end Box;
    procedure Inspect
      (Active : Snapshot; Page, Quads : Natural; Ink : Boolean; Send : out Viewer_Desktop.Input)
    is
@@ -386,6 +407,94 @@ procedure Batch_Check is
                Send.Stop := True;
                Stage := 90;
             end if;
+         --  The second run (D94): a text field and a check box, each over an area clicked at two corners, named,
+         --  and saved in a copy of its own.
+         when 200 =>
+            if Shows (Text ("page") & " 1 / 1") and then Canvas > 0 then
+               Stage := 201;
+            end if;
+         when 201 => Run ("add_text_field", 202, Send);
+         when 202 =>
+            if Shows (Text ("field_area_hint")) and then Canvas > 0 then
+               Point (Viewer_Desktop.Down, -40, -30, Send);
+            end if;
+         when 203 =>
+            Send := (Pointer => Viewer_Desktop.Up, others => <>);
+            Stage := 204;
+         when 204 =>
+            if Shows (Text ("crop_next")) then
+               Point (Viewer_Desktop.Down, 40, -10, Send);
+            end if;
+         when 205 =>
+            Send := (Pointer => Viewer_Desktop.Up, others => <>);
+            Stage := 206;
+         when 206 .. 208 => Answer ("field_name_hint", "Name", 206, 209, Send);
+         when 209 .. 211 => Answer ("properties_target_hint", Fielded, 209, 212, Send);
+         when 212 =>
+            if Shows (Text ("field_saved")) then
+               Stage := 213;
+            end if;
+         when 213 => Run ("add_check_box", 214, Send);
+         when 214 =>
+            if Shows (Text ("field_area_hint")) and then Canvas > 0 then
+               Point (Viewer_Desktop.Down, -40, 20, Send);
+            end if;
+         when 215 =>
+            Send := (Pointer => Viewer_Desktop.Up, others => <>);
+            Stage := 216;
+         when 216 =>
+            if Shows (Text ("crop_next")) then
+               Point (Viewer_Desktop.Down, -20, 40, Send);
+            end if;
+         when 217 =>
+            Send := (Pointer => Viewer_Desktop.Up, others => <>);
+            Stage := 218;
+         when 218 .. 220 => Answer ("field_name_hint", "Agree", 218, 221, Send);
+         when 221 .. 223 => Answer ("properties_target_hint", Boxed, 221, 224, Send);
+         when 224 =>
+            if Shows (Text ("field_saved")) then
+               Send.Stop := True;
+               Stage := 290;
+            end if;
+         --  A radio group of two buttons, a drop-down list and a signature field, each in a copy of its own.
+         when 228 =>
+            if Shows (Text ("page") & " 1 / 1") and then Canvas > 0 then
+               Stage := 229;
+            end if;
+         when 229 => Run ("add_radio_button", 230, Send);
+         when 230 .. 233 => Box ("field_area_hint", -60, 30, -40, 50, 230, 234, Send);
+         when 234 .. 236 => Answer ("radio_name_hint", "Size", 234, 237, Send);
+         when 237 .. 239 => Answer ("radio_choice_hint", "Small", 237, 240, Send);
+         when 240 =>
+            if Shows (Text ("radio_target_hint")) then
+               Send.Key := K.Enter;
+               Stage := 241;
+            end if;
+         when 241 .. 244 => Box ("radio_next_hint", -20, 30, 0, 50, 241, 245, Send);
+         when 245 .. 247 => Answer ("radio_choice_hint", "Large", 245, 248, Send);
+         when 248 .. 250 => Answer ("radio_target_hint", Radioed, 248, 251, Send);
+         when 251 =>
+            if Shows (Text ("field_saved")) then
+               Stage := 252;
+            end if;
+         when 252 => Run ("add_drop_down", 253, Send);
+         when 253 .. 256 => Box ("field_area_hint", -60, -60, 40, -40, 253, 257, Send);
+         when 257 .. 259 => Answer ("field_name_hint", "Colour", 257, 260, Send);
+         when 260 .. 262 => Answer ("options_hint", "Red, Green, Blue", 260, 263, Send);
+         when 263 .. 265 => Answer ("properties_target_hint", Listed, 263, 266, Send);
+         when 266 =>
+            if Shows (Text ("field_saved")) then
+               Stage := 267;
+            end if;
+         when 267 => Run ("add_signature_field", 268, Send);
+         when 268 .. 271 => Box ("field_area_hint", -60, 60, 40, 80, 268, 272, Send);
+         when 272 .. 274 => Answer ("field_name_hint", "Signer", 272, 275, Send);
+         when 275 .. 277 => Answer ("properties_target_hint", Signable, 275, 278, Send);
+         when 278 =>
+            if Shows (Text ("field_saved")) then
+               Send.Stop := True;
+               Stage := 291;
+            end if;
          when others => null;
       end case;
    end Inspect;
@@ -583,6 +692,31 @@ procedure Batch_Check is
       end if;
       return Ada.Strings.Unbounded.To_String (Text);
    end Pages_Linked;
+   --  The form fields of the PDF at Path, each as its name, its kind, its value and the widgets of page 1.
+   function Fields_Of (Path : String) return String is
+      Doc : Pdflib.Documents.Document;
+      Form : Pdflib.Forms.Form_Info;
+      Fields : Pdflib.Forms.Field_List;
+      Widgets : Pdflib.Forms.Widget_List;
+      Messages : Pdflib.Diagnostics.Diagnostic_List;
+      Result : Pdflib.Status;
+      Text : Ada.Strings.Unbounded.Unbounded_String;
+   begin
+      if Opened (Path, Doc) then
+         Pdflib.Forms.Get_Fields (Doc, Form, Fields, Messages, Result);
+         for I in 1 .. Fields.Length loop
+            Ada.Strings.Unbounded.Append
+              (Text, Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode
+                 (Ada.Strings.Wide_Wide_Unbounded.To_Wide_Wide_String (Fields.Element (I).Full_Name))
+               & " " & Fields.Element (I).Kind'Image & " "
+               & Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Encode
+                 (Ada.Strings.Wide_Wide_Unbounded.To_Wide_Wide_String (Fields.Element (I).Value.Text)) & ";");
+         end loop;
+         Pdflib.Forms.Get_Widgets (Doc, 1, Widgets, Messages, Result);
+         Ada.Strings.Unbounded.Append (Text, Widgets.Length'Image);
+      end if;
+      return Ada.Strings.Unbounded.To_String (Text);
+   end Fields_Of;
    function Linearized (Path : String) return Boolean is
      (Ada.Directories.Exists (Path)
       and then Ada.Strings.Unbounded.Index (Viewer_Files.Read (Path), "/Linearized") > 0);
@@ -627,6 +761,23 @@ begin
            and then Property (Pictured, Pdflib.Metadata.Author) = "!",
            "the copy has the properties given, the PDF it was made from none: "
            & Property (Described, Pdflib.Metadata.Author));
+   Stage := 200;
+   Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
+                                Observe_Tree => Capture'Access) and then Stage = 290,
+           "copies with a new text field and a new check box made" & Stage'Image & Index'Image);
+   Assert (Fields_Of (Fielded) = "Name TEXT ; 1", "the copy has the new text field on page 1: " & Fields_Of (Fielded));
+   Assert (Fields_Of (Boxed) = "Agree BUTTON Off; 1",
+           "the copy has the new check box, unchecked: " & Fields_Of (Boxed));
+   Index := 0;
+   Stage := 228;
+   Assert (Viewer_Desktop.Show (Inputs, Text'Access, True, False, Inspect'Access, Folder & "/state",
+                                Observe_Tree => Capture'Access) and then Stage = 291,
+           "copies with radio buttons, a drop-down list and a signature field made" & Stage'Image & Index'Image);
+   Assert (Fields_Of (Radioed) = "Size BUTTON Off; 2", "the copy has one radio group of two buttons: "
+           & Fields_Of (Radioed));
+   Assert (Fields_Of (Listed) = "Colour CHOICE ; 1", "the copy has the new list: " & Fields_Of (Listed));
+   Assert (Fields_Of (Signable) = "Signer SIGNATURE ; 1", "the copy has the new signature field: "
+           & Fields_Of (Signable));
    Ada.Directories.Delete_Tree (Pictures);
    Ada.Directories.Delete_Tree (Marked);
    Ada.Directories.Delete_Tree (Locked);

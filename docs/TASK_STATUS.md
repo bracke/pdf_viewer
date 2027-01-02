@@ -1241,3 +1241,33 @@ PDF/A-2b through pdflib D76 (Archival_Copies).
 - pdflib's full gate, run again with nothing else building: 22 PASS, 0 failed; SKIP B8, as coverage is unchanged
   since P15-03 passed; PENDING the Windows and macOS lanes until CI tests a pushed commit, and P16-02 (zlib,
   jpeglib, textrender, imagelib and giflib in no index).
+
+## Sorting the marks list, and form fields, 2 January 2027
+
+- Marks list: S moves the order on, as kept, by page, by date with the newest first, and by kind; replies stay
+  under their note. State_Checks checks all four orders; the reply desktop check presses S.
+- pdflib D94 (SPECIFICATION): `Document_Fixes.Fields` adds text fields, check boxes, radio groups, drop-down lists
+  and empty signature fields to a copy, with their appearances; `Edits` removes or reframes a widget of the
+  document, a removed widget leaving its field and an only widget's field leaving the form. pdflib's 386 tests
+  passed, including D94-01 to D94-05. D45-02 now refuses a widget's text instead of its removal. Fault checks,
+  restored: removed fields left in /Kids and /Fields failed D94-05; a radio group written without its buttons
+  failed D94-04 and D94-05. A first fault of mine did not compile, so that run tested the old binary; it was redone.
+- Viewer: "Save copy with text field as", "... check box as", "... radio buttons as", "... drop-down list as" and
+  "... signature field as" take an area clicked at two corners, a name, a radio button's choice (an empty path
+  goes on to the next button) or a list's options, then the new PDF. Choosing a form field in Details chooses its
+  widget on the shown page, which "Remove annotation from copies" leaves out and "Move or resize drawings" drags.
+  New texts in the 16 languages.
+- Checks: Batch_Check makes copies with each kind of field in three runs and reads the fields back; Link_Edit_Check
+  removes the source's form field and finds it in neither the form nor the page. The first full suite stopped
+  there: Details lists form fields as field rows, not widget rows, so removal was never enabled. The viewer suite
+  then passed 13 of 13.
+- Viewer fault checks, each a test binary run from tests/bin, sources restored: a field row choosing no widget
+  (A04 stage 31), a second radio button starting a new group (A04 stage 245), and the page order doing nothing
+  (A07) each failed.
+- CI for b2e5183 failed on all four platforms: its guikit pin predated the palette's Hidden field. The guikit,
+  textrender, shaping, a11ykit and Hostkit pins now name their pushed commits, and pdflib 5746c29.
+- pdflib's full gate: FAIL GNATprove check mode and with it the Linux lane, in
+  pdflib-internal-signature_checks.adb:599, another session's signature work; every other lane passed;
+  PENDING the Windows and macOS lanes and P16-02 (zlib, jpeglib, textrender, imagelib and giflib in no index).
+- The viewer's gate: all six builds succeeded, the suite ran and passed, and 14 checks passed; SKIP the live
+  frame, which needs a display.

@@ -269,15 +269,20 @@ package Viewer_State is
    function Listed_Count
      (Entries : Marks.Vector; Filter : String; Described : access function (Item : Mark) return String := null)
       return Natural;
-   --  The index in Entries of the Position-th mark that holds Filter.
+   --  The order of a list of marks: as they are kept, by page, by date with the newest first, or by kind. Each
+   --  reply stays under the note it answers, and marks that sort the same keep their kept order.
+   type Mark_Order is (As_Kept, By_Page, By_Date, By_Kind);
+   --  The index in Entries of the Position-th mark that holds Filter, in the order Order.
    --  @param Entries Marks in order.
    --  @param Filter UTF-8 text to look for.
    --  @param Position Its place among the matching marks.
    --  @param Described The UTF-8 words naming a mark; null for none.
+   --  @param Order The order of the matching marks.
    --  @return Its index in Entries.
    function Listed
      (Entries : Marks.Vector; Filter : String; Position : Positive;
-      Described : access function (Item : Mark) return String := null) return Positive
+      Described : access function (Item : Mark) return String := null; Order : Mark_Order := As_Kept)
+      return Positive
      with Pre => Position <= Listed_Count (Entries, Filter, Described);
    --  Record completion without losing newer edits.
    --  @param Value Shared state.

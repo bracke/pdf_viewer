@@ -46,7 +46,8 @@ procedure Draw_Input is
             Index : constant Natural := Local.Change_Index (S.Data, Page, Natural'Max (1, R.Position));
             Box : constant Geometry.Rectangle := Frame_Of (R);
          begin
-            if R.Category = Viewer_Details.Annotation and then R.Position > 0 and then not R.Locked
+            if R.Category in Viewer_Details.Annotation | Viewer_Details.Widget and then R.Position > 0
+              and then not R.Locked
               and then not (Index > 0 and then S.Data.Changes (Index).Removed)
               and then Box.Upper_Right.X - Box.Lower_Left.X >= 1.0 and then Box.Upper_Right.Y - Box.Lower_Left.Y >= 1.0
               and then Viewer_Drawings.Grip_At (Frame_Mark (Page, Box), At_Point, Units (6.0)) /= Viewer_Drawings.None

@@ -162,6 +162,8 @@ package body Viewer_Details is
                declare
                   F : constant Forms.Field_Info := Fields.Element (I);
                   Item : Row := (Category => Field, Caption => Safe (F.Full_Name), Level => F.Level,
+                                 Field_Name =>
+                                   To_Unbounded_String (UTF.Encode (Wide.To_Wide_Wide_String (F.Full_Name))),
                                  Withheld => F.Password or else F.Value.Kind = Forms.Withheld, others => <>);
                begin
                   if not Item.Withheld then
@@ -190,6 +192,8 @@ package body Viewer_Details is
             declare
                W : constant Forms.Widget_Info := Widgets.Element (I);
                Item : Row := (Category => Widget, Caption => Safe (W.Value.Text), Bounds => W.Rect,
+                              Position => W.Position,
+                              Locked => W.Read_Only, Locked_Text => True,
                               Field_Name => Exact (W.Field_Name), Form_Kind => W.Kind, Flags => W.Flags,
                               On_State => Exact (W.On_State), Max_Length => W.Max_Length, others => <>);
             begin

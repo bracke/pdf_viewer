@@ -85,15 +85,21 @@ function Crop_Click return Boolean is
          Dialog := Export_Path;
       end if;
    end Place;
-   --  The link's area with corners A and B in default user space on this page, then the dialog for its target.
+   --  The link's or new field's area with corners A and B in default user space on this page, then the dialog for
+   --  its target or name.
    procedure Link_Area (A, B : Geometry.Point) is
       Box : constant Geometry.Rectangle :=
         ((Long_Float'Min (A.X, B.X), Long_Float'Min (A.Y, B.Y)),
          (Long_Float'Max (A.X, B.X), Long_Float'Max (A.Y, B.Y)));
    begin
       Crop_Points := 0;
-      if Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
+      if Area_For /= For_Link and then (Geometry.Width (Box) < 4.0 or else Geometry.Height (Box) < 4.0) then
+         Message := To_Unbounded_String (Text ("field_too_small"));
+      elsif Geometry.Width (Box) < 1.0 or else Geometry.Height (Box) < 1.0 then
          Message := To_Unbounded_String (Text ("link_too_small"));
+      elsif Area_For /= For_Link then
+         Linking := False;
+         Start_Field (Tab.Page, Box);
       else
          Linking := False;
          Start_Link (Tab.Page, Box);

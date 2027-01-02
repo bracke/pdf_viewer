@@ -83,10 +83,25 @@ procedure Draw_Sidebar is
         ((if Pdflib.Annotations."/=" (R.Review, Pdflib.Annotations.No_State) then To_String (Names.States (R.Review))
           else To_String (Names.Kinds (R.Note_Kind)))
          & (if Length (R.Author) > 0 then "  " & To_String (R.Author) else "") & "  " & To_String (R.Caption));
-      --  The change kept for a row's annotation, or 0.
+      --  The change to the widget on the shown page of the form field of row R, or 0.
+      function Field_Change (R : Viewer_Details.Row) return Natural is
+      begin
+         for W of Tab.Panel.Entries loop
+            if Viewer_Details."=" (W.Category, Viewer_Details.Widget) and then W.Position > 0
+              and then W.Field_Name = R.Field_Name
+            then
+               return Local.Change_Index (States (Tab.Slot).Data, Tab.Panel.Page, W.Position);
+            end if;
+         end loop;
+         return 0;
+      end Field_Change;
+      --  The change kept for a row's annotation, or for a form field's widget on the shown page, or 0.
       function Changed (R : Viewer_Details.Row) return Natural is
-        (if R.Category in Viewer_Details.Annotation | Viewer_Details.Link and then R.Position > 0 and then Has_State
-         then Local.Change_Index (States (Tab.Slot).Data, Tab.Panel.Page, R.Position) else 0);
+        (if R.Category in Viewer_Details.Annotation | Viewer_Details.Link
+           and then R.Position > 0 and then Has_State
+         then Local.Change_Index (States (Tab.Slot).Data, Tab.Panel.Page, R.Position)
+         elsif Viewer_Details."=" (R.Category, Viewer_Details.Field) and then Has_State then Field_Change (R)
+         else 0);
    begin
       if Tab.Panel.Page /= Tab.Page then
          Label (10, Y + 3, Side - 14, Text ("loading"));
